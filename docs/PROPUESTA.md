@@ -96,13 +96,13 @@ Los tres comparten **el mismo estado de filtros y orden**: cambiar de vista no a
 
 ### Animación al pulsar un juego
 
-No he podido ver el vídeo de TikTok (TikTok no se deja leer de forma automática). La propuesta por defecto, a confirmar contigo:
+Referencia acordada: la caja sale de la estantería y **gira sobre su eje vertical en 3D**, enseñando portada, lomo y contraportada, flotando sobre un fondo neblinoso con un leve **desdoblamiento RGB** (aberración cromática) en los bordes.
 1. La caja **se desliza hacia fuera** de la balda (eje Z), con las vecinas inmóviles.
-2. Viaja al centro mientras **gira 90°** y muestra la portada (transición de layout compartido).
-3. El fondo se desenfoca. Arrastrar o pulsar ← → **voltea** la caja para ver la contraportada; el lomo se ve al girar.
-4. Al cerrar, la caja vuelve a su hueco con el movimiento inverso.
+2. Viaja al centro y crece; el resto de la app se desvanece en una niebla cálida.
+3. **Gira en bucle lento** sobre el eje Y (portada → lomo → contraportada → lomo). Arrastrar con el ratón la controla y la suelta con inercia; ← → la voltea.
+4. Al cerrar, vuelve a su hueco con el movimiento inverso.
 
-La caja es un prisma con CSS 3D (6 caras: portada, contraportada y lomo con texturas reales). Va a 60 fps sin WebGL. Si quisieras más realismo (brillo del plástico, apertura de la caja), se cargaría *three.js* de forma diferida solo en esta vista.
+La caja es un prisma con CSS 3D (6 caras con texturas reales y el grosor del lomo a escala). Va a 60 fps sin WebGL. El desdoblamiento RGB se consigue con dos copias de color desplazadas con `mix-blend-mode`, solo durante el giro, y se desactiva con `prefers-reduced-motion`.
 
 ---
 
@@ -149,12 +149,13 @@ para cada caja en orden:
         siguiente caja
     si no cabe por ancho  → se deja el hueco y se pasa a la siguiente balda (se respeta el orden, sin rellenar huecos)
     si no cabe por altura → se marca «no cabe en esta balda» y se pasa a la siguiente
-  si se acaban las baldas → añadir un módulo en horizontal (modo automático)
-                            o mandar a la bandeja «fuera de estantería» (modo pared real)
+  si se acaban las baldas → añadir un módulo Pocket más en horizontal
 ```
 
 - **Orden de recorrido**: por filas a lo largo de todos los módulos, como se lee un libro (por defecto), o por columnas de módulo en módulo. Configurable.
-- **Dos modos**: *Pared real* (tu montaje exacto: N módulos, posición de cada balda, colores por pieza) y *Automático* (añade módulos en horizontal según el tamaño de la colección y el ancho de pantalla).
+- **La app decide el montaje** según el ancho de la ventana: calcula cuántos módulos Pocket caben de lado a lado a la escala elegida y añade filas de módulos hacia abajo si la colección no cabe. Al redimensionar, se recoloca con una transición suave.
+- **Altura de balda automática**: cada balda se cuelga en el travesaño más bajo que deja pasar la caja más alta de esa fila (por ejemplo, 190 mm para DVD y 170 mm para Switch o PS5), así que no se desperdicia espacio. Se puede fijar a mano si se quiere.
+- Los colores se eligen para todo el mueble (por defecto, nogal con rack negro) y se pueden cambiar por módulo.
 - **Rendimiento**: es una función pura, O(n), en el paquete `core` con tests unitarios. Con 2.000 juegos tarda menos de 5 ms. Se recalcula con *memo* al cambiar filtros y solo se pintan los módulos visibles.
 - **Huecos**: se dibujan como espacio vacío (sin marcar, o como contorno punteado si se activa la depuración).
 
@@ -162,13 +163,16 @@ para cada caja en orden:
 
 ## 5. Arquitectura y stack
 
-Arquitectura **local-first**: tus datos viven en tu máquina, en un archivo SQLite y una carpeta de imágenes. La app es una web (PWA) servida por una API local ligera. La IA se llama desde el servidor, así que la clave de la API nunca llega al navegador.
+**App de escritorio local-first** hecha con **Electron**: tus datos viven en tu máquina, en un archivo SQLite y una carpeta de imágenes. Las fotos del móvil se **arrastran a la ventana** (una o muchas a la vez) y se procesan. El proceso principal (Node) guarda la BBDD, las imágenes y la clave de la IA; la interfaz (React) solo habla con él por IPC tipado, así que la clave nunca llega a la interfaz.
+
+¿Por qué Electron y no Tauri? Porque mantiene TypeScript en todo y permite usar el SDK oficial de Anthropic, better-sqlite3 y sharp sin puentes. Tauri pesa menos, pero obligaría a escribir el núcleo en Rust y a llamar a la API sin SDK oficial.
 
 ```
 grimoire-vg/                    (monorepo, pnpm workspaces, TypeScript estricto)
 ├─ apps/
-│  ├─ web/        React 19 + Vite · TanStack Router/Query/Virtual · Zustand · Motion · CSS Modules
-│  └─ api/        Hono (Node 26) · Drizzle ORM · better-sqlite3 · sharp · SDK de Anthropic
+│  └─ desktop/    Electron (electron-vite)
+│     ├─ main/      Node · Drizzle ORM · better-sqlite3 · sharp · SDK de Anthropic · IPC tipado
+│     └─ renderer/  React 19 · TanStack Router/Query/Virtual · Zustand · Motion · CSS Modules
 ├─ packages/
 │  ├─ core/       tipos de dominio, esquemas Zod, algoritmo de estantería, formatos de caja, filtros
 │  ├─ ui/         design tokens + componentes (Plex Mono, botones, sigils, caja 3D)
@@ -184,17 +188,17 @@ grimoire-vg/                    (monorepo, pnpm workspaces, TypeScript estricto)
 | Estado | TanStack Query (servidor) + Zustand (UI y filtros) | Caché, invalidación y un estado de filtros único para las 3 vistas |
 | Listas | TanStack Virtual | Cuadrícula y lista fluidas con miles de juegos |
 | Estantería | DOM + CSS 3D, escala mm→px | Nítido a cualquier zoom, accesible, sin coste de WebGL |
-| API | Hono | Mínima y rápida; tipos compartidos con el cliente (RPC) |
+| Escritorio | Electron + electron-vite + electron-builder | Instalador de Windows, actualizaciones y arrastrar y soltar nativo |
+| Comunicación | IPC tipado (contrato en `core` con Zod) | Seguro (contextIsolation, sin Node en la interfaz) y con tipos de punta a punta |
 | BBDD | SQLite + Drizzle + FTS5 | Un único archivo portable, transacciones y migraciones versionadas |
-| Imágenes | sharp → WebP/AVIF en 3 tamaños (lomo, miniatura, completa) | Carga instantánea en la estantería |
-| Offline | vite-plugin-pwa | Consulta sin conexión y se puede instalar en el móvil |
+| Imágenes | sharp → WebP en 3 tamaños (lomo, miniatura, completa) | Carga instantánea en la estantería |
 | Calidad | Vitest, Playwright, ESLint, Prettier y CI en GitHub Actions | Robustez |
 
 **Portabilidad**: copiar `data/` es una copia completa de la biblioteca. Además habrá *Exportar/Importar* `.grimoire` (zip con la base de datos y las imágenes) y exportación a CSV/JSON. Copias automáticas con rotación.
 
-**Despliegue**: en el PC con `pnpm start`. Para usar la cámara del móvil hace falta HTTPS: Tailscale/LAN con certificado, o un VPS pequeño. Más adelante, opcionalmente, se puede empaquetar como app de escritorio con **Tauri**.
+**Distribución**: instalador de Windows (`.exe`) generado con electron-builder. En desarrollo, `pnpm dev`. La carpeta de datos se puede mover (por ejemplo, a OneDrive) y se elige en Ajustes.
 
-**Objetivos de rendimiento**: menos de 1,5 s hasta que la página es interactiva, menos de 200 KB de JS en la carga inicial (*three.js* y el chat se cargan de forma diferida), 60 fps al desplazarse por la estantería y filtros con respuesta en menos de 50 ms.
+**Objetivos de rendimiento**: arranque en frío en menos de 2 s, la ventana usable en menos de 1 s (el chat y las vistas pesadas se cargan de forma diferida), 60 fps al desplazarse por la estantería y filtros con respuesta en menos de 50 ms.
 
 ---
 
@@ -220,7 +224,7 @@ Opus 5.5 es el modelo por defecto recomendado. Si el coste llegara a importar, e
 
 **Detalles técnicos**: *streaming*, *prompt caching* del system prompt y de las herramientas, *fallbacks* del lado del servidor ante rechazos, límite de búsquedas por juego (`max_uses`) y registro de coste por trabajo. Credenciales: `ant auth login` o `ANTHROPIC_API_KEY` en el `.env` del servidor. Para IGDB hace falta una app de Twitch (ID de cliente y secreto).
 
-El bucle de herramientas del Oráculo se ejecuta en nuestra API (Messages API + *tool runner*), porque las herramientas trabajan sobre tu SQLite local. Una alternativa sería *Managed Agents*, en la que Anthropic aloja el bucle, pero aquí añade complejidad sin aportar nada.
+El bucle de herramientas del Oráculo se ejecuta en el proceso principal de la app (Messages API + *tool runner*), porque las herramientas trabajan sobre tu SQLite local. Una alternativa sería *Managed Agents*, en la que Anthropic aloja el bucle, pero aquí añade complejidad sin aportar nada.
 
 ---
 
@@ -228,21 +232,22 @@ El bucle de herramientas del Oráculo se ejecuta en nuestra API (Messages API + 
 
 | Fase | Entrega | Hecho cuando… |
 |---|---|---|
-| **0. Cimientos** | Monorepo, TS estricto, lint, tests, CI, design tokens, Plex Mono autoalojada, esquema de BBDD y migraciones, datos de prueba | `pnpm dev` levanta web y API y los tests pasan en CI |
+| **0. Cimientos** | Monorepo, app Electron vacía con IPC tipado, TS estricto, lint, tests, CI, design tokens, Plex Mono autoalojada, esquema de BBDD y migraciones, datos de prueba | `pnpm dev` abre la ventana y los tests pasan en CI |
 | **1. Colección** | CRUD de juegos y ejemplares, subida de imágenes, vistas **Lista** y **Cuadrícula**, filtros, orden, búsqueda FTS y **Sigils** | Alta manual de 50 juegos; filtros con respuesta en menos de 50 ms |
-| **2. Estantería** | Modelo String Pocket (paneles, travesaños, baldas), configurador de pared (módulos, posición de baldas, colores por pieza), algoritmo de colocación con tests, render a escala, modos *Pared real* y *Automático*, calibración de medidas | Tu estantería real reproducida al milímetro |
-| **3. Animación** | Caja 3D (portada, contraportada y lomo) y transición deslizar → girar → voltear → volver | 60 fps en el portátil y en el móvil |
+| **2. Estantería** | Modelo String Pocket (paneles, travesaños, baldas), configurador de pared (módulos, posición de baldas, colores por pieza), algoritmo de colocación con tests, render a escala, montaje automático según el ancho, calibración de medidas | La estantería se recoloca al redimensionar y las cajas encajan al milímetro |
+| **3. Animación** | Caja 3D (portada, contraportada y lomo) y transición deslizar → girar → voltear → volver | 60 fps en la ventana a pantalla completa |
 | **4. Metadatos** | Integración con IGDB (búsqueda, ficha, portadas por región), ScreenScraper para contraportadas, alta por código de barras | Alta de un juego en menos de 10 s buscándolo por nombre |
-| **5. Escriba (IA)** | Foto → detección → enriquecimiento → bandeja de revisión, con registro de coste | Una foto de una balda con 15 juegos da ≥ 90 % de aciertos tras la revisión |
+| **5. Escriba (IA)** | Arrastrar fotos → detección → enriquecimiento → bandeja de revisión, con registro de coste | Una foto de una balda con 15 juegos da ≥ 90 % de aciertos tras la revisión |
 | **6. Oráculo** | Chat con consultas y cambios con vista previa | Consultas y ediciones masivas con confirmación |
-| **7. Portabilidad y pulido** | Exportar/importar `.grimoire`, copias automáticas, PWA offline, accesibilidad y presupuesto de rendimiento | Restaurar la biblioteca en otro PC en menos de 1 minuto |
-| 8. (Opcional) | Empaquetado con Tauri o despliegue en VPS, historial de partidas, estadísticas («tiempo») | — |
+| **7. Portabilidad y pulido** | Exportar/importar `.grimoire`, copias automáticas, instalador de Windows, accesibilidad y presupuesto de rendimiento | Restaurar la biblioteca en otro PC en menos de 1 minuto |
+| 8. (Opcional) | Historial de partidas, estadísticas («tiempo»), sincronización entre equipos | — |
 
 ---
 
-## 8. Preguntas abiertas
+## 8. Decisiones tomadas
 
-1. **Animación**: ¿qué ocurre exactamente en el TikTok? (¿se abre la caja, sale el disco, gira sobre sí misma?)
-2. **Tu estantería real**: ¿cuántos Pocket tienes y cómo están montados (en fila o apilados)? ¿Cuál es la distancia entre travesaños del panel y el grosor de la balda?
-3. **Uso desde el móvil**: ¿quieres hacer las fotos desde el móvil desde el primer momento? (Eso decide si hay que montar HTTPS o un VPS pronto.)
-4. **Git**: ¿qué email asociamos a `ohmanu` en los commits? (por ejemplo, el *noreply* de GitHub `ID+ohmanu@users.noreply.github.com`)
+1. **Animación**: giro 3D sobre el eje vertical con portada, lomo y contraportada (ver sección 2).
+2. **Estantería**: el montaje lo decide la app según el ancho de la ventana.
+3. **Fotos**: se hacen con el móvil y se arrastran a la app de escritorio.
+4. **Git**: commits a nombre de `ohmanu`.
+5. **Antes de programar**: propuesta de diseño e imagen de marca interactiva en `docs/design/`.
