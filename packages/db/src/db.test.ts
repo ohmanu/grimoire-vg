@@ -10,6 +10,7 @@ import {
   deleteMedia,
   deleteSigil,
   getItem,
+  getWall,
   itemFacets,
   listItems,
   listSigils,
@@ -18,6 +19,8 @@ import {
   seedSample,
   statsSummary,
   toFtsQuery,
+  setBoxFormats,
+  setWall,
   updateItem,
   updateSigil,
   type GrimoireDb,
@@ -269,5 +272,30 @@ describe('imágenes', () => {
     expect(() =>
       addMedia(db, { itemId: a, kind: 'front', file: 'y.jpg', width: 1, height: 1 }),
     ).toThrow(/ya no existe/)
+  })
+})
+
+describe('ajustes', () => {
+  it('guarda la pared y vuelve a los valores por defecto si lo guardado no vale', () => {
+    expect(getWall(db).rack).toBe('black')
+    setWall(db, { rack: 'white', shelf: 'oak', shelvesPerModule: 4 })
+    expect(getWall(db)).toMatchObject({
+      rack: 'white',
+      shelf: 'oak',
+      shelvesPerModule: 4,
+      gapMm: 1.5,
+    })
+    db.$client.prepare('UPDATE settings SET value = \'{"rack":"oro"}\' WHERE key = \'wall\'').run()
+    expect(getWall(db).rack).toBe('black')
+  })
+
+  it('las medidas calibradas de un formato cambian las cajas que lo usan', () => {
+    const id = createItem(db, { title: 'ICO', platform: 'ps2' })
+    expect(listItems(db)[0]).toMatchObject({ heightMm: 190, spineMm: 14 })
+    setBoxFormats(db, { dvd: { widthMm: 136, heightMm: 191, spineMm: 13.5 } })
+    expect(listItems(db)[0]).toMatchObject({ widthMm: 136, heightMm: 191, spineMm: 13.5 })
+    // Las medidas propias del ejemplar siguen mandando.
+    updateItem(db, id, { title: 'ICO', platform: 'ps2', spineMm: 20 })
+    expect(listItems(db)[0]).toMatchObject({ heightMm: 191, spineMm: 20 })
   })
 })

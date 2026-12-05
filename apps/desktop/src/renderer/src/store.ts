@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware'
 import type { Completeness, ItemSort, PlatformId, PlayStatus } from '@grimoire/core'
 
 export type View = 'shelf' | 'grid' | 'list'
-export type Panel = { mode: 'closed' } | { mode: 'item'; id: number } | { mode: 'new' }
+export type Panel =
+  { mode: 'closed' } | { mode: 'item'; id: number } | { mode: 'new' } | { mode: 'wall' }
 
 export interface Filters {
   search: string
@@ -32,6 +33,11 @@ export interface Toast {
 interface UiState {
   view: View
   density: number
+  /** Escala de la estantería en píxeles por milímetro. */
+  zoom: number
+  showGaps: boolean
+  /** Módulos que tiene ahora la pared (lo decide la estantería según el ancho). */
+  wallModules: number
   filters: Filters
   panel: Panel
   /** El formulario abierto tiene cambios sin guardar. */
@@ -43,6 +49,8 @@ interface UiState {
 
   setView(view: View): void
   setDensity(px: number): void
+  setZoom(pxPerMm: number): void
+  setShowGaps(show: boolean): void
   setFilters(patch: Partial<Filters>): void
   toggleFilter<K extends ListKey>(key: K, value: Filters[K][number]): void
   clearFilters(): void
@@ -79,6 +87,9 @@ export const useUi = create<UiState>()(
     (set) => ({
       view: 'grid',
       density: 150,
+      zoom: 0.55,
+      showGaps: false,
+      wallModules: 1,
       filters: EMPTY_FILTERS,
       panel: { mode: 'closed' },
       dirty: false,
@@ -89,6 +100,8 @@ export const useUi = create<UiState>()(
 
       setView: (view) => set({ view }),
       setDensity: (density) => set({ density }),
+      setZoom: (zoom) => set({ zoom }),
+      setShowGaps: (showGaps) => set({ showGaps }),
       setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
       toggleFilter: (key, value) =>
         set((s) => {
@@ -111,6 +124,8 @@ export const useUi = create<UiState>()(
       partialize: (s) => ({
         view: s.view,
         density: s.density,
+        zoom: s.zoom,
+        showGaps: s.showGaps,
         filters: { ...s.filters, search: '' },
       }),
     },

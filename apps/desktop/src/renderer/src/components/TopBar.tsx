@@ -3,7 +3,7 @@ import { Wordmark } from '@grimoire/ui'
 import { requestPanel, useUi, type View } from '../store'
 
 const VIEWS: { id: View; label: string; hint?: string }[] = [
-  { id: 'shelf', label: 'Estantería', hint: 'Llega en la fase 2' },
+  { id: 'shelf', label: 'Estantería' },
   { id: 'grid', label: 'Cuadrícula' },
   { id: 'list', label: 'Lista' },
 ]

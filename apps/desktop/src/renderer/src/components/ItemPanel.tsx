@@ -145,7 +145,7 @@ export function ItemPanel() {
   const id = panel.mode === 'item' ? panel.id : null
   const q = useItem(id)
 
-  if (panel.mode === 'closed') return null
+  if (panel.mode !== 'item' && panel.mode !== 'new') return null
   if (id != null && q.isPending) return <aside className="panel" aria-busy="true" />
   if (id != null && !q.data)
     return (

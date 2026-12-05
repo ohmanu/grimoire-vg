@@ -129,6 +129,8 @@ export const ItemSummarySchema = z.object({
   spineMm: z.number().nullable(),
   /** Archivo de la portada en la carpeta media (o null si no tiene). */
   cover: z.string().nullable(),
+  /** Archivo de la foto del lomo, para la estantería. */
+  spine: z.string().nullable(),
   sigilIds: z.array(Id),
   addedAt: z.string(),
 })
@@ -208,6 +210,15 @@ export const ItemDetailSchema = ItemInputSchema.extend({
   updatedAt: z.string(),
 })
 export type ItemDetail = z.output<typeof ItemDetailSchema>
+
+export const BoxSizeSchema = z.object({
+  widthMm: z.number().positive().max(500),
+  heightMm: z.number().positive().max(500),
+  spineMm: z.number().positive().max(200),
+})
+/** Medidas calibradas por formato (midiendo tus cajas reales); sustituyen a las de referencia. */
+export const BoxFormatOverridesSchema = z.partialRecord(BoxFormatIdSchema, BoxSizeSchema)
+export type BoxFormatOverrides = z.infer<typeof BoxFormatOverridesSchema>
 
 export const FacetsSchema = z.object({
   platforms: z.record(z.string(), z.number().int()),

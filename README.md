@@ -30,7 +30,21 @@ GRIMOIRE_DEBUG_PORT=9222 pnpm dev   # en otra terminal:
 pnpm smoke 9222 smoke.png
 ```
 
-## Qué hace ya (fase 1: Colección)
+## Qué hace ya
+
+### Fase 2: Estantería
+
+- Pared con módulos String Pocket a escala real (mm → px). La app decide cuántos módulos van en
+  cada fila según el ancho de la ventana y el zoom, y recoloca las cajas con una transición.
+- Las cajas siguen el orden y los filtros de la colección: si una no cabe, se deja el hueco y pasa
+  a la siguiente balda (por filas, como se lee, o módulo a módulo). Algoritmo puro en
+  `packages/core/src/shelf.ts`.
+- Altura automática de balda (el travesaño más bajo que deja pasar la caja más alta) o baldas fijas.
+- Colores de rack, balda y pared, para todo el mueble o por módulo.
+- Medidas del mueble configurables (paso de travesaños, grosor de balda, holgura) y calibración de
+  cada formato de caja con tus medidas reales.
+
+### Fase 1: Colección
 
 - Alta, edición y borrado de ejemplares y de su obra (los ejemplares con el mismo título comparten obra).
 - Portada, contraportada y lomo: suelta una imagen en la ficha o haz clic para elegirla. Se guardan
@@ -40,8 +54,8 @@ pnpm smoke 9222 smoke.png
 - Filtros por sigils (todos a la vez), plataforma, partida y completitud; búsqueda de texto completo.
 - **Sigils**: crear, renombrar, elegir glifo y color, borrar.
 
-Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+2`/`Ctrl+3`
-cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `Esc` cerrar o deseleccionar.
+Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+1`/`2`/`3`
+estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `Esc` cerrar o deseleccionar.
 
 ## Estructura
 

@@ -65,6 +65,18 @@ describe('handlers IPC', () => {
     ).rejects.toThrow(/ya no existe/)
   })
 
+  it('guarda la pared y la calibración de cajas', async () => {
+    const { h } = setup()
+    const before = ipcContract['settings:get'].output.parse(await h['settings:get']())
+    expect(before.wall.rack).toBe('black')
+    await h['settings:wall']({ ...before.wall, rack: 'sage', order: 'columns' })
+    await h['settings:boxFormats']({ switch: { widthMm: 105, heightMm: 171, spineMm: 11.5 } })
+    const after = await h['settings:get']()
+    expect(after.wall).toMatchObject({ rack: 'sage', order: 'columns' })
+    const zelda = (await h['items:list']({ platforms: ['switch'] }))[0]!
+    expect(zelda).toMatchObject({ heightMm: 171, spineMm: 11.5 })
+  })
+
   it('cancelar el selector no importa nada', async () => {
     const { h, deps } = setup(undefined)
     expect(await h['media:pick']({ itemId: 1, kind: 'back' })).toBeNull()

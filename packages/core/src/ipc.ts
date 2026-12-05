@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { WallConfigSchema } from './shelf'
 import {
+  BoxFormatOverridesSchema,
   FacetsSchema,
   ItemDetailSchema,
   ItemInputSchema,
@@ -66,6 +68,13 @@ export const ipcContract = {
     output: SigilSchema,
   },
   'sigils:delete': { input: Id, output: z.null() },
+
+  'settings:get': {
+    input: z.void(),
+    output: z.object({ wall: WallConfigSchema, boxFormats: BoxFormatOverridesSchema }),
+  },
+  'settings:wall': { input: WallConfigSchema, output: WallConfigSchema },
+  'settings:boxFormats': { input: BoxFormatOverridesSchema, output: BoxFormatOverridesSchema },
 
   /** Importa una imagen ya elegida (arrastrada a la ventana). path es una ruta local. */
   'media:import': {

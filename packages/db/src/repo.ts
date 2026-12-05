@@ -1,6 +1,8 @@
 import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import {
+  BoxFormatOverridesSchema,
   DomainError,
+  WallConfigSchema,
   ItemInputSchema,
   ItemQuerySchema,
   PLATFORMS,
@@ -10,6 +12,7 @@ import {
   formatRegistry,
   resolveBoxSize,
   sortTitle as toSortTitle,
+  type BoxFormatOverrides,
   type Facets,
   type ItemData,
   type ItemDetail,
@@ -22,9 +25,11 @@ import {
   type Sigil,
   type SigilInput,
   type SigilWithCount,
+  type WallConfig,
+  type WallConfigInput,
 } from '@grimoire/core'
 import type { GrimoireDb } from './client'
-import { games, itemSigils, items, media, sigils } from './schema'
+import { games, itemSigils, items, media, settings, sigils } from './schema'
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
 
@@ -103,6 +108,9 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       cover: sql<
         string | null
       >`(SELECT path FROM ${media} m WHERE m.item_id = ${items.id} AND m.kind = 'front' ORDER BY m.id DESC LIMIT 1)`,
+      spine: sql<
+        string | null
+      >`(SELECT path FROM ${media} m WHERE m.item_id = ${items.id} AND m.kind = 'spine' ORDER BY m.id DESC LIMIT 1)`,
       sigilIds: sql<
         string | null
       >`(SELECT group_concat(sigil_id) FROM ${itemSigils} WHERE item_id = ${items.id})`,
@@ -113,8 +121,9 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
     .orderBy(...order)
     .all()
 
+  const calibrated = getBoxFormats(db)
   return rows.map(({ registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, ...r }) => {
-    const size = boxSize(r.platform, boxFormatId, widthMm, heightMm, spineMm)
+    const size = boxSize(calibrated, r.platform, boxFormatId, widthMm, heightMm, spineMm)
     return {
       ...r,
       registry: formatRegistry(registryNo),
@@ -127,6 +136,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
 }
 
 function boxSize(
+  calibrated: BoxFormatOverrides,
   platform: ItemSummary['platform'],
   formatId: string | null,
   widthMm: number | null,
@@ -139,8 +149,14 @@ function boxSize(
       ...(heightMm != null && { heightMm }),
       ...(spineMm != null && { spineMm }),
     },
-    formatId ? boxFormat(formatId) : defaultBoxFormat(platform),
+    calibratedFormat(calibrated, formatId ? boxFormat(formatId) : defaultBoxFormat(platform)),
   )
+}
+
+/** Formato con las medidas calibradas por ti, si las hay. */
+function calibratedFormat(calibrated: BoxFormatOverrides, f: ReturnType<typeof boxFormat>) {
+  const own = f ? calibrated[f.id as keyof BoxFormatOverrides] : undefined
+  return f && own ? { ...f, ...own } : f
 }
 
 /** Recuentos de la colección entera para el panel de filtros. */
@@ -633,4 +649,40 @@ export function allMediaFiles(db: GrimoireDb): Set<string> {
       .all()
       .map((r) => r.path),
   )
+}
+
+// ─── Ajustes ─────────────────────────────────────────────────────────────────
+
+function readSetting(db: GrimoireDb, key: string): unknown {
+  return db.select({ v: settings.value }).from(settings).where(eq(settings.key, key)).get()?.v
+}
+
+function writeSetting(db: GrimoireDb, key: string, value: unknown): void {
+  db.insert(settings)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: settings.key, set: { value } })
+    .run()
+}
+
+/** Configuración de la pared. Si lo guardado no es válido (versión antigua), se usan los valores por defecto. */
+export function getWall(db: GrimoireDb): WallConfig {
+  const r = WallConfigSchema.safeParse(readSetting(db, 'wall') ?? {})
+  return r.success ? r.data : WallConfigSchema.parse({})
+}
+
+export function setWall(db: GrimoireDb, input: WallConfigInput): WallConfig {
+  const wall = WallConfigSchema.parse(input)
+  writeSetting(db, 'wall', wall)
+  return wall
+}
+
+export function getBoxFormats(db: GrimoireDb): BoxFormatOverrides {
+  const r = BoxFormatOverridesSchema.safeParse(readSetting(db, 'boxFormats') ?? {})
+  return r.success ? r.data : {}
+}
+
+export function setBoxFormats(db: GrimoireDb, input: BoxFormatOverrides): BoxFormatOverrides {
+  const formats = BoxFormatOverridesSchema.parse(input)
+  writeSetting(db, 'boxFormats', formats)
+  return formats
 }

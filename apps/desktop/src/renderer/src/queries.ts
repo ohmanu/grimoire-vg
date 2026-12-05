@@ -1,5 +1,5 @@
 import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/react-query'
-import type { IpcInput, ItemQuery } from '@grimoire/core'
+import type { BoxFormatOverrides, IpcInput, IpcOutput, ItemQuery, WallConfig } from '@grimoire/core'
 import { call } from './api'
 import { useUi } from './store'
 
@@ -103,5 +103,35 @@ export const useMedia = () =>
           ? call('media:import', { itemId: a.itemId, kind: a.kind, path: a.path })
           : call('media:delete', a.id),
     onSuccess: invalidateCollection,
+    onError: fail,
+  })
+
+type Settings = IpcOutput<'settings:get'>
+export const useSettings = () =>
+  useQuery({ queryKey: ['settings'], queryFn: () => call('settings:get') })
+
+/** La pared cambia al instante en pantalla y se guarda detrás. */
+export const useSaveWall = () =>
+  useMutation({
+    mutationFn: (wall: WallConfig) => call('settings:wall', wall),
+    onMutate: (wall) => {
+      const prev = queryClient.getQueryData<Settings>(['settings'])
+      if (prev) queryClient.setQueryData<Settings>(['settings'], { ...prev, wall })
+      return prev
+    },
+    onError: (e, _w, prev) => {
+      if (prev) queryClient.setQueryData(['settings'], prev)
+      fail(e)
+    },
+  })
+
+export const useSaveBoxFormats = () =>
+  useMutation({
+    mutationFn: (formats: BoxFormatOverrides) => call('settings:boxFormats', formats),
+    onSuccess: async (boxFormats) => {
+      const prev = queryClient.getQueryData<Settings>(['settings'])
+      if (prev) queryClient.setQueryData<Settings>(['settings'], { ...prev, boxFormats })
+      await invalidateCollection()
+    },
     onError: fail,
   })

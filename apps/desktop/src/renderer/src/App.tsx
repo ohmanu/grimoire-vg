@@ -7,8 +7,10 @@ import { ItemPanel } from './components/ItemPanel'
 import { ListView } from './components/ListView'
 import { ConfirmDialog, Toast } from './components/Overlays'
 import { Sidebar } from './components/Sidebar'
+import { ShelfView } from './components/ShelfView'
 import { SigilManager } from './components/SigilManager'
 import { TopBar } from './components/TopBar'
+import { WallPanel } from './components/WallPanel'
 import { SORT_LABEL, plural } from './labels'
 import { useItems, useSigils, useStats } from './queries'
 import { activeFilterCount, requestPanel, useUi } from './store'
@@ -21,6 +23,8 @@ export function App() {
   const clearFilters = useUi((s) => s.clearFilters)
   const density = useUi((s) => s.density)
   const setDensity = useUi((s) => s.setDensity)
+  const zoom = useUi((s) => s.zoom)
+  const setZoom = useUi((s) => s.setZoom)
   const panelOpen = useUi((s) => s.panel.mode !== 'closed')
 
   // La búsqueda va un paso por detrás del teclado: escribir nunca se bloquea.
@@ -65,7 +69,7 @@ export function App() {
         requestPanel({ mode: 'new' })
       } else if ((e.ctrlKey || e.metaKey) && ['1', '2', '3'].includes(e.key)) {
         e.preventDefault()
-        if (e.key !== '1') useUi.getState().setView(e.key === '2' ? 'grid' : 'list')
+        useUi.getState().setView(e.key === '1' ? 'shelf' : e.key === '2' ? 'grid' : 'list')
       } else if (e.key === 'Escape' && !typing) {
         const s = useUi.getState()
         if (s.selection.length) s.setSelection([])
@@ -104,6 +108,19 @@ export function App() {
             )}
           </div>
           <div className="tools">
+            {view === 'shelf' && (
+              <label className="density">
+                <span className="lbl">Zoom</span>
+                <input
+                  type="range"
+                  min={0.25}
+                  max={1.4}
+                  step={0.05}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                />
+              </label>
+            )}
             {view === 'grid' && (
               <label className="density">
                 <span className="lbl">Tamaño</span>
@@ -166,6 +183,8 @@ export function App() {
               Limpiar filtros
             </button>
           </div>
+        ) : view === 'shelf' ? (
+          <ShelfView items={list} />
         ) : view === 'list' ? (
           <ListView items={list} sigils={sigils} />
         ) : (
@@ -173,6 +192,7 @@ export function App() {
         )}
       </main>
       <ItemPanel />
+      <WallPanel />
       <SigilManager />
       <ConfirmDialog />
       <Toast />

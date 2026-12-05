@@ -7,11 +7,15 @@ import {
   deleteItems,
   deleteMedia,
   deleteSigil,
+  getBoxFormats,
   getItem,
+  getWall,
   itemFacets,
   listItems,
   listSigils,
   statsSummary,
+  setBoxFormats,
+  setWall,
   updateItem,
   updateSigil,
   type GrimoireDb,
@@ -81,6 +85,10 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
       deleteSigil(db, id)
       return null
     },
+
+    'settings:get': () => ({ wall: getWall(db), boxFormats: getBoxFormats(db) }),
+    'settings:wall': (wall) => setWall(db, wall),
+    'settings:boxFormats': (formats) => setBoxFormats(db, formats),
 
     'media:import': ({ itemId, kind, path }) => importImage(itemId, kind, path),
     'media:pick': async ({ itemId, kind }) => {
