@@ -8,6 +8,7 @@ import { ListView } from './components/ListView'
 import { ConfirmDialog, Toast } from './components/Overlays'
 import { Sidebar } from './components/Sidebar'
 import { ShelfView } from './components/ShelfView'
+import { Showcase } from './components/Showcase'
 import { SigilManager } from './components/SigilManager'
 import { TopBar } from './components/TopBar'
 import { WallPanel } from './components/WallPanel'
@@ -72,7 +73,8 @@ export function App() {
         useUi.getState().setView(e.key === '1' ? 'shelf' : e.key === '2' ? 'grid' : 'list')
       } else if (e.key === 'Escape' && !typing) {
         const s = useUi.getState()
-        if (s.selection.length) s.setSelection([])
+        if (s.showcase) s.closeShowcase()
+        else if (s.selection.length) s.setSelection([])
         else if (s.panel.mode !== 'closed') requestPanel({ mode: 'closed' })
       }
     }
@@ -191,6 +193,7 @@ export function App() {
           <GridView items={list} sigils={sigils} />
         )}
       </main>
+      <Showcase items={list} />
       <ItemPanel />
       <WallPanel />
       <SigilManager />

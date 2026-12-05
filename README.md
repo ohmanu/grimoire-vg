@@ -32,6 +32,18 @@ pnpm smoke 9222 smoke.png
 
 ## Qué hace ya
 
+### Fase 3: Caja 3D
+
+- Al pulsar un lomo de la estantería o una portada de la cuadrícula, la caja sale de su sitio, viaja
+  al centro y gira despacio en 3D sobre una niebla cálida, mientras la ficha se abre al lado.
+- Es un prisma a escala real (ancho, alto y grosor del lomo) con la portada, la contraportada y el
+  lomo del ejemplar; sin fotos, caras generadas con los colores de su plataforma.
+- Arrastra para girarla (la suelta con inercia), `←` `→` para voltearla cara a cara y `Esc` o clic en
+  la niebla para devolverla a su hueco con el movimiento inverso. **Ver caja** en la ficha la abre
+  desde cualquier vista.
+- Desdoblamiento RGB solo mientras gira deprisa. Con «reducir movimiento» del sistema aparece sin
+  vuelo ni giro automático.
+
 ### Fase 2: Estantería
 
 - Pared con módulos String Pocket a escala real (mm → px). La app decide cuántos módulos van en
@@ -55,7 +67,8 @@ pnpm smoke 9222 smoke.png
 - **Sigils**: crear, renombrar, elegir glifo y color, borrar.
 
 Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+1`/`2`/`3`
-estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `Esc` cerrar o deseleccionar.
+estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `←` `→` voltear la caja · `Esc`
+cerrar la caja, deseleccionar o cerrar la ficha.
 
 ## Estructura
 

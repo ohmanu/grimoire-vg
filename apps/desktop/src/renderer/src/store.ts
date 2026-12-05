@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Completeness, ItemSort, PlatformId, PlayStatus } from '@grimoire/core'
+import type { Origin, Rect } from './showcase-math'
 
 export type View = 'shelf' | 'grid' | 'list'
 export type Panel =
@@ -30,6 +31,14 @@ export interface Toast {
   kind: 'ok' | 'error'
 }
 
+/** La caja 3D abierta: de qué ejemplar, de dónde salió y si está volviendo a su sitio. */
+export interface Showcase {
+  id: number
+  origin: Origin
+  rect: Rect | null
+  closing: boolean
+}
+
 interface UiState {
   view: View
   density: number
@@ -46,6 +55,7 @@ interface UiState {
   selection: number[]
   confirm: Confirm | null
   toast: Toast | null
+  showcase: Showcase | null
 
   setView(view: View): void
   setDensity(px: number): void
@@ -60,6 +70,10 @@ interface UiState {
   setSelection(ids: number[]): void
   ask(confirm: Confirm | null): void
   notify(text: string, kind?: Toast['kind']): void
+  openShowcase(id: number, origin?: Origin, rect?: Rect | null): void
+  /** Pide que la caja vuelva a su sitio; la animación avisa con `endShowcase` al terminar. */
+  closeShowcase(): void
+  endShowcase(): void
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -97,6 +111,7 @@ export const useUi = create<UiState>()(
       selection: [],
       confirm: null,
       toast: null,
+      showcase: null,
 
       setView: (view) => set({ view }),
       setDensity: (density) => set({ density }),
@@ -117,6 +132,13 @@ export const useUi = create<UiState>()(
       setSelection: (selection) => set({ selection }),
       ask: (confirm) => set({ confirm }),
       notify: (text, kind = 'ok') => set({ toast: { id: ++toastId, text, kind } }),
+      openShowcase: (id, origin = null, rect = null) =>
+        set({ showcase: { id, origin, rect, closing: false } }),
+      closeShowcase: () =>
+        set((s) =>
+          s.showcase && !s.showcase.closing ? { showcase: { ...s.showcase, closing: true } } : s,
+        ),
+      endShowcase: () => set({ showcase: null }),
     }),
     {
       name: 'grimoire.ui',
@@ -132,15 +154,22 @@ export const useUi = create<UiState>()(
   ),
 )
 
-/** Abre otro panel, pidiendo confirmación si el formulario tiene cambios sin guardar. */
-export function requestPanel(panel: Panel): void {
+/**
+ * Abre otro panel, pidiendo confirmación si el formulario tiene cambios sin guardar.
+ * `then` se ejecuta solo si el panel llega a abrirse.
+ */
+export function requestPanel(panel: Panel, then?: () => void): void {
   const { dirty, ask, setPanel } = useUi.getState()
-  if (!dirty) return setPanel(panel)
+  const go = () => {
+    setPanel(panel)
+    then?.()
+  }
+  if (!dirty) return go()
   ask({
     title: 'Hay cambios sin guardar',
     message: 'Si sigues, se pierden.',
     confirmLabel: 'Descartar cambios',
     danger: true,
-    onConfirm: () => setPanel(panel),
+    onConfirm: go,
   })
 }

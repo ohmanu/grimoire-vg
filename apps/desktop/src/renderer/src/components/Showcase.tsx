@@ -1,0 +1,458 @@
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { ItemSummary } from '@grimoire/core'
+import { platform } from '@grimoire/core/platforms'
+import { MAKER_COLOR } from '../labels'
+import { mediaUrl } from '../media'
+import { useItem } from '../queries'
+import {
+  SPINE_ANGLE,
+  centerPose,
+  easeInOut,
+  easeOut,
+  fitScale,
+  ghostPose,
+  liftedPose,
+  nearestTurn,
+  poseTransform,
+  restPose,
+  sample,
+  splitPx,
+  type BoxMm,
+  type Leg,
+  type Origin,
+  type Pose,
+  type Rect,
+} from '../showcase-math'
+import { useUi, type Showcase as ShowcaseState } from '../store'
+import { SPINE } from '../wall-styles'
+
+const AUTO_SPIN = 36 // °/s
+const HOLD_MS = 2600 // pausa tras voltear con ← →
+const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
+
+/** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
+export function Showcase({ items }: { items: ItemSummary[] }) {
+  const sc = useUi((s) => s.showcase)
+  const endShowcase = useUi((s) => s.endShowcase)
+  // Si el ejemplar deja de verse (filtros, borrado) mientras la caja está fuera, se usa la última copia.
+  const [last, setLast] = useState<ItemSummary | null>(null)
+  const found = sc ? items.find((i) => i.id === sc.id) : undefined
+  if (found && found !== last) setLast(found)
+  const item = found ?? (last?.id === sc?.id ? last : null)
+
+  useEffect(() => {
+    if (sc && !item) endShowcase()
+  }, [sc, item, endShowcase])
+
+  if (!sc || !item) return null
+  return <Stage key={sc.id} sc={sc} item={item} />
+}
+
+/** Zona libre: toda la ventana bajo la barra superior, salvo la ficha. */
+function freeArea(): Rect {
+  const top = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0
+  const panel = document.querySelector('.panel')?.getBoundingClientRect()
+  const right = panel && panel.width > 0 ? panel.left : window.innerWidth
+  return { left: 0, top, width: right, height: window.innerHeight - top }
+}
+
+/** Dónde está ahora la cara de origen (puede haberse movido o haber salido de la vista). */
+function sourceRect(id: number, origin: Origin): Rect | null {
+  if (!origin) return null
+  const host = document.querySelector<HTMLElement>(`[data-box="${id}"]`)
+  const el = origin === 'front' ? host?.querySelector('.cover') : host
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  const view = el.closest('.scroll')?.getBoundingClientRect()
+  const visible =
+    r.width > 0 && (!view || (r.bottom > view.top && r.top < view.bottom && r.right > view.left))
+  return visible ? { left: r.left, top: r.top, width: r.width, height: r.height } : null
+}
+
+const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
+  const endShowcase = useUi((s) => s.endShowcase)
+  const closeShowcase = useUi((s) => s.closeShowcase)
+  const back = useItem(sc.id).data?.media.find((m) => m.kind === 'back')?.file ?? null
+  const box: BoxMm = {
+    widthMm: item.widthMm ?? DEFAULT_BOX.widthMm,
+    heightMm: item.heightMm ?? DEFAULT_BOX.heightMm,
+    spineMm: item.spineMm ?? DEFAULT_BOX.spineMm,
+  }
+  const [area, setArea] = useState(freeArea)
+  const [auto, setAuto] = useState(() => !prefersReduced())
+  const [visible, setVisible] = useState(false)
+  const k = fitScale(box, area)
+
+  const boxRef = useRef<HTMLDivElement>(null)
+  const splitRef = useRef<HTMLDivElement>(null)
+  // Lo que el bucle de animación lee en cada fotograma sin volver a montar el efecto.
+  const live = useRef({ area, k, auto, box, closing: false, turn: (_dir: number) => {} })
+
+  useEffect(() => {
+    live.current.area = area
+    live.current.k = k
+    live.current.auto = auto
+    live.current.box = box
+  })
+
+  useEffect(() => {
+    const onResize = () => setArea(freeArea())
+    window.addEventListener('resize', onResize)
+    const raf = requestAnimationFrame(() => {
+      setArea(freeArea())
+      setVisible(true)
+    })
+    return () => {
+      window.removeEventListener('resize', onResize)
+      cancelAnimationFrame(raf)
+    }
+  }, [])
+
+  // El bucle: vuelo de salida, giro (automático, arrastre con inercia, volteo) y vuelta a su sitio.
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const reduce = prefersReduced()
+    const L = live.current
+    const center = () => centerPose(L.area)
+
+    let flight: { from: Pose; legs: Leg[]; t0: number; then: () => void } | null = null
+    let a = 0 // ángulo durante el giro libre
+    let v = 0 // velocidad angular (°/s)
+    let target: number | null = null
+    let holdUntil = 0
+    let drag = false
+    let pose: Pose
+    let prev: Pose | null = null
+    let last = 0
+    let raf = 0
+
+    const fly = (from: Pose, legs: Leg[], then: () => void) => {
+      flight = { from, legs, t0: performance.now(), then }
+    }
+
+    // Salida.
+    const end = center()
+    if (sc.origin && sc.rect && !reduce) {
+      const rest = restPose(sc.origin, sc.rect, L.box, L.k)
+      pose = rest
+      fly(
+        rest,
+        [
+          { to: liftedPose(rest, sc.origin, L.box, L.k), ms: 240, ease: easeOut },
+          { to: end, ms: 700, ease: easeInOut },
+        ],
+        () => (a = end.a),
+      )
+    } else {
+      pose = reduce ? { ...end, o: 0 } : ghostPose(end)
+      fly(pose, [{ to: end, ms: reduce ? 180 : 380, ease: easeOut }], () => (a = end.a))
+    }
+
+    const close = () => {
+      L.closing = true
+      target = null
+      drag = false
+      const rect = reduce ? null : sourceRect(sc.id, sc.origin)
+      if (sc.origin && rect) {
+        const rest = restPose(sc.origin, rect, L.box, L.k)
+        rest.a = nearestTurn(pose.a, rest.a)
+        const out = liftedPose(rest, sc.origin, L.box, L.k)
+        fly(
+          pose,
+          [
+            { to: out, ms: 620, ease: easeInOut },
+            { to: rest, ms: 200, ease: easeOut },
+          ],
+          endShowcase,
+        )
+      } else {
+        fly(pose, [{ to: ghostPose(pose), ms: reduce ? 160 : 260, ease: easeOut }], endShowcase)
+      }
+    }
+
+    L.turn = (dir) => {
+      if (flight) return
+      target = Math.round((target ?? a) / 90) * 90 + dir * 90
+      v = 0
+    }
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - (last || now)) / 1000)
+      last = now
+      if (useUi.getState().showcase?.closing && !L.closing) close()
+
+      if (flight) {
+        const r = sample(flight.from, flight.legs, now - flight.t0)
+        pose = r.pose
+        if (r.done) {
+          const then = flight.then
+          flight = null
+          then()
+          if (L.closing) return
+        }
+      } else {
+        if (target != null) {
+          const d = target - a
+          a += d * Math.min(1, dt * 7)
+          if (Math.abs(d) < 0.3) {
+            a = target
+            target = null
+            holdUntil = now + HOLD_MS
+          }
+        } else if (!drag) {
+          const goal = L.auto && !reduce && now > holdUntil ? AUTO_SPIN * Math.sign(v || 1) : 0
+          v += (goal - v) * Math.min(1, dt * 1.6)
+          a += v * dt
+        }
+        pose = { ...center(), a }
+      }
+
+      const flyV = prev && dt > 0 ? Math.hypot(pose.x - prev.x, pose.y - prev.y) / dt : 0
+      const spinV = prev && dt > 0 ? (pose.a - prev.a) / dt : 0
+      prev = pose
+      el.style.transform = poseTransform(pose)
+      el.style.opacity = String(pose.o)
+      const d = reduce ? 0 : splitPx(drag ? Math.max(Math.abs(v), 120) : spinV, flyV)
+      if (splitRef.current)
+        splitRef.current.style.filter = d
+          ? `drop-shadow(${d}px 0 0 var(--sc-r)) drop-shadow(${-d}px 0 0 var(--sc-c))`
+          : ''
+      raf = requestAnimationFrame(tick)
+    }
+    el.style.transform = poseTransform(pose)
+    raf = requestAnimationFrame(tick)
+
+    // Arrastre con inercia.
+    let px = 0
+    let pt = 0
+    const down = (e: PointerEvent) => {
+      if (flight || e.button !== 0) return
+      drag = true
+      target = null
+      px = e.clientX
+      pt = performance.now()
+      el.setPointerCapture(e.pointerId)
+    }
+    const move = (e: PointerEvent) => {
+      if (!drag) return
+      const now = performance.now()
+      const dx = e.clientX - px
+      a += dx * 0.5
+      v = (dx * 0.5) / Math.max(0.008, (now - pt) / 1000)
+      px = e.clientX
+      pt = now
+    }
+    const up = () => {
+      if (!drag) return
+      drag = false
+      v = Math.max(-480, Math.min(480, v))
+      holdUntil = 0
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+    return () => {
+      cancelAnimationFrame(raf)
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+    }
+  }, [sc.id, sc.origin, sc.rect, endShowcase])
+
+  // ← → voltean; si la ficha pasa a otro ejemplar o se cierra, la caja vuelve.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      if (document.querySelector('dialog[open]')) return
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        live.current.turn(e.key === 'ArrowLeft' ? -1 : 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    const unsub = useUi.subscribe((s) => {
+      if (s.panel.mode !== 'item' || s.panel.id !== sc.id) s.closeShowcase()
+    })
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      unsub()
+    }
+  }, [sc.id])
+
+  const p = platform(item.platform)
+  const closing = sc.closing
+  return (
+    <div className="showcase" data-vis={(visible && !closing) || undefined}>
+      <div className="sc-fog" onClick={closeShowcase} aria-hidden="true" />
+      <div className="sc-split" ref={splitRef}>
+        <div className="sc-scene" style={{ perspective: Math.max(1600, box.heightMm * k * 3) }}>
+          <div className="sc-box" ref={boxRef} title="Arrastra para girarla">
+            <Prism item={item} box={box} k={k} back={back} />
+          </div>
+        </div>
+      </div>
+      <div
+        className="sc-meta"
+        style={{ left: area.left + 24, width: area.width - 48, top: area.top + area.height - 24 }}
+      >
+        <div>
+          <b className="sc-title">{item.title}</b>
+          <span className="muted">
+            {p.name}
+            {item.region ? ` · ${item.region}` : ''}
+            {item.year ? ` · ${item.year}` : ''} · {item.registry} · caja de {fmt(box.widthMm)} ×{' '}
+            {fmt(box.heightMm)} × {fmt(box.spineMm)} mm
+          </span>
+        </div>
+        <div className="row">
+          <button type="button" className="btn ghost" onClick={() => live.current.turn(-1)}>
+            ← Girar
+          </button>
+          <button type="button" className="btn ghost" onClick={() => live.current.turn(1)}>
+            Girar →
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            aria-pressed={auto}
+            onClick={() => setAuto((x) => !x)}
+          >
+            {auto ? 'Pausar giro' : 'Girar solo'}
+          </button>
+          <button type="button" className="btn" onClick={closeShowcase}>
+            Guardar en la balda <kbd>Esc</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const fmt = (mm: number) => mm.toLocaleString('es', { maximumFractionDigits: 1 })
+
+/** Prisma de 6 caras al tamaño real de la caja (mm × k): portada, contra, lomo, canto, tapa y base. */
+const Prism = memo(function Prism({
+  item,
+  box,
+  k,
+  back,
+}: {
+  item: ItemSummary
+  box: BoxMm
+  k: number
+  back: string | null
+}) {
+  const W = box.widthMm * k
+  const H = box.heightMm * k
+  const D = Math.max(2, box.spineMm * k)
+  const [body, band, ink] = SPINE[item.platform]
+  const face = (
+    key: string,
+    w: number,
+    h: number,
+    transform: string,
+    child: ReactNode,
+    bg = body,
+  ) => (
+    <div
+      key={key}
+      className={`sc-face sc-${key}`}
+      style={{
+        width: w,
+        height: h,
+        margin: `${-h / 2}px 0 0 ${-w / 2}px`,
+        transform,
+        background: bg,
+      }}
+    >
+      {child}
+    </div>
+  )
+  const edge = `color-mix(in srgb, ${body} 82%, #000)`
+  return (
+    <>
+      {face('front', W, H, `translateZ(${D / 2}px)`, <Front item={item} w={W} h={H} />)}
+      {face(
+        'back',
+        W,
+        H,
+        `rotateY(180deg) translateZ(${D / 2}px)`,
+        <Back item={item} w={W} file={back} />,
+      )}
+      {face(
+        'spine',
+        D,
+        H,
+        `rotateY(${-SPINE_ANGLE}deg) translateZ(${W / 2}px)`,
+        item.spine ? (
+          <img src={mediaUrl(item.spine)} alt="" draggable={false} />
+        ) : (
+          <>
+            <i style={{ height: Math.max(4, 18 * k), background: band }} />
+            <span className="spine-title" style={{ color: ink, fontSize: Math.min(15, D * 0.58) }}>
+              {item.title}
+            </span>
+          </>
+        ),
+      )}
+      {face('edge', D, H, `rotateY(${SPINE_ANGLE}deg) translateZ(${W / 2}px)`, null, edge)}
+      {face('top', W, D, `rotateX(90deg) translateZ(${H / 2}px)`, null, edge)}
+      {face('bottom', W, D, `rotateX(-90deg) translateZ(${H / 2}px)`, null, edge)}
+    </>
+  )
+})
+
+function Front({ item, w, h }: { item: ItemSummary; w: number; h: number }) {
+  if (item.cover) return <img src={mediaUrl(item.cover)} alt="" draggable={false} />
+  const p = platform(item.platform)
+  const style: CSSProperties = { fontSize: Math.max(10, w * 0.035) }
+  return (
+    <div className="sc-blank" style={style}>
+      <span
+        className="band"
+        style={{ background: MAKER_COLOR[p.maker] ?? 'var(--grm-tinta)', height: h * 0.08 }}
+      >
+        {p.short}
+        <span>{item.region ?? ''}</span>
+      </span>
+      <b style={{ fontSize: Math.max(14, w * 0.09) }}>{item.title}</b>
+      <span className="foot">
+        <span>{item.year ?? ''}</span>
+        <span>{item.registry}</span>
+      </span>
+    </div>
+  )
+}
+
+function Back({ item, w, file }: { item: ItemSummary; w: number; file: string | null }) {
+  if (file) return <img src={mediaUrl(file)} alt="" draggable={false} />
+  const p = platform(item.platform)
+  const lines = (n: number, seed: number) =>
+    Array.from({ length: n }, (_, i) => (
+      <i key={i} className="ln" style={{ width: `${60 + ((seed * (i + 3) * 7) % 38)}%` }} />
+    ))
+  return (
+    <div className="sc-backblank" style={{ fontSize: Math.max(9, w * 0.028) }}>
+      <b>{item.title}</b>
+      {lines(5, item.id)}
+      <span className="shots">
+        {[0, 1, 2, 3].map((i) => (
+          <i key={i} />
+        ))}
+      </span>
+      {lines(3, item.id + 7)}
+      <span className="foot">
+        <span>
+          {p.name}
+          {item.region ? ` · ${item.region}` : ''}
+        </span>
+        <span>{item.registry}</span>
+      </span>
+    </div>
+  )
+}

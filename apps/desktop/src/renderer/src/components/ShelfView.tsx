@@ -36,6 +36,7 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
   const setShowGaps = useUi((s) => s.setShowGaps)
   const selection = useUi((s) => s.selection)
   const openId = useUi((s) => (s.panel.mode === 'item' ? s.panel.id : null))
+  const liftedId = useUi((s) => s.showcase?.id ?? null)
   const wall = useSettings().data?.wall ?? DEFAULT_WALL
 
   const avail = Math.max(200, width - 2 * PAD)
@@ -120,6 +121,7 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
                 overhang={p.overhang}
                 pressed={selected.has(p.id)}
                 open={openId === p.id}
+                lifted={liftedId === p.id}
                 order={order}
               />
             )
@@ -249,6 +251,7 @@ const Spine = memo(function Spine({
   overhang,
   pressed,
   open,
+  lifted,
   order,
 }: {
   item: ItemSummary
@@ -260,6 +263,7 @@ const Spine = memo(function Spine({
   overhang: boolean
   pressed: boolean
   open: boolean
+  lifted: boolean
   order: readonly number[]
 }) {
   const [body, band, ink] = SPINE[item.platform]
@@ -273,10 +277,12 @@ const Spine = memo(function Spine({
       style={style}
       aria-pressed={pressed}
       data-open={open || undefined}
+      data-lifted={lifted || undefined}
+      data-box={item.id}
       data-overhang={overhang || undefined}
       title={`${item.title} · ${p.name}${item.year ? ` · ${item.year}` : ''} · ${item.registry}`}
       aria-label={`${item.title}, ${p.name}`}
-      onClick={(e) => clickItem(e, item.id, order)}
+      onClick={(e) => clickItem(e, item.id, order, 'spine')}
     >
       {item.spine ? (
         <img className="spine-face" src={mediaUrl(item.spine)} alt="" draggable={false} />

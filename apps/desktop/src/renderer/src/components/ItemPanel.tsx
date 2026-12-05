@@ -25,6 +25,7 @@ import {
 import { mediaUrl } from '../media'
 import { useDeleteItems, useItem, useMedia, useSaveItem, useSigils } from '../queries'
 import { requestPanel, useUi } from '../store'
+import { showBox } from './selection'
 
 /** Estado del formulario: todo texto, como lo escribe la persona. Se convierte al guardar. */
 type Form = {
@@ -276,6 +277,16 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
       >
         <header className="panel-head">
           <span className="eyebrow">{detail ? detail.registry : 'Nuevo ejemplar'}</span>
+          {detail && (
+            <button
+              type="button"
+              className="btn ghost panel-box"
+              title="Ver la caja en 3D"
+              onClick={() => showBox(detail.id)}
+            >
+              Ver caja
+            </button>
+          )}
           <button
             type="button"
             className="icon"

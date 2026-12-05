@@ -19,6 +19,7 @@ export function GridView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
   const density = useUi((s) => s.density)
   const selection = useUi((s) => s.selection)
   const openId = useUi((s) => (s.panel.mode === 'item' ? s.panel.id : null))
+  const liftedId = useUi((s) => s.showcase?.id ?? null)
 
   const cols = Math.max(1, Math.floor((width - 2 * GAP + GAP) / (density + GAP)))
   const rows = Math.ceil(items.length / cols)
@@ -59,7 +60,9 @@ export function GridView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
                   className="tile"
                   aria-pressed={selected.has(it.id)}
                   data-open={openId === it.id || undefined}
-                  onClick={(e) => clickItem(e, it.id, order)}
+                  data-lifted={liftedId === it.id || undefined}
+                  data-box={it.id}
+                  onClick={(e) => clickItem(e, it.id, order, 'front')}
                   title={`${it.title} · ${platform(it.platform).name}`}
                 >
                   <span className="tile-cover" style={{ height: coverH }}>

@@ -1,4 +1,5 @@
 import type { MouseEvent } from 'react'
+import type { Origin } from '../showcase-math'
 import { requestPanel, useUi } from '../store'
 
 let anchor: number | null = null
@@ -6,8 +7,14 @@ let anchor: number | null = null
 /**
  * Clic en un ejemplar: abre su ficha. Ctrl/Cmd suma o quita de la selección
  * y Mayús selecciona el tramo desde el último marcado (en el orden visible).
+ * Con `lift`, la caja sale de su sitio (el lomo o la portada pulsados) y gira en 3D.
  */
-export function clickItem(e: MouseEvent, id: number, order: readonly number[]): void {
+export function clickItem(
+  e: MouseEvent<HTMLElement>,
+  id: number,
+  order: readonly number[],
+  lift?: Exclude<Origin, null>,
+): void {
   const { selection, setSelection } = useUi.getState()
   if (e.shiftKey && anchor != null) {
     const a = order.indexOf(anchor)
@@ -23,7 +30,22 @@ export function clickItem(e: MouseEvent, id: number, order: readonly number[]): 
     return
   }
   anchor = id
-  requestPanel({ mode: 'item', id })
+  if (!lift) return requestPanel({ mode: 'item', id })
+  const face = lift === 'front' ? e.currentTarget.querySelector('.cover') : e.currentTarget
+  const r = (face ?? e.currentTarget).getBoundingClientRect()
+  const rect = { left: r.left, top: r.top, width: r.width, height: r.height }
+  requestPanel({ mode: 'item', id }, () => useUi.getState().openShowcase(id, lift, rect))
+}
+
+/** Saca la caja desde donde se vea ahora (lomo o portada) o, si no está a la vista, desde el centro. */
+export function showBox(id: number): void {
+  const el = document.querySelector<HTMLElement>(`[data-box="${id}"]`)
+  const origin = el?.classList.contains('spine') ? 'spine' : el ? 'front' : null
+  const face = origin === 'front' ? el?.querySelector('.cover') : el
+  const r = face?.getBoundingClientRect()
+  const rect =
+    r && r.width > 0 ? { left: r.left, top: r.top, width: r.width, height: r.height } : null
+  useUi.getState().openShowcase(id, rect ? origin : null, rect)
 }
 
 export function toggleSelected(id: number): void {
