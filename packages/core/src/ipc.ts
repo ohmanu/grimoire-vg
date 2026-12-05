@@ -1,5 +1,20 @@
 import { z } from 'zod'
-import { ItemQuerySchema, ItemSummarySchema, SigilSchema } from './domain'
+import {
+  FacetsSchema,
+  ItemDetailSchema,
+  ItemInputSchema,
+  ItemQuerySchema,
+  ItemSummarySchema,
+  MediaKindSchema,
+  MediaSchema,
+  PlayStatusSchema,
+  SigilInputSchema,
+  SigilSchema,
+  SigilWithCountSchema,
+} from './domain'
+
+const Id = z.number().int().positive()
+const Ids = z.array(Id).min(1).max(10_000)
 
 /**
  * Contrato IPC entre la interfaz (renderer) y el proceso principal.
@@ -16,14 +31,6 @@ export const ipcContract = {
       platform: z.string(),
     }),
   },
-  'items:list': {
-    input: ItemQuerySchema,
-    output: z.array(ItemSummarySchema),
-  },
-  'sigils:list': {
-    input: z.void(),
-    output: z.array(SigilSchema),
-  },
   'stats:summary': {
     input: z.void(),
     output: z.object({
@@ -32,6 +39,45 @@ export const ipcContract = {
       platforms: z.number().int(),
     }),
   },
+
+  'items:list': { input: ItemQuerySchema, output: z.array(ItemSummarySchema) },
+  'items:facets': { input: z.void(), output: FacetsSchema },
+  'items:get': { input: Id, output: ItemDetailSchema.nullable() },
+  'items:create': { input: ItemInputSchema, output: ItemDetailSchema },
+  'items:update': {
+    input: z.object({ id: Id, data: ItemInputSchema }),
+    output: ItemDetailSchema,
+  },
+  'items:delete': { input: Ids, output: z.number().int() },
+  'items:bulk': {
+    input: z.object({
+      ids: Ids,
+      addSigils: z.array(Id).max(64).optional(),
+      removeSigils: z.array(Id).max(64).optional(),
+      status: PlayStatusSchema.optional(),
+    }),
+    output: z.number().int(),
+  },
+
+  'sigils:list': { input: z.void(), output: z.array(SigilWithCountSchema) },
+  'sigils:create': { input: SigilInputSchema, output: SigilSchema },
+  'sigils:update': {
+    input: z.object({ id: Id, data: SigilInputSchema }),
+    output: SigilSchema,
+  },
+  'sigils:delete': { input: Id, output: z.null() },
+
+  /** Importa una imagen ya elegida (arrastrada a la ventana). path es una ruta local. */
+  'media:import': {
+    input: z.object({ itemId: Id, kind: MediaKindSchema, path: z.string().min(1).max(2048) }),
+    output: MediaSchema,
+  },
+  /** Abre el selector de archivos del sistema e importa la imagen elegida. */
+  'media:pick': {
+    input: z.object({ itemId: Id, kind: MediaKindSchema }),
+    output: MediaSchema.nullable(),
+  },
+  'media:delete': { input: Id, output: z.null() },
 } as const
 
 export type IpcContract = typeof ipcContract
@@ -50,4 +96,6 @@ export interface GrimoireBridge {
     channel: C,
     ...input: IpcInput<C> extends void ? [] : [IpcInput<C>]
   ): Promise<IpcResult<IpcOutput<C>>>
+  /** Ruta local de un archivo arrastrado a la ventana (webUtils.getPathForFile). */
+  pathForFile(file: object): string
 }

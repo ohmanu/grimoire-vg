@@ -34,7 +34,7 @@ const send = (method, params = {}) =>
 let rows = 0
 for (let i = 0; i < 40 && rows === 0; i++) {
   const r = await send('Runtime.evaluate', {
-    expression: 'document.querySelectorAll("tbody tr").length',
+    expression: 'document.querySelectorAll(".tile, .lrow:not(.lhead)").length',
     returnByValue: true,
   })
   rows = r.result?.result?.value ?? 0

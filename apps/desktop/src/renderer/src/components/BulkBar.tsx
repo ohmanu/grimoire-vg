@@ -1,0 +1,102 @@
+import { PLAY_STATUS, type PlayStatus } from '@grimoire/core'
+import { STATUS_LABEL, plural } from '../labels'
+import { useBulk, useDeleteItems, useSigils } from '../queries'
+import { useUi } from '../store'
+
+/** Acciones sobre la selección: sigils, estado de partida y borrado. */
+export function BulkBar() {
+  const selection = useUi((s) => s.selection)
+  const setSelection = useUi((s) => s.setSelection)
+  const ask = useUi((s) => s.ask)
+  const notify = useUi((s) => s.notify)
+  const sigils = useSigils().data ?? []
+  const bulk = useBulk()
+  const del = useDeleteItems()
+  if (!selection.length) return null
+  const n = selection.length
+
+  const apply = (input: Omit<Parameters<typeof bulk.mutate>[0], 'ids'>, msg: string) =>
+    bulk.mutate({ ids: selection, ...input }, { onSuccess: () => notify(msg) })
+
+  return (
+    <div className="bulk" role="toolbar" aria-label="Acciones en bloque">
+      <b>{plural(n, 'seleccionado', 'seleccionados')}</b>
+      <label className="sel">
+        <span>Añadir sigil</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const s = sigils.find((x) => x.id === Number(e.target.value))
+            if (s)
+              apply({ addSigils: [s.id] }, `${s.name} en ${plural(n, 'ejemplar', 'ejemplares')}`)
+          }}
+        >
+          <option value="">Añadir sigil…</option>
+          {sigils.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sel">
+        <span>Quitar sigil</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const s = sigils.find((x) => x.id === Number(e.target.value))
+            if (s) apply({ removeSigils: [s.id] }, `${s.name} quitado`)
+          }}
+        >
+          <option value="">Quitar sigil…</option>
+          {sigils.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sel">
+        <span>Partida</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const st = e.target.value as PlayStatus
+            if (st) apply({ status: st }, `Partida: ${STATUS_LABEL[st]}`)
+          }}
+        >
+          <option value="">Partida…</option>
+          {PLAY_STATUS.map((s) => (
+            <option key={s} value={s}>
+              {STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="button"
+        className="btn danger"
+        onClick={() =>
+          ask({
+            title: `¿Borrar ${plural(n, 'ejemplar', 'ejemplares')}?`,
+            message: 'Se borran con sus imágenes. No se puede deshacer.',
+            confirmLabel: 'Borrar',
+            danger: true,
+            onConfirm: () =>
+              del.mutate(selection, {
+                onSuccess: (c) => {
+                  setSelection([])
+                  notify(`${plural(c, 'ejemplar borrado', 'ejemplares borrados')}`)
+                },
+              }),
+          })
+        }
+      >
+        Borrar
+      </button>
+      <button type="button" className="link" onClick={() => setSelection([])}>
+        × Deseleccionar
+      </button>
+    </div>
+  )
+}

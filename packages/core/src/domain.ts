@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BOX_FORMATS, type BoxFormatId } from './box-formats'
 import { PLATFORM_IDS } from './platforms'
 
 export const REGIONS = ['PAL', 'NTSC-U', 'NTSC-J', 'NTSC-K', 'NTSC-C', 'region-free'] as const
@@ -11,18 +12,44 @@ export const PLAY_STATUS = [
   'abandoned',
   'shelved',
 ] as const
+export const CONDITIONS = ['mint', 'very-good', 'good', 'fair', 'poor'] as const
 export const MEDIA_KINDS = ['front', 'back', 'spine', 'disc', 'manual', 'photo'] as const
+/** Claves de los glifos de sigil. El dibujo de cada uno vive en @grimoire/ui (un test lo comprueba). */
+export const SIGIL_GLYPH_KEYS = [
+  'star',
+  'moon',
+  'diamond',
+  'eye',
+  'flame',
+  'triangle',
+  'circle',
+  'square',
+  'cross',
+  'heart',
+  'crown',
+  'skull',
+  'key',
+  'bolt',
+  'leaf',
+  'hourglass',
+] as const
+export const BOX_FORMAT_IDS = BOX_FORMATS.map((f) => f.id) as [BoxFormatId, ...BoxFormatId[]]
 
 export const PlatformIdSchema = z.enum(PLATFORM_IDS)
 export const RegionSchema = z.enum(REGIONS)
 export const CompletenessSchema = z.enum(COMPLETENESS)
 export const PlayStatusSchema = z.enum(PLAY_STATUS)
+export const ConditionSchema = z.enum(CONDITIONS)
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
+export const SigilGlyphSchema = z.enum(SIGIL_GLYPH_KEYS)
+export const BoxFormatIdSchema = z.enum(BOX_FORMAT_IDS)
 
 export type Region = z.infer<typeof RegionSchema>
 export type Completeness = z.infer<typeof CompletenessSchema>
 export type PlayStatus = z.infer<typeof PlayStatusSchema>
+export type Condition = z.infer<typeof ConditionSchema>
 export type MediaKind = z.infer<typeof MediaKindSchema>
+export type SigilGlyphKey = z.infer<typeof SigilGlyphSchema>
 
 /** Número de registro visible de cada ejemplar: GRM-0042. */
 export function formatRegistry(n: number): string {
@@ -38,22 +65,56 @@ export function sortTitle(title: string): string {
     .toLocaleLowerCase('es')
 }
 
+const Id = z.number().int().positive()
+const HexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
+/** Fecha parcial: 2003, 2003-11 o 2003-11-21. */
+const PartialDate = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/)
+/** Texto opcional: recorta espacios y guarda null si queda vacío. */
+const optText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .nullish()
+    .transform((s) => (s?.trim() ? s.trim() : null))
+const textList = z
+  .array(z.string().trim().min(1).max(80))
+  .max(12)
+  .default([])
+  .transform((l) => [...new Set(l)])
+const mm = z.number().positive().max(500).nullish().default(null)
+
 export const SigilSchema = z.object({
-  id: z.number().int(),
+  id: Id,
   name: z.string().min(1).max(40),
   glyph: z.string().min(1).max(32),
-  color: z
-    .string()
-    .regex(/^#[0-9a-f]{6}$/i)
-    .nullable(),
+  color: HexColor.nullable(),
 })
 export type Sigil = z.infer<typeof SigilSchema>
 
+export const SigilWithCountSchema = SigilSchema.extend({ count: z.number().int() })
+export type SigilWithCount = z.infer<typeof SigilWithCountSchema>
+
+export const SigilInputSchema = z.object({
+  name: z.string().trim().min(1, 'El sigil necesita un nombre').max(40),
+  glyph: SigilGlyphSchema,
+  color: HexColor.nullish().default(null),
+})
+export type SigilInput = z.input<typeof SigilInputSchema>
+
+export const MediaSchema = z.object({
+  id: Id,
+  kind: MediaKindSchema,
+  file: z.string(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+})
+export type Media = z.infer<typeof MediaSchema>
+
 /** Fila ligera para las vistas (lista, cuadrícula, estantería). */
 export const ItemSummarySchema = z.object({
-  id: z.number().int(),
+  id: Id,
   registry: z.string(),
-  gameId: z.number().int(),
+  gameId: Id,
   title: z.string(),
   sortTitle: z.string(),
   platform: PlatformIdSchema,
@@ -61,20 +122,107 @@ export const ItemSummarySchema = z.object({
   edition: z.string().nullable(),
   year: z.number().int().nullable(),
   status: PlayStatusSchema,
+  completeness: CompletenessSchema.nullable(),
+  personalRating: z.number().int().nullable(),
   widthMm: z.number().nullable(),
   heightMm: z.number().nullable(),
   spineMm: z.number().nullable(),
-  sigilIds: z.array(z.number().int()),
+  /** Archivo de la portada en la carpeta media (o null si no tiene). */
+  cover: z.string().nullable(),
+  sigilIds: z.array(Id),
+  addedAt: z.string(),
 })
 export type ItemSummary = z.infer<typeof ItemSummarySchema>
 
-export const ItemSortSchema = z.enum(['platform', 'title', 'year', 'registry'])
+export const ItemSortSchema = z.enum(['platform', 'title', 'year', 'registry', 'added', 'rating'])
 export type ItemSort = z.infer<typeof ItemSortSchema>
 
 export const ItemQuerySchema = z.object({
   search: z.string().max(200).optional(),
-  platforms: z.array(PlatformIdSchema).optional(),
-  sigilIds: z.array(z.number().int()).optional(),
+  platforms: z.array(PlatformIdSchema).max(64).optional(),
+  sigilIds: z.array(Id).max(64).optional(),
+  statuses: z.array(PlayStatusSchema).optional(),
+  completeness: z.array(CompletenessSchema).optional(),
   sort: ItemSortSchema.default('platform'),
+  desc: z.boolean().default(false),
 })
 export type ItemQuery = z.input<typeof ItemQuerySchema>
+
+/**
+ * Datos editables de un ejemplar y de su juego. El formulario manda el objeto entero
+ * (alta y edición usan el mismo esquema). Los campos de la obra se comparten entre los
+ * ejemplares del mismo juego.
+ */
+export const ItemInputSchema = z.object({
+  // La obra
+  title: z.string().trim().min(1, 'El título es obligatorio').max(200),
+  originalTitle: optText(200),
+  year: z.number().int().min(1950).max(2100).nullish().default(null),
+  developers: textList,
+  publishers: textList,
+  genres: textList,
+  summary: optText(4000),
+  // El ejemplar
+  platform: PlatformIdSchema,
+  region: RegionSchema.nullish().default(null),
+  edition: optText(120),
+  releaseDate: PartialDate.nullish().default(null),
+  barcode: optText(32),
+  productCode: optText(32),
+  boxFormatId: BoxFormatIdSchema.nullish().default(null),
+  widthMm: mm,
+  heightMm: mm,
+  spineMm: mm,
+  completeness: CompletenessSchema.nullish().default(null),
+  condition: ConditionSchema.nullish().default(null),
+  // Adquisición
+  acquiredAt: PartialDate.nullish().default(null),
+  acquiredPriceCents: z.number().int().min(0).max(100_000_000).nullish().default(null),
+  acquiredCurrency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .default('EUR'),
+  acquiredFrom: optText(120),
+  // Tu partida
+  status: PlayStatusSchema.default('backlog'),
+  playtimeH: z.number().min(0).max(100_000).nullish().default(null),
+  personalRating: z.number().int().min(1).max(10).nullish().default(null),
+  notes: optText(4000),
+  sigilIds: z
+    .array(Id)
+    .max(64)
+    .default([])
+    .transform((l) => [...new Set(l)]),
+})
+export type ItemInput = z.input<typeof ItemInputSchema>
+export type ItemData = z.output<typeof ItemInputSchema>
+
+export const ItemDetailSchema = ItemInputSchema.extend({
+  id: Id,
+  registry: z.string(),
+  gameId: Id,
+  /** Otros ejemplares del mismo juego (comparten título, compañías y resumen). */
+  siblings: z.number().int(),
+  media: z.array(MediaSchema),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+export type ItemDetail = z.output<typeof ItemDetailSchema>
+
+export const FacetsSchema = z.object({
+  platforms: z.record(z.string(), z.number().int()),
+  statuses: z.record(z.string(), z.number().int()),
+  completeness: z.record(z.string(), z.number().int()),
+})
+export type Facets = z.infer<typeof FacetsSchema>
+
+/** Error de dominio con código estable: cruza el IPC como { code, message } legible. */
+export class DomainError extends Error {
+  constructor(
+    readonly code: 'not_found' | 'conflict' | 'invalid' | 'unsupported',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'DomainError'
+  }
+}

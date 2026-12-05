@@ -1,0 +1,55 @@
+import { forwardRef } from 'react'
+import { Wordmark } from '@grimoire/ui'
+import { requestPanel, useUi, type View } from '../store'
+
+const VIEWS: { id: View; label: string; hint?: string }[] = [
+  { id: 'shelf', label: 'Estantería', hint: 'Llega en la fase 2' },
+  { id: 'grid', label: 'Cuadrícula' },
+  { id: 'list', label: 'Lista' },
+]
+
+export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searchRef) {
+  const view = useUi((s) => s.view)
+  const setView = useUi((s) => s.setView)
+  const search = useUi((s) => s.filters.search)
+  const setFilters = useUi((s) => s.setFilters)
+
+  return (
+    <header className="bar">
+      <Wordmark size={18} />
+      <input
+        ref={searchRef}
+        className="search"
+        type="search"
+        placeholder="Buscar título, compañía, edición, notas…  ( / )"
+        value={search}
+        onChange={(e) => setFilters({ search: e.target.value })}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setFilters({ search: '' })
+            e.currentTarget.blur()
+          }
+        }}
+        aria-label="Buscar"
+      />
+      <div className="seg" role="tablist" aria-label="Vista">
+        {VIEWS.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            role="tab"
+            aria-selected={view === v.id}
+            disabled={!!v.hint}
+            title={v.hint}
+            onClick={() => setView(v.id)}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="btn primary" onClick={() => requestPanel({ mode: 'new' })}>
+        + Añadir
+      </button>
+    </header>
+  )
+})

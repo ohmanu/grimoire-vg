@@ -1,148 +1,181 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import type { IpcOutput, ItemSort } from '@grimoire/core'
-import { platform } from '@grimoire/core/platforms'
-import { SigilIcon, Wordmark } from '@grimoire/ui'
-import { call } from './api'
+import { useDeferredValue, useEffect, useMemo, useRef } from 'react'
+import { ItemSortSchema, type ItemQuery, type ItemSort } from '@grimoire/core'
+import { Mark } from '@grimoire/ui'
+import { BulkBar } from './components/BulkBar'
+import { GridView } from './components/GridView'
+import { ItemPanel } from './components/ItemPanel'
+import { ListView } from './components/ListView'
+import { ConfirmDialog, Toast } from './components/Overlays'
+import { Sidebar } from './components/Sidebar'
+import { SigilManager } from './components/SigilManager'
+import { TopBar } from './components/TopBar'
+import { SORT_LABEL, plural } from './labels'
+import { useItems, useSigils, useStats } from './queries'
+import { activeFilterCount, requestPanel, useUi } from './store'
 
-type Items = IpcOutput<'items:list'>
-type Sigils = IpcOutput<'sigils:list'>
-type Stats = IpcOutput<'stats:summary'>
-
-const SORTS: [ItemSort, string][] = [
-  ['platform', 'Plataforma'],
-  ['title', 'Título'],
-  ['year', 'Año'],
-  ['registry', 'Registro'],
-]
-
-/**
- * Pantalla de la fase 0: demuestra el camino completo BBDD → proceso principal → IPC → interfaz.
- * Las vistas Estantería, Cuadrícula y Lista llegan en las fases 1 y 2.
- */
 export function App() {
-  const [items, setItems] = useState<Items>([])
-  const [sigils, setSigils] = useState<Sigils>([])
-  const [stats, setStats] = useState<Stats | null>(null)
-  const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<ItemSort>('platform')
-  const [active, setActive] = useState<number[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const query = useDeferredValue(search)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const view = useUi((s) => s.view)
+  const filters = useUi((s) => s.filters)
+  const setFilters = useUi((s) => s.setFilters)
+  const clearFilters = useUi((s) => s.clearFilters)
+  const density = useUi((s) => s.density)
+  const setDensity = useUi((s) => s.setDensity)
+  const panelOpen = useUi((s) => s.panel.mode !== 'closed')
+
+  // La búsqueda va un paso por detrás del teclado: escribir nunca se bloquea.
+  const search = useDeferredValue(filters.search.trim())
+  const query = useMemo<ItemQuery>(
+    () => ({
+      sort: filters.sort,
+      desc: filters.desc,
+      ...(search && { search }),
+      ...(filters.platforms.length && { platforms: filters.platforms }),
+      ...(filters.sigilIds.length && { sigilIds: filters.sigilIds }),
+      ...(filters.statuses.length && { statuses: filters.statuses }),
+      ...(filters.completeness.length && { completeness: filters.completeness }),
+    }),
+    [filters, search],
+  )
+  const items = useItems(query)
+  const sigils = useSigils().data ?? []
+  const stats = useStats().data
+  const list = useMemo(() => items.data ?? [], [items.data])
+
+  // La selección solo guarda lo que sigue visible con los filtros actuales.
+  useEffect(() => {
+    const { selection, setSelection } = useUi.getState()
+    if (!selection.length) return
+    const visible = new Set(list.map((i) => i.id))
+    const kept = selection.filter((id) => visible.has(id))
+    if (kept.length !== selection.length) setSelection(kept)
+  }, [list])
 
   useEffect(() => {
-    void Promise.all([call('sigils:list'), call('stats:summary')])
-      .then(([s, st]) => {
-        setSigils(s)
-        setStats(st)
-      })
-      .catch((e: unknown) => setError(String(e)))
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      const typing = el.closest('input, textarea, select, [contenteditable]')
+      if (document.querySelector('dialog[open]')) return
+      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key === 'f')) {
+        e.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
+        e.preventDefault()
+        requestPanel({ mode: 'new' })
+      } else if ((e.ctrlKey || e.metaKey) && ['1', '2', '3'].includes(e.key)) {
+        e.preventDefault()
+        if (e.key !== '1') useUi.getState().setView(e.key === '2' ? 'grid' : 'list')
+      } else if (e.key === 'Escape' && !typing) {
+        const s = useUi.getState()
+        if (s.selection.length) s.setSelection([])
+        else if (s.panel.mode !== 'closed') requestPanel({ mode: 'closed' })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useEffect(() => {
-    let live = true
-    call('items:list', {
-      sort,
-      ...(query && { search: query }),
-      ...(active.length && { sigilIds: active }),
-    })
-      .then((r) => live && setItems(r))
-      .catch((e: unknown) => live && setError(String(e)))
-    return () => {
-      live = false
-    }
-  }, [query, sort, active])
-
-  const sigilById = useMemo(() => new Map(sigils.map((s) => [s.id, s])), [sigils])
-  const toggle = (id: number) =>
-    setActive((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))
+  const filtered = activeFilterCount(filters) > 0
+  const empty = stats?.items === 0
 
   return (
-    <div className="shell">
-      <header className="bar">
-        <Wordmark size={18} />
-        <input
-          className="search"
-          type="search"
-          placeholder="Buscar en el grimorio…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Buscar"
-        />
-        <div className="seg" role="group" aria-label="Orden">
-          {SORTS.map(([k, n]) => (
-            <button key={k} type="button" aria-pressed={sort === k} onClick={() => setSort(k)}>
-              {n}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <main className="content">
+    <div className="app" data-panel={panelOpen || undefined}>
+      <TopBar ref={searchRef} />
+      <Sidebar />
+      <main className="main">
         <div className="head">
-          <h1>El grimorio</h1>
-          {stats && (
-            <p className="muted">
-              <b>{stats.items}</b> ejemplares · <b>{stats.games}</b> juegos ·{' '}
-              <b>{stats.platforms}</b> plataformas
-            </p>
-          )}
-        </div>
-
-        <div className="chips" role="group" aria-label="Sigils">
-          {sigils.map((s) => (
+          <div>
+            <h1>El grimorio</h1>
+            {stats && (
+              <p className="muted">
+                {filtered ? (
+                  <>
+                    <b>{list.length.toLocaleString('es')}</b> de{' '}
+                    {plural(stats.items, 'ejemplar', 'ejemplares')}
+                  </>
+                ) : (
+                  <>
+                    <b>{stats.items.toLocaleString('es')}</b> ejemplares · <b>{stats.games}</b>{' '}
+                    juegos · <b>{stats.platforms}</b> plataformas
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+          <div className="tools">
+            {view === 'grid' && (
+              <label className="density">
+                <span className="lbl">Tamaño</span>
+                <input
+                  type="range"
+                  min={110}
+                  max={240}
+                  step={10}
+                  value={density}
+                  onChange={(e) => setDensity(Number(e.target.value))}
+                />
+              </label>
+            )}
+            <label className="sortby">
+              <span className="lbl">Orden</span>
+              <select
+                value={filters.sort}
+                onChange={(e) => setFilters({ sort: e.target.value as ItemSort, desc: false })}
+              >
+                {ItemSortSchema.options.map((s) => (
+                  <option key={s} value={s}>
+                    {SORT_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
-              key={s.id}
               type="button"
-              className="chip"
-              aria-pressed={active.includes(s.id)}
-              onClick={() => toggle(s.id)}
+              className="btn ghost dir"
+              aria-label={filters.desc ? 'Orden descendente' : 'Orden ascendente'}
+              title={filters.desc ? 'Descendente' : 'Ascendente'}
+              onClick={() => setFilters({ desc: !filters.desc })}
             >
-              <SigilIcon glyph={s.glyph} /> {s.name}
+              {filters.desc ? '↓' : '↑'}
             </button>
-          ))}
+          </div>
         </div>
 
-        {error && <p className="error">No se pudo leer el grimorio: {error}</p>}
+        <BulkBar />
 
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Registro</th>
-                <th>Título</th>
-                <th>Plataforma</th>
-                <th>Región</th>
-                <th className="r">Año</th>
-                <th className="r">Caja (mm)</th>
-                <th>Sigils</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i.id}>
-                  <td className="muted">{i.registry}</td>
-                  <td>{i.title}</td>
-                  <td>{platform(i.platform).name}</td>
-                  <td>{i.region ?? '—'}</td>
-                  <td className="r">{i.year ?? '—'}</td>
-                  <td className="r">
-                    {i.widthMm ? `${i.widthMm} × ${i.heightMm} × ${i.spineMm}` : '—'}
-                  </td>
-                  <td className="sig">
-                    {i.sigilIds.map((id) => {
-                      const s = sigilById.get(id)
-                      return s ? <SigilIcon key={id} glyph={s.glyph} aria-label={s.name} /> : null
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!items.length && !error && (
-            <p className="muted empty">Ningún ejemplar cumple estos filtros.</p>
-          )}
-        </div>
+        {items.isError ? (
+          <p className="error pad">No se pudo leer el grimorio: {String(items.error)}</p>
+        ) : empty ? (
+          <div className="empty-state">
+            <Mark size={72} />
+            <h2>Tu grimorio está vacío</h2>
+            <p className="muted">Registra tu primer juego. Las fotos con IA llegan en la fase 5.</p>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => requestPanel({ mode: 'new' })}
+            >
+              + Añadir juego
+            </button>
+          </div>
+        ) : items.data && !list.length ? (
+          <div className="empty-state">
+            <h2>Ningún ejemplar cumple estos filtros</h2>
+            <button type="button" className="btn ghost" onClick={clearFilters}>
+              Limpiar filtros
+            </button>
+          </div>
+        ) : view === 'list' ? (
+          <ListView items={list} sigils={sigils} />
+        ) : (
+          <GridView items={list} sigils={sigils} />
+        )}
       </main>
+      <ItemPanel />
+      <SigilManager />
+      <ConfirmDialog />
+      <Toast />
     </div>
   )
 }

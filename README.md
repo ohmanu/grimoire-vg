@@ -30,6 +30,19 @@ GRIMOIRE_DEBUG_PORT=9222 pnpm dev   # en otra terminal:
 pnpm smoke 9222 smoke.png
 ```
 
+## Qué hace ya (fase 1: Colección)
+
+- Alta, edición y borrado de ejemplares y de su obra (los ejemplares con el mismo título comparten obra).
+- Portada, contraportada y lomo: suelta una imagen en la ficha o haz clic para elegirla. Se guardan
+  normalizadas a JPEG en `media/` con su miniatura; los archivos que nadie usa se borran solos.
+- Vistas **Cuadrícula** (portadas a escala real, tamaño ajustable) y **Lista** (ordenable, selección
+  múltiple para editar en bloque). Comparten filtros y orden.
+- Filtros por sigils (todos a la vez), plataforma, partida y completitud; búsqueda de texto completo.
+- **Sigils**: crear, renombrar, elegir glifo y color, borrar.
+
+Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+2`/`Ctrl+3`
+cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `Esc` cerrar o deseleccionar.
+
 ## Estructura
 
 ```

@@ -1,5 +1,22 @@
-import type { IpcChannel, IpcInput, IpcOutput } from '@grimoire/core'
-import { listItems, listSigils, statsSummary, type GrimoireDb } from '@grimoire/db'
+import { DomainError, type IpcChannel, type IpcInput, type IpcOutput } from '@grimoire/core'
+import {
+  addMedia,
+  bulkUpdate,
+  createItem,
+  createSigil,
+  deleteItems,
+  deleteMedia,
+  deleteSigil,
+  getItem,
+  itemFacets,
+  listItems,
+  listSigils,
+  statsSummary,
+  updateItem,
+  updateSigil,
+  type GrimoireDb,
+} from '@grimoire/db'
+import type { MediaStore } from './media'
 
 export interface AppInfo {
   version: string
@@ -8,16 +25,71 @@ export interface AppInfo {
   platform: string
 }
 
+export interface HandlerDeps {
+  media: Pick<MediaStore, 'importFile' | 'remove'>
+  /** Abre el selector de imágenes del sistema. Devuelve la ruta elegida o undefined. */
+  pickImage(): Promise<string | undefined>
+}
+
 export type Handlers = {
   [C in IpcChannel]: (input: IpcInput<C>) => IpcOutput<C> | Promise<IpcOutput<C>>
 }
 
 /** Implementación de cada canal. Sin Electron: se prueba con una BBDD en memoria. */
-export function createHandlers(db: GrimoireDb, info: AppInfo): Handlers {
+export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps): Handlers {
+  const detail = (id: number) => {
+    const item = getItem(db, id)
+    if (!item) throw new DomainError('not_found', 'El ejemplar ya no existe')
+    return item
+  }
+
+  const importImage = async (
+    itemId: number,
+    kind: IpcInput<'media:import'>['kind'],
+    path: string,
+  ) => {
+    if (!getItem(db, itemId)) throw new DomainError('not_found', 'El ejemplar ya no existe')
+    const img = await deps.media.importFile(path)
+    const { media, orphaned } = addMedia(db, { itemId, kind, ...img })
+    await deps.media.remove(orphaned.filter((f) => f !== img.file))
+    return media
+  }
+
   return {
     'app:info': () => info,
-    'items:list': (input) => listItems(db, input),
-    'sigils:list': () => listSigils(db),
     'stats:summary': () => statsSummary(db),
+
+    'items:list': (input) => listItems(db, input),
+    'items:facets': () => itemFacets(db),
+    'items:get': (id) => getItem(db, id),
+    'items:create': (data) => detail(createItem(db, data)),
+    'items:update': ({ id, data }) => {
+      updateItem(db, id, data)
+      return detail(id)
+    },
+    'items:delete': async (ids) => {
+      const { count, files } = deleteItems(db, ids)
+      await deps.media.remove(files)
+      return count
+    },
+    'items:bulk': (input) => bulkUpdate(db, input),
+
+    'sigils:list': () => listSigils(db),
+    'sigils:create': (data) => createSigil(db, data),
+    'sigils:update': ({ id, data }) => updateSigil(db, id, data),
+    'sigils:delete': (id) => {
+      deleteSigil(db, id)
+      return null
+    },
+
+    'media:import': ({ itemId, kind, path }) => importImage(itemId, kind, path),
+    'media:pick': async ({ itemId, kind }) => {
+      const path = await deps.pickImage()
+      return path ? importImage(itemId, kind, path) : null
+    },
+    'media:delete': async (id) => {
+      await deps.media.remove(deleteMedia(db, id))
+      return null
+    },
   }
 }

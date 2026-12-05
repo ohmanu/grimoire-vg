@@ -2,6 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { PLATFORMS } from '@grimoire/core'
 import {
   MIGRATIONS,
+  addMedia,
+  bulkUpdate,
+  createItem,
+  createSigil,
+  deleteItems,
+  deleteMedia,
+  deleteSigil,
+  getItem,
+  itemFacets,
   listItems,
   listSigils,
   migrate,
@@ -9,6 +18,8 @@ import {
   seedSample,
   statsSummary,
   toFtsQuery,
+  updateItem,
+  updateSigil,
   type GrimoireDb,
 } from './index'
 
@@ -108,5 +119,155 @@ describe('consulta FTS', () => {
     expect(toFtsQuery('silent hill')).toBe('"silent"* "hill"*')
     expect(toFtsQuery('  ')).toBeUndefined()
     expect(toFtsQuery('a"b')).toBe('"a"* "b"*')
+  })
+})
+
+describe('alta, edición y borrado', () => {
+  const base = { title: 'Silent Hill 2', platform: 'ps2' as const }
+
+  it('crea un ejemplar con valores por defecto y lo lee entero', () => {
+    const id = createItem(db, { ...base, edition: '  Platinum ', developers: ['Konami', 'Konami'] })
+    const it = getItem(db, id)!
+    expect(it).toMatchObject({
+      registry: 'GRM-0001',
+      title: 'Silent Hill 2',
+      edition: 'Platinum',
+      developers: ['Konami'],
+      status: 'backlog',
+      boxFormatId: 'dvd',
+      acquiredCurrency: 'EUR',
+      siblings: 0,
+      media: [],
+    })
+    expect(getItem(db, 999)).toBeNull()
+  })
+
+  it('reutiliza la obra con el mismo título y solo rellena lo vacío', () => {
+    const a = createItem(db, { ...base, summary: 'Niebla.' })
+    const b = createItem(db, { ...base, title: 'silent hill 2', platform: 'xbox', summary: 'Otro' })
+    expect(getItem(db, a)!.gameId).toBe(getItem(db, b)!.gameId)
+    expect(getItem(db, b)!.summary).toBe('Niebla.')
+    expect(getItem(db, a)!.siblings).toBe(1)
+    expect(statsSummary(db)).toMatchObject({ items: 2, games: 1 })
+  })
+
+  it('al renombrar un ejemplar compartido se separa de la obra', () => {
+    const a = createItem(db, base)
+    const b = createItem(db, { ...base, platform: 'xbox' })
+    updateItem(db, b, { ...base, title: 'Silent Hill 2: Restless Dreams', platform: 'xbox' })
+    expect(getItem(db, a)!.title).toBe('Silent Hill 2')
+    expect(getItem(db, b)!.title).toBe('Silent Hill 2: Restless Dreams')
+    expect(statsSummary(db).games).toBe(2)
+    // Renombrar uno solo: la obra se renombra y la búsqueda lo encuentra por el nombre nuevo.
+    updateItem(db, a, { ...base, title: 'Silent Hill II' })
+    expect(statsSummary(db).games).toBe(2)
+    expect(listItems(db, { search: 'II' }).map((i) => i.id)).toEqual([a])
+  })
+
+  it('valida la entrada y rechaza sigils que no existen', () => {
+    expect(() => createItem(db, { ...base, title: '  ' })).toThrow()
+    expect(() => createItem(db, { ...base, personalRating: 11 })).toThrow()
+    expect(() => createItem(db, { ...base, releaseDate: '2001-13' })).toThrow()
+    expect(() => createItem(db, { ...base, sigilIds: [12345] })).toThrow(/sigil/)
+    expect(() => updateItem(db, 77, base)).toThrow(/ya no existe/)
+  })
+
+  it('borra ejemplares, obras huérfanas e índice de búsqueda', () => {
+    const a = createItem(db, base)
+    const b = createItem(db, { ...base, title: 'ICO' })
+    const r = deleteItems(db, [a, 9999])
+    expect(r.count).toBe(1)
+    expect(statsSummary(db)).toMatchObject({ items: 1, games: 1 })
+    expect(listItems(db, { search: 'silent' })).toEqual([])
+    expect(listItems(db).map((i) => i.id)).toEqual([b])
+  })
+})
+
+describe('filtros, facetas y bloque', () => {
+  beforeEach(() => {
+    seedSample(db)
+  })
+
+  it('filtra por estado y ordena al revés', () => {
+    const finished = listItems(db, { statuses: ['finished'] })
+    expect(finished.length).toBeGreaterThan(0)
+    expect(finished.every((i) => i.status === 'finished')).toBe(true)
+    const desc = listItems(db, { sort: 'registry', desc: true })
+    expect(desc[0]!.registry).toBe('GRM-0050')
+  })
+
+  it('cuenta facetas de toda la colección', () => {
+    const f = itemFacets(db)
+    expect(Object.values(f.platforms).reduce((a, b) => a + b, 0)).toBe(50)
+    expect(f.platforms['gc']).toBe(5)
+    expect(Object.keys(f.statuses)).toContain('backlog')
+  })
+
+  it('añade y quita sigils y cambia el estado en bloque', () => {
+    const [joya] = listSigils(db)
+    const list = listItems(db, { platforms: ['gc'] }).map((i) => i.id)
+    expect(bulkUpdate(db, { ids: list, addSigils: [joya!.id], status: 'playing' })).toBe(5)
+    const after = listItems(db, { platforms: ['gc'] })
+    expect(after.every((i) => i.sigilIds.includes(joya!.id) && i.status === 'playing')).toBe(true)
+    bulkUpdate(db, { ids: list, removeSigils: [joya!.id] })
+    expect(listItems(db, { platforms: ['gc'], sigilIds: [joya!.id] })).toEqual([])
+  })
+
+  it('responde en menos de 50 ms con 2.000 ejemplares', () => {
+    const plats = ['ps2', 'ps1', 'gc', 'switch', 'ps4'] as const
+    db.$client.transaction(() => {
+      for (let n = 0; n < 1950; n++)
+        createItem(db, { title: `Juego ${n} de prueba`, platform: plats[n % plats.length]! })
+    })()
+    const [joya] = listSigils(db)
+    listItems(db) // calienta la caché de sentencias
+    const t0 = performance.now()
+    listItems(db, { platforms: ['ps2', 'gc'], sigilIds: [joya!.id] })
+    listItems(db, { search: 'prueba 12', sort: 'title' })
+    const all = listItems(db, { sort: 'year', desc: true })
+    const ms = (performance.now() - t0) / 3
+    expect(all).toHaveLength(2000)
+    expect(ms).toBeLessThan(process.env['CI'] ? 150 : 50)
+  })
+})
+
+describe('sigils', () => {
+  it('crea, renombra, cuenta y borra (quitándolo de los ejemplares)', () => {
+    const s = createSigil(db, { name: ' Platino ', glyph: 'crown', color: '#aa8800' })
+    expect(s).toMatchObject({ name: 'Platino', glyph: 'crown' })
+    expect(() => createSigil(db, { name: 'Platino', glyph: 'star' })).toThrow(/Ya hay/)
+    expect(() => createSigil(db, { name: 'X', glyph: 'nope' as 'star' })).toThrow()
+    const id = createItem(db, { title: 'ICO', platform: 'ps2', sigilIds: [s.id] })
+    expect(listSigils(db).find((x) => x.id === s.id)?.count).toBe(1)
+    expect(updateSigil(db, s.id, { name: 'Oro', glyph: 'crown' }).name).toBe('Oro')
+    deleteSigil(db, s.id)
+    expect(getItem(db, id)!.sigilIds).toEqual([])
+  })
+})
+
+describe('imágenes', () => {
+  it('la portada nueva sustituye a la anterior y aparece en la lista', () => {
+    const id = createItem(db, { title: 'ICO', platform: 'ps2' })
+    const one = addMedia(db, { itemId: id, kind: 'front', file: 'a.jpg', width: 10, height: 20 })
+    expect(one.orphaned).toEqual([])
+    const two = addMedia(db, { itemId: id, kind: 'front', file: 'b.jpg', width: 10, height: 20 })
+    expect(two.orphaned).toEqual(['a.jpg'])
+    addMedia(db, { itemId: id, kind: 'photo', file: 'p.jpg', width: 1, height: 1 })
+    expect(listItems(db)[0]!.cover).toBe('b.jpg')
+    expect(getItem(db, id)!.media.map((m) => m.kind)).toEqual(['front', 'photo'])
+    expect(deleteMedia(db, two.media.id)).toEqual(['b.jpg'])
+    expect(listItems(db)[0]!.cover).toBeNull()
+  })
+
+  it('un archivo compartido no se borra mientras otro ejemplar lo use', () => {
+    const a = createItem(db, { title: 'ICO', platform: 'ps2' })
+    const b = createItem(db, { title: 'ICO', platform: 'ps3' })
+    addMedia(db, { itemId: a, kind: 'front', file: 'x.jpg', width: 1, height: 1 })
+    addMedia(db, { itemId: b, kind: 'front', file: 'x.jpg', width: 1, height: 1 })
+    expect(deleteItems(db, [a]).files).toEqual([])
+    expect(deleteItems(db, [b]).files).toEqual(['x.jpg'])
+    expect(() =>
+      addMedia(db, { itemId: a, kind: 'front', file: 'y.jpg', width: 1, height: 1 }),
+    ).toThrow(/ya no existe/)
   })
 })

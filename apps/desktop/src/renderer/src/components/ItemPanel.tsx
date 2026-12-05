@@ -1,0 +1,577 @@
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  BOX_FORMATS,
+  COMPLETENESS,
+  CONDITIONS,
+  ItemInputSchema,
+  PLATFORMS,
+  PLAY_STATUS,
+  REGIONS,
+  defaultBoxFormat,
+  type ItemDetail,
+  type ItemInput,
+  type MediaKind,
+  type PlatformId,
+} from '@grimoire/core'
+import { SigilIcon } from '@grimoire/ui'
+import {
+  COMPLETENESS_LABEL,
+  CONDITION_LABEL,
+  REGION_LABEL,
+  STATUS_LABEL,
+  plural,
+  sigilColor,
+} from '../labels'
+import { mediaUrl } from '../media'
+import { useDeleteItems, useItem, useMedia, useSaveItem, useSigils } from '../queries'
+import { requestPanel, useUi } from '../store'
+
+/** Estado del formulario: todo texto, como lo escribe la persona. Se convierte al guardar. */
+type Form = {
+  title: string
+  originalTitle: string
+  year: string
+  developers: string
+  publishers: string
+  genres: string
+  summary: string
+  platform: PlatformId
+  region: string
+  edition: string
+  releaseDate: string
+  barcode: string
+  productCode: string
+  boxFormatId: string
+  widthMm: string
+  heightMm: string
+  spineMm: string
+  completeness: string
+  condition: string
+  acquiredAt: string
+  price: string
+  acquiredFrom: string
+  status: string
+  playtimeH: string
+  personalRating: number | null
+  notes: string
+  sigilIds: number[]
+}
+
+const str = (v: string | number | null | undefined) => (v == null ? '' : String(v))
+const list = (l: readonly string[]) => l.join(', ')
+
+function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
+  return {
+    title: str(d?.title),
+    originalTitle: str(d?.originalTitle),
+    year: str(d?.year),
+    developers: list(d?.developers ?? []),
+    publishers: list(d?.publishers ?? []),
+    genres: list(d?.genres ?? []),
+    summary: str(d?.summary),
+    platform: d?.platform ?? lastPlatform,
+    region: d ? str(d.region) : 'PAL',
+    edition: str(d?.edition),
+    releaseDate: str(d?.releaseDate),
+    barcode: str(d?.barcode),
+    productCode: str(d?.productCode),
+    boxFormatId: str(d?.boxFormatId),
+    widthMm: str(d?.widthMm),
+    heightMm: str(d?.heightMm),
+    spineMm: str(d?.spineMm),
+    completeness: str(d?.completeness),
+    condition: str(d?.condition),
+    acquiredAt: str(d?.acquiredAt),
+    price: d?.acquiredPriceCents != null ? (d.acquiredPriceCents / 100).toFixed(2) : '',
+    acquiredFrom: str(d?.acquiredFrom),
+    status: d?.status ?? 'backlog',
+    playtimeH: str(d?.playtimeH),
+    personalRating: d?.personalRating ?? null,
+    notes: str(d?.notes),
+    sigilIds: d?.sigilIds ?? [],
+  }
+}
+
+const num = (s: string) => {
+  const t = s.trim().replace(',', '.')
+  return t === '' ? null : Number(t)
+}
+const split = (s: string) =>
+  s
+    .split(/[,;]/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+const opt = (s: string) => (s === '' ? null : s)
+
+function toInput(f: Form, currency: string): ItemInput {
+  const price = num(f.price)
+  return {
+    title: f.title,
+    originalTitle: f.originalTitle,
+    year: num(f.year),
+    developers: split(f.developers),
+    publishers: split(f.publishers),
+    genres: split(f.genres),
+    summary: f.summary,
+    platform: f.platform,
+    region: opt(f.region) as ItemInput['region'],
+    edition: f.edition,
+    releaseDate: opt(f.releaseDate.trim()),
+    barcode: f.barcode,
+    productCode: f.productCode,
+    boxFormatId: opt(f.boxFormatId) as ItemInput['boxFormatId'],
+    widthMm: num(f.widthMm),
+    heightMm: num(f.heightMm),
+    spineMm: num(f.spineMm),
+    completeness: opt(f.completeness) as ItemInput['completeness'],
+    condition: opt(f.condition) as ItemInput['condition'],
+    acquiredAt: opt(f.acquiredAt.trim()),
+    acquiredPriceCents: price == null ? null : Math.round(price * 100),
+    acquiredCurrency: currency,
+    acquiredFrom: f.acquiredFrom,
+    status: f.status as ItemInput['status'],
+    playtimeH: num(f.playtimeH),
+    personalRating: f.personalRating,
+    notes: f.notes,
+    sigilIds: f.sigilIds,
+  }
+}
+
+const FIELD_OF: Partial<Record<string, keyof Form>> = { acquiredPriceCents: 'price' }
+
+/** Ficha lateral: alta y edición de un ejemplar y de su obra. */
+export function ItemPanel() {
+  const panel = useUi((s) => s.panel)
+  const id = panel.mode === 'item' ? panel.id : null
+  const q = useItem(id)
+
+  if (panel.mode === 'closed') return null
+  if (id != null && q.isPending) return <aside className="panel" aria-busy="true" />
+  if (id != null && !q.data)
+    return (
+      <aside className="panel">
+        <p className="muted pad">Este ejemplar ya no existe.</p>
+      </aside>
+    )
+  const detail = q.data ?? null
+  // La clave reinicia el formulario al cambiar de ejemplar o al guardarse fuera (p. ej. en bloque).
+  return <ItemForm key={detail ? `${detail.id}:${detail.updatedAt}` : 'new'} detail={detail} />
+}
+
+let lastPlatform: PlatformId = 'ps2'
+
+function ItemForm({ detail }: { detail: ItemDetail | null }) {
+  const initial = useMemo(() => toForm(detail, lastPlatform), [detail])
+  const [f, setF] = useState<Form>(initial)
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
+  const setDirty = useUi((s) => s.setDirty)
+  const setPanel = useUi((s) => s.setPanel)
+  const notify = useUi((s) => s.notify)
+  const ask = useUi((s) => s.ask)
+  const sigils = useSigils().data ?? []
+  const save = useSaveItem()
+  const del = useDeleteItems()
+  const titleRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(initial), [f, initial])
+  useEffect(() => setDirty(dirty), [dirty, setDirty])
+  useEffect(() => {
+    if (!detail) titleRef.current?.focus()
+  }, [detail])
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setF((p) => ({ ...p, [k]: v }))
+    if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }))
+  }
+  const fmt = defaultBoxFormat(f.platform)
+  const box = BOX_FORMATS.find((b) => b.id === (f.boxFormatId || fmt?.id))
+
+  function submit() {
+    const input = toInput(f, detail?.acquiredCurrency ?? 'EUR')
+    const parsed = ItemInputSchema.safeParse(input)
+    if (!parsed.success) {
+      const errs: Partial<Record<keyof Form, string>> = {}
+      for (const i of parsed.error.issues) {
+        const k = String(i.path[0])
+        const field = (FIELD_OF[k] ?? k) as keyof Form
+        errs[field] ??= i.code === 'invalid_type' ? 'Número no válido' : i.message
+      }
+      setErrors(errs)
+      return
+    }
+    lastPlatform = f.platform
+    save.mutate(
+      { id: detail?.id ?? null, data: input },
+      {
+        onSuccess: (item) => {
+          notify(detail ? 'Guardado' : `${item.registry} · ${item.title} añadido`)
+          setDirty(false)
+          if (!detail) setPanel({ mode: 'item', id: item.id })
+        },
+      },
+    )
+  }
+
+  function remove() {
+    if (!detail) return
+    ask({
+      title: `¿Borrar ${detail.title}?`,
+      message: `${detail.registry} se borra con sus imágenes. No se puede deshacer.`,
+      confirmLabel: 'Borrar',
+      danger: true,
+      onConfirm: () =>
+        del.mutate([detail.id], {
+          onSuccess: () => {
+            setPanel({ mode: 'closed' })
+            notify(`${detail.registry} borrado`)
+          },
+        }),
+    })
+  }
+
+  const text = (
+    k: keyof Form,
+    label: string,
+    props: ComponentProps<'input'> = {},
+    wide = false,
+  ) => (
+    <Field label={label} error={errors[k]} wide={wide}>
+      <input
+        value={f[k] as string}
+        onChange={(e) => set(k, e.target.value as never)}
+        aria-invalid={!!errors[k]}
+        {...props}
+      />
+    </Field>
+  )
+  const select = (k: keyof Form, label: string, options: [string, string][], blank = '—') => (
+    <Field label={label} error={errors[k]}>
+      <select value={f[k] as string} onChange={(e) => set(k, e.target.value as never)}>
+        {blank && <option value="">{blank}</option>}
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+
+  return (
+    <aside className="panel" aria-label={detail ? `Ficha de ${detail.title}` : 'Nuevo ejemplar'}>
+      <form
+        ref={formRef}
+        className="panel-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'Enter')) {
+            e.preventDefault()
+            submit()
+          }
+        }}
+      >
+        <header className="panel-head">
+          <span className="eyebrow">{detail ? detail.registry : 'Nuevo ejemplar'}</span>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Cerrar ficha"
+            onClick={() => requestPanel({ mode: 'closed' })}
+          >
+            ×
+          </button>
+        </header>
+
+        <div className="panel-body">
+          <input
+            ref={titleRef}
+            className="title-input"
+            value={f.title}
+            placeholder="Título del juego"
+            aria-label="Título"
+            aria-invalid={!!errors.title}
+            onChange={(e) => set('title', e.target.value)}
+          />
+          {errors.title && <p className="err">{errors.title}</p>}
+          {detail && detail.siblings > 0 && (
+            <p className="hint">
+              Comparte la obra con {plural(detail.siblings, 'ejemplar más', 'ejemplares más')}:
+              título, compañías y resumen cambian en todos.
+            </p>
+          )}
+
+          {detail && <Images detail={detail} />}
+
+          <Group title="Ejemplar">
+            <Field label="Plataforma">
+              <select
+                value={f.platform}
+                onChange={(e) => set('platform', e.target.value as PlatformId)}
+              >
+                {PLATFORMS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {select(
+              'region',
+              'Región',
+              REGIONS.map((r) => [r, REGION_LABEL[r]]),
+            )}
+            {text('edition', 'Edición', { placeholder: 'Platinum, Collector…' })}
+            {select(
+              'completeness',
+              'Completitud',
+              COMPLETENESS.map((c) => [c, COMPLETENESS_LABEL[c]]),
+            )}
+            {select(
+              'condition',
+              'Estado',
+              CONDITIONS.map((c) => [c, CONDITION_LABEL[c]]),
+            )}
+            {text('releaseDate', 'Fecha de esta edición', { placeholder: 'AAAA-MM-DD' })}
+            {text('productCode', 'Código de producto', { placeholder: 'SLES-51156' })}
+            {text('barcode', 'Código de barras', { inputMode: 'numeric' })}
+          </Group>
+
+          <Group
+            title="Caja"
+            note={box ? `${box.widthMm} × ${box.heightMm} × ${box.spineMm} mm` : undefined}
+          >
+            {select(
+              'boxFormatId',
+              'Formato',
+              BOX_FORMATS.map((b) => [b.id, b.name]),
+              fmt ? `Por defecto (${fmt.name})` : '—',
+            )}
+            <Field label="Medidas propias (mm)" wide>
+              <div className="mm">
+                {(['widthMm', 'heightMm', 'spineMm'] as const).map((k, i) => (
+                  <input
+                    key={k}
+                    value={f[k]}
+                    inputMode="decimal"
+                    placeholder={box ? String([box.widthMm, box.heightMm, box.spineMm][i]) : ''}
+                    aria-label={['Ancho', 'Alto', 'Lomo'][i]}
+                    aria-invalid={!!errors[k]}
+                    onChange={(e) => set(k, e.target.value)}
+                  />
+                ))}
+              </div>
+            </Field>
+          </Group>
+
+          <Group title="Obra">
+            {text('originalTitle', 'Título original')}
+            {text('year', 'Año', { inputMode: 'numeric', placeholder: 'AAAA' })}
+            {text('developers', 'Desarrolla', { placeholder: 'Separadas por comas' })}
+            {text('publishers', 'Edita')}
+            {text('genres', 'Géneros', {}, true)}
+            <Field label="Resumen" wide error={errors.summary}>
+              <textarea
+                rows={3}
+                value={f.summary}
+                onChange={(e) => set('summary', e.target.value)}
+              />
+            </Field>
+          </Group>
+
+          <Group title="Tu partida">
+            {select(
+              'status',
+              'Partida',
+              PLAY_STATUS.map((s) => [s, STATUS_LABEL[s]]),
+              '',
+            )}
+            {text('playtimeH', 'Horas', { inputMode: 'decimal' })}
+            <Field label="Valoración" wide>
+              <div className="rating" role="radiogroup" aria-label="Valoración de 1 a 10">
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    role="radio"
+                    aria-checked={f.personalRating === n}
+                    data-on={(f.personalRating ?? 0) >= n || undefined}
+                    onClick={() => set('personalRating', f.personalRating === n ? null : n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </Field>
+            <Field label="Sigils" wide>
+              <div className="chips">
+                {sigils.map((s) => {
+                  const on = f.sigilIds.includes(s.id)
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="chip"
+                      aria-pressed={on}
+                      onClick={() =>
+                        set(
+                          'sigilIds',
+                          on ? f.sigilIds.filter((x) => x !== s.id) : [...f.sigilIds, s.id],
+                        )
+                      }
+                    >
+                      <SigilIcon
+                        glyph={s.glyph}
+                        style={{ color: on ? undefined : sigilColor(s.color) }}
+                      />
+                      {s.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </Field>
+            <Field label="Notas" wide error={errors.notes}>
+              <textarea rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} />
+            </Field>
+          </Group>
+
+          <Group title="Adquisición">
+            {text('acquiredAt', 'Fecha', { placeholder: 'AAAA-MM-DD' })}
+            {text('price', `Precio (${detail?.acquiredCurrency ?? 'EUR'})`, {
+              inputMode: 'decimal',
+            })}
+            {text('acquiredFrom', 'Dónde', { placeholder: 'Tienda, mercadillo, regalo…' }, true)}
+          </Group>
+
+          {detail && (
+            <p className="stamp">
+              Registrado el {new Date(detail.createdAt).toLocaleDateString('es')} · modificado el{' '}
+              {new Date(detail.updatedAt).toLocaleDateString('es')}
+            </p>
+          )}
+        </div>
+
+        <footer className="panel-foot">
+          {detail && (
+            <button type="button" className="btn ghost danger" onClick={remove}>
+              Borrar
+            </button>
+          )}
+          <span className="grow" />
+          <span className="kbd">Ctrl+S</span>
+          <button
+            type="submit"
+            className="btn primary"
+            disabled={save.isPending || (!!detail && !dirty)}
+          >
+            {detail ? 'Guardar' : 'Añadir al grimorio'}
+          </button>
+        </footer>
+      </form>
+    </aside>
+  )
+}
+
+function Group({
+  title,
+  note,
+  children,
+}: {
+  title: string
+  note?: string | undefined
+  children: ReactNode
+}) {
+  return (
+    <fieldset className="group">
+      <legend>
+        {title}
+        {note && <span className="muted"> · {note}</span>}
+      </legend>
+      <div className="fields">{children}</div>
+    </fieldset>
+  )
+}
+
+function Field({
+  label,
+  error,
+  wide,
+  children,
+}: {
+  label: string
+  error?: string | undefined
+  wide?: boolean
+  children: ReactNode
+}) {
+  return (
+    <label className={wide ? 'field wide' : 'field'}>
+      <span className="lbl">{label}</span>
+      {children}
+      {error && <span className="err">{error}</span>}
+    </label>
+  )
+}
+
+const SLOTS: [MediaKind, string][] = [
+  ['front', 'Portada'],
+  ['back', 'Contraportada'],
+  ['spine', 'Lomo'],
+]
+
+/** Portada, contraportada y lomo: suelta una imagen encima o haz clic para elegirla. */
+function Images({ detail }: { detail: ItemDetail }) {
+  const media = useMedia()
+  const [over, setOver] = useState<MediaKind | null>(null)
+  return (
+    <div className="slots">
+      {SLOTS.map(([kind, label]) => {
+        const m = detail.media.find((x) => x.kind === kind)
+        const busy =
+          media.isPending && media.variables?.via !== 'delete' && media.variables?.kind === kind
+        return (
+          <div key={kind} className="slot" data-kind={kind}>
+            <button
+              type="button"
+              className="drop"
+              data-over={over === kind || undefined}
+              aria-busy={busy}
+              aria-label={m ? `Cambiar ${label.toLowerCase()}` : `Añadir ${label.toLowerCase()}`}
+              onClick={() => media.mutate({ via: 'pick', itemId: detail.id, kind })}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setOver(kind)
+              }}
+              onDragLeave={() => setOver(null)}
+              onDrop={(e) => {
+                e.preventDefault()
+                setOver(null)
+                const file = e.dataTransfer.files[0]
+                if (!file) return
+                const path = window.grimoire.pathForFile(file)
+                if (path) media.mutate({ via: 'path', itemId: detail.id, kind, path })
+              }}
+            >
+              {m ? <img src={mediaUrl(m.file)} alt={label} draggable={false} /> : <span>+</span>}
+            </button>
+            <span className="slot-label">
+              {label}
+              {m && (
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={`Quitar ${label.toLowerCase()}`}
+                  onClick={() => media.mutate({ via: 'delete', id: m.id })}
+                >
+                  quitar
+                </button>
+              )}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

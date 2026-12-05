@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { GrimoireBridge, IpcChannel } from '@grimoire/core'
 import { IPC_CHANNEL_NAMES } from '@grimoire/core/ipc-channels'
 
@@ -11,6 +11,7 @@ const bridge: GrimoireBridge = {
       return Promise.reject(new Error(`Canal IPC no permitido: ${channel}`))
     return ipcRenderer.invoke(channel, input[0])
   },
+  pathForFile: (file) => webUtils.getPathForFile(file as File),
 }
 
 contextBridge.exposeInMainWorld('grimoire', bridge)

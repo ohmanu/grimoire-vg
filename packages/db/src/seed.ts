@@ -1,6 +1,6 @@
 import type { PlatformId, PlayStatus } from '@grimoire/core'
 import type { GrimoireDb } from './client'
-import { addItem, statsSummary } from './repo'
+import { createItem, statsSummary } from './repo'
 import { sigils } from './schema'
 
 /** Sigils iniciales. glyph es la clave del glifo SVG en @grimoire/ui. */
@@ -94,8 +94,9 @@ export function seedSample(db: GrimoireDb): number {
       .map((s) => [s.name, s.id]),
   )
   for (const [title, platform, year, sg = [], status] of SAMPLE_COLLECTION) {
-    addItem(db, {
+    createItem(db, {
       title,
+      region: 'PAL',
       platform,
       year,
       ...(status && { status }),

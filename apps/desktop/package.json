@@ -17,9 +17,12 @@
     "@grimoire/core": "workspace:*",
     "@grimoire/db": "workspace:*",
     "@grimoire/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-virtual": "^3.14.32",
     "better-sqlite3": "^13.2.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.9.0",

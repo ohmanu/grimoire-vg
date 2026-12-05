@@ -1,0 +1,131 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { Completeness, ItemSort, PlatformId, PlayStatus } from '@grimoire/core'
+
+export type View = 'shelf' | 'grid' | 'list'
+export type Panel = { mode: 'closed' } | { mode: 'item'; id: number } | { mode: 'new' }
+
+export interface Filters {
+  search: string
+  platforms: PlatformId[]
+  sigilIds: number[]
+  statuses: PlayStatus[]
+  completeness: Completeness[]
+  sort: ItemSort
+  desc: boolean
+}
+type ListKey = 'platforms' | 'sigilIds' | 'statuses' | 'completeness'
+
+export interface Confirm {
+  title: string
+  message?: string
+  confirmLabel: string
+  danger?: boolean
+  onConfirm: () => void
+}
+export interface Toast {
+  id: number
+  text: string
+  kind: 'ok' | 'error'
+}
+
+interface UiState {
+  view: View
+  density: number
+  filters: Filters
+  panel: Panel
+  /** El formulario abierto tiene cambios sin guardar. */
+  dirty: boolean
+  sigilsOpen: boolean
+  selection: number[]
+  confirm: Confirm | null
+  toast: Toast | null
+
+  setView(view: View): void
+  setDensity(px: number): void
+  setFilters(patch: Partial<Filters>): void
+  toggleFilter<K extends ListKey>(key: K, value: Filters[K][number]): void
+  clearFilters(): void
+  setPanel(panel: Panel): void
+  setDirty(dirty: boolean): void
+  setSigilsOpen(open: boolean): void
+  setSelection(ids: number[]): void
+  ask(confirm: Confirm | null): void
+  notify(text: string, kind?: Toast['kind']): void
+}
+
+export const EMPTY_FILTERS: Filters = {
+  search: '',
+  platforms: [],
+  sigilIds: [],
+  statuses: [],
+  completeness: [],
+  sort: 'platform',
+  desc: false,
+}
+
+export const activeFilterCount = (f: Filters) =>
+  f.platforms.length +
+  f.sigilIds.length +
+  f.statuses.length +
+  f.completeness.length +
+  (f.search.trim() ? 1 : 0)
+
+let toastId = 0
+
+/** Estado de la interfaz: el mismo filtro y orden para las tres vistas. */
+export const useUi = create<UiState>()(
+  persist(
+    (set) => ({
+      view: 'grid',
+      density: 150,
+      filters: EMPTY_FILTERS,
+      panel: { mode: 'closed' },
+      dirty: false,
+      sigilsOpen: false,
+      selection: [],
+      confirm: null,
+      toast: null,
+
+      setView: (view) => set({ view }),
+      setDensity: (density) => set({ density }),
+      setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
+      toggleFilter: (key, value) =>
+        set((s) => {
+          const list = s.filters[key] as unknown[]
+          const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
+          return { filters: { ...s.filters, [key]: next } }
+        }),
+      clearFilters: () =>
+        set((s) => ({ filters: { ...EMPTY_FILTERS, sort: s.filters.sort, desc: s.filters.desc } })),
+      setPanel: (panel) => set({ panel, dirty: false }),
+      setDirty: (dirty) => set({ dirty }),
+      setSigilsOpen: (sigilsOpen) => set({ sigilsOpen }),
+      setSelection: (selection) => set({ selection }),
+      ask: (confirm) => set({ confirm }),
+      notify: (text, kind = 'ok') => set({ toast: { id: ++toastId, text, kind } }),
+    }),
+    {
+      name: 'grimoire.ui',
+      version: 1,
+      partialize: (s) => ({
+        view: s.view,
+        density: s.density,
+        filters: { ...s.filters, search: '' },
+      }),
+    },
+  ),
+)
+
+/** Abre otro panel, pidiendo confirmación si el formulario tiene cambios sin guardar. */
+export function requestPanel(panel: Panel): void {
+  const { dirty, ask, setPanel } = useUi.getState()
+  if (!dirty) return setPanel(panel)
+  ask({
+    title: 'Hay cambios sin guardar',
+    message: 'Si sigues, se pierden.',
+    confirmLabel: 'Descartar cambios',
+    danger: true,
+    onConfirm: () => setPanel(panel),
+  })
+}

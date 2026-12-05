@@ -1,0 +1,107 @@
+import { keepPreviousData, QueryClient, useMutation, useQuery } from '@tanstack/react-query'
+import type { IpcInput, ItemQuery } from '@grimoire/core'
+import { call } from './api'
+import { useUi } from './store'
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    // Los datos solo cambian desde esta ventana: no hace falta volver a pedirlos por tiempo.
+    queries: { staleTime: Infinity, refetchOnWindowFocus: false, retry: false },
+  },
+})
+
+const fail = (e: unknown) =>
+  useUi.getState().notify(e instanceof Error ? e.message : String(e), 'error')
+
+/** Tras cualquier cambio: listas, recuentos, sigils y fichas abiertas. */
+export function invalidateCollection(): Promise<void> {
+  return queryClient.invalidateQueries({
+    predicate: (q) =>
+      ['items', 'item', 'facets', 'stats', 'sigils'].includes(q.queryKey[0] as string),
+  })
+}
+
+export const useItems = (q: ItemQuery) =>
+  useQuery({
+    queryKey: ['items', q],
+    queryFn: () => call('items:list', q),
+    placeholderData: keepPreviousData,
+  })
+export const useFacets = () =>
+  useQuery({ queryKey: ['facets'], queryFn: () => call('items:facets') })
+export const useStats = () =>
+  useQuery({ queryKey: ['stats'], queryFn: () => call('stats:summary') })
+export const useSigils = () =>
+  useQuery({ queryKey: ['sigils'], queryFn: () => call('sigils:list') })
+export const useItem = (id: number | null) =>
+  useQuery({
+    queryKey: ['item', id],
+    queryFn: () => call('items:get', id!),
+    enabled: id != null,
+  })
+
+export const useSaveItem = () =>
+  useMutation({
+    mutationFn: (v: { id: number | null; data: IpcInput<'items:create'> }) =>
+      v.id == null
+        ? call('items:create', v.data)
+        : call('items:update', { id: v.id, data: v.data }),
+    onSuccess: async (item) => {
+      queryClient.setQueryData(['item', item.id], item)
+      await invalidateCollection()
+    },
+    onError: fail,
+  })
+
+export const useDeleteItems = () =>
+  useMutation({
+    mutationFn: (ids: number[]) => call('items:delete', ids),
+    onSuccess: invalidateCollection,
+    onError: fail,
+  })
+
+export const useBulk = () =>
+  useMutation({
+    mutationFn: (input: IpcInput<'items:bulk'>) => call('items:bulk', input),
+    onSuccess: invalidateCollection,
+    onError: fail,
+  })
+
+export const useSaveSigil = () =>
+  useMutation({
+    mutationFn: (v: { id: number | null; data: IpcInput<'sigils:create'> }) =>
+      v.id == null
+        ? call('sigils:create', v.data)
+        : call('sigils:update', { id: v.id, data: v.data }),
+    onSuccess: invalidateCollection,
+    onError: fail,
+  })
+
+export const useDeleteSigil = () =>
+  useMutation({
+    mutationFn: (id: number) => call('sigils:delete', id),
+    onSuccess: async (_r, id) => {
+      const { filters, setFilters } = useUi.getState()
+      if (filters.sigilIds.includes(id))
+        setFilters({ sigilIds: filters.sigilIds.filter((s) => s !== id) })
+      await invalidateCollection()
+    },
+    onError: fail,
+  })
+
+type MediaArgs =
+  | ({ via: 'pick' } & IpcInput<'media:pick'>)
+  | ({ via: 'path' } & IpcInput<'media:import'>)
+  | { via: 'delete'; id: number }
+
+export const useMedia = () =>
+  useMutation({
+    mutationFn: (a: MediaArgs) =>
+      a.via === 'pick'
+        ? call('media:pick', { itemId: a.itemId, kind: a.kind })
+        : a.via === 'path'
+          ? call('media:import', { itemId: a.itemId, kind: a.kind, path: a.path })
+          : call('media:delete', a.id),
+    onSuccess: invalidateCollection,
+    onError: fail,
+  })

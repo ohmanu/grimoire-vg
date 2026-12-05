@@ -3,6 +3,8 @@ import {
   BOX_FORMATS,
   IPC_CHANNELS,
   IPC_CHANNEL_NAMES,
+  ItemInputSchema,
+  SIGIL_GLYPH_KEYS,
   ItemQuerySchema,
   PLATFORMS,
   defaultBoxFormat,
@@ -59,7 +61,7 @@ describe('dominio', () => {
   })
 
   it('la consulta de ejemplares valida y pone orden por defecto', () => {
-    expect(ItemQuerySchema.parse({})).toEqual({ sort: 'platform' })
+    expect(ItemQuerySchema.parse({})).toEqual({ sort: 'platform', desc: false })
     expect(() => ItemQuerySchema.parse({ platforms: ['atari-jaguar'] })).toThrow()
   })
 })
@@ -75,5 +77,27 @@ describe('contrato IPC', () => {
       expect(ipcContract[c].input).toBeDefined()
       expect(ipcContract[c].output).toBeDefined()
     }
+  })
+})
+
+describe('esquema de ejemplar', () => {
+  it('rellena valores por defecto y normaliza textos', () => {
+    const d = ItemInputSchema.parse({
+      title: ' ICO ',
+      platform: 'ps2',
+      edition: '  ',
+      genres: ['A', 'A'],
+    })
+    expect(d).toMatchObject({ title: 'ICO', edition: null, status: 'backlog', genres: ['A'] })
+  })
+  it('rechaza fechas y valoraciones imposibles', () => {
+    const ok = { title: 'ICO', platform: 'ps2' }
+    expect(ItemInputSchema.safeParse({ ...ok, releaseDate: '2001-11-31' }).success).toBe(true)
+    expect(ItemInputSchema.safeParse({ ...ok, releaseDate: '2001-00' }).success).toBe(false)
+    expect(ItemInputSchema.safeParse({ ...ok, personalRating: 0 }).success).toBe(false)
+    expect(ItemInputSchema.safeParse({ ...ok, platform: 'amiga-cd64' }).success).toBe(false)
+  })
+  it('hay glifos de sigil suficientes y sin repetir', () => {
+    expect(new Set(SIGIL_GLYPH_KEYS).size).toBe(SIGIL_GLYPH_KEYS.length)
   })
 })

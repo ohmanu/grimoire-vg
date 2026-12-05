@@ -1,24 +1,39 @@
-import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import {
+  DomainError,
+  ItemInputSchema,
   ItemQuerySchema,
   PLATFORMS,
+  SigilInputSchema,
   boxFormat,
   defaultBoxFormat,
-  resolveBoxSize,
   formatRegistry,
+  resolveBoxSize,
   sortTitle as toSortTitle,
+  type Facets,
+  type ItemData,
+  type ItemDetail,
+  type ItemInput,
   type ItemQuery,
   type ItemSummary,
-  type PlatformId,
+  type Media,
+  type MediaKind,
   type PlayStatus,
-  type Region,
   type Sigil,
+  type SigilInput,
+  type SigilWithCount,
 } from '@grimoire/core'
 import type { GrimoireDb } from './client'
-import { games, itemSigils, items, sigils } from './schema'
+import { games, itemSigils, items, media, sigils } from './schema'
+
+const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
 
 /** Orden de plataformas: el del catálogo de core (por fabricante y generación). */
 const platformOrder = sql`CASE ${items.platform} ${sql.raw(PLATFORMS.map((p, i) => `WHEN '${p.id}' THEN ${i}`).join(' '))} ELSE 999 END`
+
+const year = sql<
+  number | null
+>`CAST(substr(coalesce(${items.releaseDate}, ${games.firstReleaseDate}), 1, 4) AS INTEGER)`
 
 /** Convierte texto libre en una consulta FTS5 segura: cada palabra como prefijo entre comillas. */
 export function toFtsQuery(search: string): string | undefined {
@@ -31,30 +46,39 @@ export function toFtsQuery(search: string): string | undefined {
   return words.map((w) => `"${w.replace(/"/g, '')}"*`).join(' ')
 }
 
+const ids = (list: readonly number[]) =>
+  sql.join(
+    list.map((id) => sql`${id}`),
+    sql`, `,
+  )
+
+// ─── Ejemplares ──────────────────────────────────────────────────────────────
+
 export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] {
   const q = ItemQuerySchema.parse(input)
   const where: SQL[] = []
   if (q.platforms?.length) where.push(inArray(items.platform, q.platforms))
+  if (q.statuses?.length) where.push(inArray(items.status, q.statuses))
+  if (q.completeness?.length) where.push(inArray(items.completeness, q.completeness))
   if (q.sigilIds?.length) {
+    // Todos los sigils elegidos a la vez (intersección), no cualquiera de ellos.
     where.push(
-      sql`(SELECT count(*) FROM ${itemSigils} s WHERE s.item_id = ${items.id} AND s.sigil_id IN (${sql.join(
-        q.sigilIds.map((id) => sql`${id}`),
-        sql`, `,
-      )})) = ${q.sigilIds.length}`,
+      sql`(SELECT count(*) FROM ${itemSigils} s WHERE s.item_id = ${items.id} AND s.sigil_id IN (${ids(q.sigilIds)})) = ${q.sigilIds.length}`,
     )
   }
   const fts = q.search ? toFtsQuery(q.search) : undefined
   if (fts)
     where.push(sql`${items.id} IN (SELECT rowid FROM item_search WHERE item_search MATCH ${fts})`)
 
-  const year = sql<
-    number | null
-  >`CAST(substr(coalesce(${items.releaseDate}, ${games.firstReleaseDate}), 1, 4) AS INTEGER)`
-  const order = {
-    platform: [platformOrder, year, asc(games.sortTitle)],
-    title: [asc(games.sortTitle), year],
-    year: [year, asc(games.sortTitle)],
-    registry: [asc(items.registryNo)],
+  const dir = sql.raw(q.desc ? 'DESC' : 'ASC')
+  const title = sql`${games.sortTitle} ASC`
+  const order: SQL[] = {
+    platform: [sql`${platformOrder} ${dir}`, sql`${year} ASC NULLS LAST`, title],
+    title: [sql`${games.sortTitle} ${dir}`, sql`${year} ASC NULLS LAST`],
+    year: [sql`${year} ${dir} NULLS LAST`, title],
+    registry: [sql`${items.registryNo} ${dir}`],
+    added: [sql`${items.createdAt} ${dir}`, sql`${items.registryNo} ${dir}`],
+    rating: [sql`${items.personalRating} ${dir} NULLS LAST`, title],
   }[q.sort]
 
   const rows = db
@@ -69,10 +93,16 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       edition: items.edition,
       year,
       status: items.status,
+      completeness: items.completeness,
+      personalRating: items.personalRating,
       widthMm: items.widthMm,
       heightMm: items.heightMm,
       spineMm: items.spineMm,
       boxFormatId: items.boxFormatId,
+      addedAt: items.createdAt,
+      cover: sql<
+        string | null
+      >`(SELECT path FROM ${media} m WHERE m.item_id = ${items.id} AND m.kind = 'front' ORDER BY m.id DESC LIMIT 1)`,
       sigilIds: sql<
         string | null
       >`(SELECT group_concat(sigil_id) FROM ${itemSigils} WHERE item_id = ${items.id})`,
@@ -84,14 +114,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
     .all()
 
   return rows.map(({ registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, ...r }) => {
-    const size = resolveBoxSize(
-      {
-        ...(widthMm != null && { widthMm }),
-        ...(heightMm != null && { heightMm }),
-        ...(spineMm != null && { spineMm }),
-      },
-      boxFormatId ? boxFormat(boxFormatId) : defaultBoxFormat(r.platform),
-    )
+    const size = boxSize(r.platform, boxFormatId, widthMm, heightMm, spineMm)
     return {
       ...r,
       registry: formatRegistry(registryNo),
@@ -103,12 +126,338 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
   })
 }
 
-export function listSigils(db: GrimoireDb): Sigil[] {
-  return db
-    .select({ id: sigils.id, name: sigils.name, glyph: sigils.glyph, color: sigils.color })
-    .from(sigils)
-    .orderBy(asc(sigils.id))
+function boxSize(
+  platform: ItemSummary['platform'],
+  formatId: string | null,
+  widthMm: number | null,
+  heightMm: number | null,
+  spineMm: number | null,
+) {
+  return resolveBoxSize(
+    {
+      ...(widthMm != null && { widthMm }),
+      ...(heightMm != null && { heightMm }),
+      ...(spineMm != null && { spineMm }),
+    },
+    formatId ? boxFormat(formatId) : defaultBoxFormat(platform),
+  )
+}
+
+/** Recuentos de la colección entera para el panel de filtros. */
+export function itemFacets(db: GrimoireDb): Facets {
+  const count = (col: SQL | typeof items.platform) =>
+    Object.fromEntries(
+      db
+        .select({ k: sql<string | null>`${col}`, n: sql<number>`count(*)` })
+        .from(items)
+        .groupBy(col)
+        .all()
+        .filter((r) => r.k != null)
+        .map((r) => [r.k, r.n]),
+    ) as Record<string, number>
+  return {
+    platforms: count(items.platform),
+    statuses: count(sql`${items.status}`),
+    completeness: count(sql`${items.completeness}`),
+  }
+}
+
+export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
+  const row = db
+    .select({ item: items, game: games })
+    .from(items)
+    .innerJoin(games, eq(items.gameId, games.id))
+    .where(eq(items.id, id))
+    .get()
+  if (!row) return null
+  const { item: i, game: g } = row
+  const siblings =
+    db
+      .select({ n: sql<number>`count(*)` })
+      .from(items)
+      .where(and(eq(items.gameId, g.id), ne(items.id, i.id)))
+      .get()?.n ?? 0
+  const sigilIds = db
+    .select({ id: itemSigils.sigilId })
+    .from(itemSigils)
+    .where(eq(itemSigils.itemId, id))
+    .orderBy(asc(itemSigils.sigilId))
     .all()
+    .map((r) => r.id)
+  return {
+    id: i.id,
+    registry: formatRegistry(i.registryNo),
+    gameId: g.id,
+    siblings,
+    title: g.title,
+    originalTitle: g.originalTitle,
+    year: g.firstReleaseDate ? Number(g.firstReleaseDate.slice(0, 4)) : null,
+    developers: g.developers,
+    publishers: g.publishers,
+    genres: g.genres,
+    summary: g.summary,
+    platform: i.platform,
+    region: i.region,
+    edition: i.edition,
+    releaseDate: i.releaseDate,
+    barcode: i.barcode,
+    productCode: i.productCode,
+    boxFormatId: (i.boxFormatId as ItemDetail['boxFormatId']) ?? null,
+    widthMm: i.widthMm,
+    heightMm: i.heightMm,
+    spineMm: i.spineMm,
+    completeness: i.completeness,
+    condition: (i.condition as ItemDetail['condition']) ?? null,
+    acquiredAt: i.acquiredAt,
+    acquiredPriceCents: i.acquiredPriceCents,
+    acquiredCurrency: i.acquiredCurrency ?? 'EUR',
+    acquiredFrom: i.acquiredFrom,
+    status: i.status,
+    playtimeH: i.playtimeH,
+    personalRating: i.personalRating,
+    notes: i.notes,
+    sigilIds,
+    media: listMedia(db, id),
+    createdAt: i.createdAt,
+    updatedAt: i.updatedAt,
+  }
+}
+
+/** Las transacciones comparten la API de consulta de la conexión. */
+type Tx = GrimoireDb
+
+function gameValues(d: ItemData) {
+  return {
+    title: d.title,
+    sortTitle: toSortTitle(d.title),
+    originalTitle: d.originalTitle,
+    developers: d.developers,
+    publishers: d.publishers,
+    genres: d.genres,
+    summary: d.summary,
+    firstReleaseDate: d.year != null ? String(d.year) : null,
+  }
+}
+
+function itemValues(d: ItemData) {
+  return {
+    platform: d.platform,
+    region: d.region,
+    edition: d.edition,
+    releaseDate: d.releaseDate,
+    barcode: d.barcode,
+    productCode: d.productCode,
+    boxFormatId: d.boxFormatId ?? defaultBoxFormat(d.platform)?.id ?? null,
+    widthMm: d.widthMm,
+    heightMm: d.heightMm,
+    spineMm: d.spineMm,
+    completeness: d.completeness,
+    condition: d.condition,
+    acquiredAt: d.acquiredAt,
+    acquiredPriceCents: d.acquiredPriceCents,
+    acquiredCurrency: d.acquiredCurrency,
+    acquiredFrom: d.acquiredFrom,
+    status: d.status,
+    playtimeH: d.playtimeH,
+    personalRating: d.personalRating,
+    notes: d.notes,
+  }
+}
+
+function findGameByTitle(tx: Tx, title: string, exceptId?: number) {
+  return tx
+    .select({ id: games.id })
+    .from(games)
+    .where(
+      and(
+        sql`lower(${games.title}) = lower(${title})`,
+        exceptId != null ? ne(games.id, exceptId) : undefined,
+      ),
+    )
+    .get()
+}
+
+function assertSigils(tx: Tx, sigilIds: readonly number[]) {
+  if (!sigilIds.length) return
+  const found = tx
+    .select({ n: sql<number>`count(*)` })
+    .from(sigils)
+    .where(inArray(sigils.id, [...sigilIds]))
+    .get()!.n
+  if (found !== sigilIds.length) throw new DomainError('invalid', 'Algún sigil ya no existe')
+}
+
+function setItemSigils(tx: Tx, itemId: number, sigilIds: readonly number[]) {
+  tx.delete(itemSigils).where(eq(itemSigils.itemId, itemId)).run()
+  if (sigilIds.length)
+    tx.insert(itemSigils)
+      .values(sigilIds.map((sigilId) => ({ itemId, sigilId })))
+      .run()
+}
+
+function removeOrphanGames(tx: Tx) {
+  tx.run(sql`DELETE FROM ${games} WHERE id NOT IN (SELECT DISTINCT game_id FROM ${items})`)
+}
+
+/**
+ * Alta de un ejemplar. Si ya existe un juego con el mismo título (sin distinguir mayúsculas),
+ * el ejemplar se cuelga de él y solo se rellenan los datos de la obra que estaban vacíos.
+ */
+export function createItem(db: GrimoireDb, input: ItemInput): number {
+  const d = ItemInputSchema.parse(input)
+  return db.transaction((tx) => {
+    assertSigils(tx as unknown as Tx, d.sigilIds)
+    const existing = findGameByTitle(tx as unknown as Tx, d.title)
+    let gameId: number
+    if (existing) {
+      gameId = existing.id
+      const g = tx.select().from(games).where(eq(games.id, gameId)).get()!
+      const v = gameValues(d)
+      tx.update(games)
+        .set({
+          originalTitle: g.originalTitle ?? v.originalTitle,
+          developers: g.developers.length ? g.developers : v.developers,
+          publishers: g.publishers.length ? g.publishers : v.publishers,
+          genres: g.genres.length ? g.genres : v.genres,
+          summary: g.summary ?? v.summary,
+          firstReleaseDate: g.firstReleaseDate ?? v.firstReleaseDate,
+          updatedAt: now,
+        })
+        .where(eq(games.id, gameId))
+        .run()
+    } else {
+      gameId = tx.insert(games).values(gameValues(d)).returning({ id: games.id }).get().id
+    }
+    const registryNo = tx
+      .select({ n: sql<number>`coalesce(max(${items.registryNo}), 0) + 1` })
+      .from(items)
+      .get()!.n
+    const itemId = tx
+      .insert(items)
+      .values({ registryNo, gameId, ...itemValues(d) })
+      .returning({ id: items.id })
+      .get().id
+    setItemSigils(tx as unknown as Tx, itemId, d.sigilIds)
+    reindexItem(tx as unknown as Tx, itemId)
+    return itemId
+  })
+}
+
+/**
+ * Edición completa de un ejemplar y de su obra. Si cambia el título y el juego lo comparten
+ * otros ejemplares, este pasa a otro juego (existente con ese título o nuevo); los demás no cambian.
+ */
+export function updateItem(db: GrimoireDb, id: number, input: ItemInput): void {
+  const d = ItemInputSchema.parse(input)
+  db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const cur = t.select({ gameId: items.gameId }).from(items).where(eq(items.id, id)).get()
+    if (!cur) throw new DomainError('not_found', 'El ejemplar ya no existe')
+    assertSigils(t, d.sigilIds)
+    const game = t.select({ title: games.title }).from(games).where(eq(games.id, cur.gameId)).get()!
+
+    let gameId = cur.gameId
+    if (game.title.toLowerCase() !== d.title.toLowerCase()) {
+      const target = findGameByTitle(t, d.title, cur.gameId)
+      const shared =
+        t
+          .select({ n: sql<number>`count(*)` })
+          .from(items)
+          .where(and(eq(items.gameId, cur.gameId), ne(items.id, id)))
+          .get()!.n > 0
+      if (target) gameId = target.id
+      else if (shared)
+        gameId = t.insert(games).values(gameValues(d)).returning({ id: games.id }).get().id
+    }
+    t.update(games)
+      .set({ ...gameValues(d), updatedAt: now })
+      .where(eq(games.id, gameId))
+      .run()
+    t.update(items)
+      .set({ ...itemValues(d), gameId, updatedAt: now })
+      .where(eq(items.id, id))
+      .run()
+    setItemSigils(t, id, d.sigilIds)
+    removeOrphanGames(t)
+    // El título y las compañías son de la obra: reindexa todos sus ejemplares.
+    for (const r of t
+      .select({ id: items.id })
+      .from(items)
+      .where(inArray(items.gameId, [...new Set([gameId, cur.gameId])]))
+      .all())
+      reindexItem(t, r.id)
+  })
+}
+
+/**
+ * Borra ejemplares (y los juegos que se queden sin ninguno).
+ * Devuelve los archivos de imagen que ya no usa nadie, para borrarlos del disco.
+ */
+export function deleteItems(db: GrimoireDb, itemIds: readonly number[]) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const files = t
+      .select({ path: media.path })
+      .from(media)
+      .where(inArray(media.itemId, [...itemIds]))
+      .all()
+      .map((r) => r.path)
+    const count = t
+      .delete(items)
+      .where(inArray(items.id, [...itemIds]))
+      .run().changes
+    t.run(sql`DELETE FROM item_search WHERE rowid IN (${ids(itemIds)})`)
+    removeOrphanGames(t)
+    return { count, files: unreferenced(t, files) }
+  })
+}
+
+/** Cambios en bloque: añadir o quitar sigils y cambiar el estado de partida. */
+export function bulkUpdate(
+  db: GrimoireDb,
+  input: {
+    ids: readonly number[]
+    addSigils?: readonly number[] | undefined
+    removeSigils?: readonly number[] | undefined
+    status?: PlayStatus | undefined
+  },
+): number {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const existing = t
+      .select({ id: items.id })
+      .from(items)
+      .where(inArray(items.id, [...input.ids]))
+      .all()
+      .map((r) => r.id)
+    if (!existing.length) return 0
+    if (input.addSigils?.length) {
+      assertSigils(t, input.addSigils)
+      t.insert(itemSigils)
+        .values(
+          existing.flatMap((itemId) => input.addSigils!.map((sigilId) => ({ itemId, sigilId }))),
+        )
+        .onConflictDoNothing()
+        .run()
+    }
+    if (input.removeSigils?.length) {
+      t.delete(itemSigils)
+        .where(
+          and(
+            inArray(itemSigils.itemId, existing),
+            inArray(itemSigils.sigilId, [...input.removeSigils]),
+          ),
+        )
+        .run()
+    }
+    if (input.status) {
+      t.update(items)
+        .set({ status: input.status, updatedAt: now })
+        .where(inArray(items.id, existing))
+        .run()
+    }
+    return existing.length
+  })
 }
 
 export function statsSummary(db: GrimoireDb) {
@@ -135,64 +484,153 @@ export function reindexItem(db: GrimoireDb, itemId: number): void {
     FROM items i JOIN games g ON g.id = i.game_id WHERE i.id = ${itemId}`)
 }
 
-export interface NewItemInput {
-  title: string
-  platform: PlatformId
-  year?: number
-  region?: Region
-  edition?: string
-  status?: PlayStatus
-  developers?: string[]
-  publishers?: string[]
-  sigilIds?: number[]
+// ─── Sigils ──────────────────────────────────────────────────────────────────
+
+export function listSigils(db: GrimoireDb): SigilWithCount[] {
+  return db
+    .select({
+      id: sigils.id,
+      name: sigils.name,
+      glyph: sigils.glyph,
+      color: sigils.color,
+      count: sql<number>`(SELECT count(*) FROM ${itemSigils} s WHERE s.sigil_id = ${sigils.id})`,
+    })
+    .from(sigils)
+    .orderBy(asc(sigils.id))
+    .all()
 }
 
-/** Alta sencilla de juego + ejemplar (reutiliza el juego si ya existe con ese título). */
-export function addItem(db: GrimoireDb, input: NewItemInput): number {
-  return db.transaction((tx) => {
-    const existing = tx
-      .select({ id: games.id })
-      .from(games)
-      .where(eq(games.title, input.title))
+function sigilConflict(err: unknown, name: string): never {
+  if (err instanceof Error && /UNIQUE/.test(err.message))
+    throw new DomainError('conflict', `Ya hay un sigil llamado «${name}»`)
+  throw err
+}
+
+export function createSigil(db: GrimoireDb, input: SigilInput): Sigil {
+  const d = SigilInputSchema.parse(input)
+  try {
+    return db
+      .insert(sigils)
+      .values(d)
+      .returning({ id: sigils.id, name: sigils.name, glyph: sigils.glyph, color: sigils.color })
       .get()
-    const gameId =
-      existing?.id ??
-      tx
-        .insert(games)
-        .values({
-          title: input.title,
-          sortTitle: toSortTitle(input.title),
-          developers: input.developers ?? [],
-          publishers: input.publishers ?? [],
-          firstReleaseDate: input.year ? `${input.year}` : null,
-        })
-        .returning({ id: games.id })
-        .get().id
-    const next = tx
-      .select({ n: sql<number>`coalesce(max(${items.registryNo}), 0) + 1` })
-      .from(items)
-      .get()!.n
-    const fmt = defaultBoxFormat(input.platform)
-    const itemId = tx
-      .insert(items)
-      .values({
-        registryNo: next,
-        gameId,
-        platform: input.platform,
-        region: input.region ?? 'PAL',
-        edition: input.edition ?? null,
-        releaseDate: input.year ? `${input.year}` : null,
-        status: input.status ?? 'backlog',
-        boxFormatId: fmt?.id ?? null,
-      })
-      .returning({ id: items.id })
-      .get().id
-    if (input.sigilIds?.length) {
-      tx.insert(itemSigils)
-        .values(input.sigilIds.map((sigilId) => ({ itemId, sigilId })))
-        .run()
+  } catch (err) {
+    sigilConflict(err, d.name)
+  }
+}
+
+export function updateSigil(db: GrimoireDb, id: number, input: SigilInput): Sigil {
+  const d = SigilInputSchema.parse(input)
+  let row: Sigil | undefined
+  try {
+    row = db
+      .update(sigils)
+      .set(d)
+      .where(eq(sigils.id, id))
+      .returning({ id: sigils.id, name: sigils.name, glyph: sigils.glyph, color: sigils.color })
+      .get()
+  } catch (err) {
+    sigilConflict(err, d.name)
+  }
+  if (!row) throw new DomainError('not_found', 'El sigil ya no existe')
+  return row
+}
+
+export function deleteSigil(db: GrimoireDb, id: number): void {
+  db.delete(sigils).where(eq(sigils.id, id)).run()
+}
+
+// ─── Imágenes ────────────────────────────────────────────────────────────────
+
+/** Tipos de imagen de los que solo hay una por ejemplar: la nueva sustituye a la anterior. */
+const SINGLE_KINDS: ReadonlySet<MediaKind> = new Set(['front', 'back', 'spine'])
+
+const mediaCols = {
+  id: media.id,
+  kind: media.kind,
+  file: media.path,
+  width: media.width,
+  height: media.height,
+}
+
+export function listMedia(db: GrimoireDb, itemId: number): Media[] {
+  return db
+    .select(mediaCols)
+    .from(media)
+    .where(eq(media.itemId, itemId))
+    .orderBy(asc(media.id))
+    .all()
+}
+
+/** Archivos de la lista que ya no aparecen en ninguna fila de media. */
+function unreferenced(db: GrimoireDb, files: readonly string[]): string[] {
+  const uniq = [...new Set(files)]
+  if (!uniq.length) return []
+  const used = new Set(
+    db
+      .select({ path: media.path })
+      .from(media)
+      .where(inArray(media.path, uniq))
+      .all()
+      .map((r) => r.path),
+  )
+  return uniq.filter((f) => !used.has(f))
+}
+
+/**
+ * Asocia una imagen ya guardada en disco a un ejemplar.
+ * Devuelve la fila creada y los archivos sustituidos que ya nadie usa.
+ */
+export function addMedia(
+  db: GrimoireDb,
+  input: { itemId: number; kind: MediaKind; file: string; width: number; height: number },
+) {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const exists = t.select({ id: items.id }).from(items).where(eq(items.id, input.itemId)).get()
+    if (!exists) throw new DomainError('not_found', 'El ejemplar ya no existe')
+    let replaced: string[] = []
+    if (SINGLE_KINDS.has(input.kind)) {
+      replaced = t
+        .delete(media)
+        .where(and(eq(media.itemId, input.itemId), eq(media.kind, input.kind)))
+        .returning({ path: media.path })
+        .all()
+        .map((r) => r.path)
     }
-    reindexItem(tx as unknown as GrimoireDb, itemId)
-    return itemId
+    const row = t
+      .insert(media)
+      .values({
+        itemId: input.itemId,
+        kind: input.kind,
+        path: input.file,
+        width: input.width,
+        height: input.height,
+        source: 'local',
+      })
+      .returning(mediaCols)
+      .get()
+    t.update(items).set({ updatedAt: now }).where(eq(items.id, input.itemId)).run()
+    return { media: row, orphaned: unreferenced(t, replaced) }
   })
+}
+
+/** Quita una imagen. Devuelve los archivos que ya no usa nadie. */
+export function deleteMedia(db: GrimoireDb, id: number): string[] {
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const row = t.delete(media).where(eq(media.id, id)).returning({ path: media.path }).get()
+    return row ? unreferenced(t, [row.path]) : []
+  })
+}
+
+/** Todos los archivos que la BBDD conoce (para limpiar huérfanos al arrancar). */
+export function allMediaFiles(db: GrimoireDb): Set<string> {
+  return new Set(
+    db
+      .selectDistinct({ path: media.path })
+      .from(media)
+      .all()
+      .map((r) => r.path),
+  )
 }
