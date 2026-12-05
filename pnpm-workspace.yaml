@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Dependencias que pueden ejecutar scripts de instalación (pnpm las bloquea por defecto).
+allowBuilds:
+  electron: true
+  esbuild: true
+  electron-winstaller: true

@@ -1,0 +1,17 @@
+appId: vg.grimoire.app
+productName: Grimoire.vg
+copyright: Copyright © 2026 ohmanu
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Grimoire.vg-${version}-setup.${ext}

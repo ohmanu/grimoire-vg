@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BOX_FORMATS,
+  IPC_CHANNELS,
+  IPC_CHANNEL_NAMES,
+  ItemQuerySchema,
+  PLATFORMS,
+  defaultBoxFormat,
+  formatRegistry,
+  ipcContract,
+  resolveBoxSize,
+  sortTitle,
+} from './index'
+
+describe('formatos de caja', () => {
+  it('cada plataforma con caja estándar tiene formato por defecto', () => {
+    for (const id of ['ps2', 'ps5', 'switch', 'gc', 'n64', 'ps1', 'psp'] as const) {
+      expect(defaultBoxFormat(id), id).toBeDefined()
+    }
+    expect(defaultBoxFormat('ps2')?.heightMm).toBe(190)
+    expect(defaultBoxFormat('switch')?.spineMm).toBe(11)
+  })
+
+  it('ninguna caja es más profunda que una balda de String Pocket (150 mm)', () => {
+    for (const f of BOX_FORMATS) expect(f.widthMm, f.id).toBeLessThanOrEqual(150)
+  })
+
+  it('ninguna plataforma aparece en dos formatos', () => {
+    const seen = new Set<string>()
+    for (const f of BOX_FORMATS)
+      for (const p of f.platforms) {
+        expect(seen.has(p), p).toBe(false)
+        seen.add(p)
+      }
+  })
+
+  it('las medidas del ejemplar mandan sobre las del formato', () => {
+    const f = defaultBoxFormat('ps2')
+    expect(resolveBoxSize({ spineMm: 24 }, f)).toEqual({ widthMm: 135, heightMm: 190, spineMm: 24 })
+    expect(resolveBoxSize({}, undefined)).toBeUndefined()
+  })
+})
+
+describe('dominio', () => {
+  it('número de registro', () => {
+    expect(formatRegistry(42)).toBe('GRM-0042')
+    expect(formatRegistry(12345)).toBe('GRM-12345')
+    expect(() => formatRegistry(0)).toThrow()
+  })
+
+  it('título para ordenar sin artículo', () => {
+    expect(sortTitle('The Last of Us')).toBe('last of us')
+    expect(sortTitle('La Abadía del Crimen')).toBe('abadía del crimen')
+    expect(sortTitle('ICO')).toBe('ico')
+  })
+
+  it('ids de plataforma únicos', () => {
+    expect(new Set(PLATFORMS.map((p) => p.id)).size).toBe(PLATFORMS.length)
+  })
+
+  it('la consulta de ejemplares valida y pone orden por defecto', () => {
+    expect(ItemQuerySchema.parse({})).toEqual({ sort: 'platform' })
+    expect(() => ItemQuerySchema.parse({ platforms: ['atari-jaguar'] })).toThrow()
+  })
+})
+
+describe('contrato IPC', () => {
+  it('la lista ligera de canales coincide con el contrato', () => {
+    expect([...IPC_CHANNEL_NAMES].sort()).toEqual([...IPC_CHANNELS].sort())
+  })
+
+  it('declara entrada y salida en cada canal', () => {
+    expect(IPC_CHANNELS.length).toBeGreaterThan(0)
+    for (const c of IPC_CHANNELS) {
+      expect(ipcContract[c].input).toBeDefined()
+      expect(ipcContract[c].output).toBeDefined()
+    }
+  })
+})

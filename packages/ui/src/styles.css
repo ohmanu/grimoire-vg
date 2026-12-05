@@ -1,0 +1,37 @@
+/* IBM Plex Mono (OFL), autoalojada: Vite copia los .woff2 al paquete de la app. */
+@import '@fontsource/ibm-plex-mono/latin-300.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--grm-bg);
+  color: var(--grm-ink);
+  font: var(--grm-text) / 1.6 var(--grm-mono);
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 1px dashed var(--grm-ink);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

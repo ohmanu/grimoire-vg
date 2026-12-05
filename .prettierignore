@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+out/
+dist/
+release/
+coverage/
+packages/db/drizzle/meta/
+docs/design/*.html
+docs/

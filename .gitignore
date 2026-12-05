@@ -8,3 +8,6 @@ data/
 .DS_Store
 .vite/
 coverage/
+out/
+release/
+*.tsbuildinfo

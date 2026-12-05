@@ -1,0 +1,129 @@
+.shell {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--grm-space-4);
+  padding: 12px var(--grm-space-4);
+  border-bottom: var(--grm-hairline);
+}
+.search {
+  flex: 1;
+  max-width: 420px;
+  font: inherit;
+  font-size: var(--grm-small);
+  color: var(--grm-ink);
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  padding: 8px 12px;
+}
+.seg {
+  display: inline-flex;
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  overflow: hidden;
+  margin-left: auto;
+}
+.seg button,
+.chip {
+  font: inherit;
+  font-size: var(--grm-small);
+  color: var(--grm-muted);
+  background: transparent;
+  border: 0;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.seg button[aria-pressed='true'] {
+  background: var(--grm-ink);
+  color: var(--grm-bg);
+}
+.content {
+  overflow: auto;
+  padding: var(--grm-space-5) var(--grm-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--grm-space-4);
+}
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--grm-space-3);
+  flex-wrap: wrap;
+}
+h1 {
+  margin: 0;
+  font-size: var(--grm-display);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.muted {
+  color: var(--grm-muted);
+  margin: 0;
+}
+.muted b {
+  color: var(--grm-ink);
+  font-weight: 500;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  color: var(--grm-ink);
+  border: var(--grm-hairline);
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+.chip[aria-pressed='true'] {
+  background: var(--grm-ink);
+  color: var(--grm-bg);
+  border-color: var(--grm-ink);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--grm-small);
+  font-variant-numeric: tabular-nums;
+}
+th {
+  font-weight: 400;
+  color: var(--grm-muted);
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: var(--grm-hairline);
+  white-space: nowrap;
+}
+td {
+  padding: 8px 10px;
+  border-bottom: var(--grm-hairline);
+  white-space: nowrap;
+}
+.r {
+  text-align: right;
+}
+td.sig svg {
+  margin-right: 4px;
+}
+td.sig {
+  color: var(--grm-accent);
+}
+.empty {
+  padding: var(--grm-space-4) 10px;
+}
+.error {
+  color: #b3261e;
+}
