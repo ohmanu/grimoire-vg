@@ -51,10 +51,18 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
       <button
         type="button"
         className="btn ghost"
-        title="Claves de IGDB y ScreenScraper"
+        title="Fuentes de metadatos y Claude Code"
         onClick={() => openConnections(true)}
       >
         Conexiones
+      </button>
+      <button
+        type="button"
+        className="btn ghost"
+        title="Reconocer juegos en fotos"
+        onClick={() => requestPanel({ mode: 'scribe' })}
+      >
+        Escriba
       </button>
       <button type="button" className="btn primary" onClick={() => requestPanel({ mode: 'new' })}>
         + Añadir

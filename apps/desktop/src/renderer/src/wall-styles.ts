@@ -42,7 +42,7 @@ export function isDarkWall(id: WallColor): boolean | null {
 /** Lomo de reserva por plataforma: cuerpo, banda superior y tinta, como las cajas reales. */
 export const SPINE: Record<PlatformId, [body: string, band: string, ink: string]> = {
   ps1: ['#202020', '#3a3a3a', '#ddd'],
-  ps2: ['#111', '#111', '#e9e9e9'],
+  ps2: ['#f2f2f2', '#111', '#111'],
   ps3: ['#1b1b1b', '#7d7d7d', '#eee'],
   ps4: ['#1d1d1f', '#1f4fa3', '#fff'],
   ps5: ['#f3f3f3', '#0b3d91', '#111'],

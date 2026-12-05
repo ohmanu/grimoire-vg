@@ -5,7 +5,8 @@ import {
   CONDITIONS,
   ItemInputSchema,
   PLATFORMS,
-  PLAY_STATUS,
+  hasPlatinum,
+  statusesFor,
   REGIONS,
   defaultBoxFormat,
   type ItemDetail,
@@ -32,9 +33,13 @@ import {
   useMedia,
   useMetaStatus,
   useSaveItem,
+  useScribeStatus,
   useSigils,
 } from '../queries'
-import { requestPanel, useUi } from '../store'
+import { call } from '../api'
+import { requestPanel, useUi, type Draft } from '../store'
+import { useScribe } from '../scribe'
+import { cancelCovers, coversInBackground, faceList, useCovers } from '../covers'
 import { MetaSearch } from './MetaSearch'
 import { showBox } from './selection'
 
@@ -176,6 +181,23 @@ function applyMeta(p: Form, m: MetaGame, editing: boolean): Form {
   }
 }
 
+/** Formulario de alta a partir de un borrador (y de su ficha de IGDB, si ya se trajo). */
+function draftForm(d: Draft, m: MetaGame | null): Form {
+  const base = {
+    ...toForm(null, d.platform ?? lastPlatform),
+    title: d.title,
+    igdbId: d.igdbId,
+    edition: d.edition ?? '',
+    region: d.region ?? 'PAL',
+  }
+  return m ? applyMeta(base, m, false) : base
+}
+
+/** El ejemplar listo para guardar desde un borrador, sin pasar por el formulario. */
+export function draftInput(d: Draft, m: MetaGame | null): ItemInput {
+  return toInput(draftForm(d, m), 'EUR')
+}
+
 /** Ficha lateral: alta y edición de un ejemplar y de su obra. */
 export function ItemPanel() {
   const panel = useUi((s) => s.panel)
@@ -192,13 +214,23 @@ export function ItemPanel() {
     )
   const detail = q.data ?? null
   // La clave reinicia el formulario al cambiar de ejemplar o al guardarse fuera (p. ej. en bloque).
-  return <ItemForm key={detail ? `${detail.id}:${detail.updatedAt}` : 'new'} detail={detail} />
+  const draft = panel.mode === 'new' ? (panel.draft ?? null) : null
+  return (
+    <ItemForm
+      key={detail ? `${detail.id}:${detail.updatedAt}` : `new:${JSON.stringify(draft)}`}
+      detail={detail}
+      draft={draft}
+    />
+  )
 }
 
 let lastPlatform: PlatformId = 'ps2'
 
-function ItemForm({ detail }: { detail: ItemDetail | null }) {
-  const initial = useMemo(() => toForm(detail, lastPlatform), [detail])
+function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft | null }) {
+  const initial = useMemo(
+    () => (draft && !detail ? draftForm(draft, null) : toForm(detail, lastPlatform)),
+    [detail, draft],
+  )
   const [f, setF] = useState<Form>(initial)
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const setDirty = useUi((s) => s.setDirty)
@@ -213,6 +245,7 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
   // Imágenes ya descargadas que se guardarán con el alta.
   const [pending, setPending] = useState<Pending>({})
   const meta = useMetaStatus().data
+  const claude = useScribeStatus().data
   // En el alta se empieza por la búsqueda de IGDB; sin IGDB, por el título.
   useEffect(() => {
     if (!detail && meta && !meta.igdb) titleRef.current?.focus()
@@ -242,6 +275,19 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
         )
     } else setPending(got)
   }
+
+  // Un borrador con ficha de IGDB trae la ficha completa (con imágenes) nada más abrirse.
+  const fetched = useRef(false)
+  useEffect(() => {
+    if (detail || !draft?.igdbId || fetched.current) return
+    fetched.current = true
+    call('meta:game', {
+      igdbId: draft.igdbId,
+      platform: draft.platform ?? lastPlatform,
+      region: draft.region,
+    }).then(onMeta, (e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir
+  }, [])
 
   function onBarcode(code: string, platform: PlatformId | null) {
     setF((p) => ({
@@ -276,6 +322,10 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
             await importTempImages(item.id, pending).catch((e: unknown) =>
               notify(e instanceof Error ? e.message : String(e), 'error'),
             )
+          // La portada de IGDB es provisional: Claude busca las de la caja de verdad.
+          if (!detail && claude?.loggedIn) coversInBackground(item.id, ['front'])
+          if (!detail && draft?.trayKey)
+            useScribe.getState().patchItem(draft.trayKey, { state: 'added', itemId: item.id })
           if (!detail) setPanel({ mode: 'item', id: item.id })
         },
       },
@@ -370,7 +420,7 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
             key={detail?.id ?? 'new'}
             platform={f.platform}
             region={(f.region || null) as Region | null}
-            initial={detail?.title ?? ''}
+            initial={detail?.title ?? draft?.title ?? ''}
             autoFocus={!detail}
             onApply={onMeta}
             onBarcode={onBarcode}
@@ -393,7 +443,10 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
           )}
 
           {detail ? (
-            <Images detail={detail} />
+            <>
+              <Images detail={detail} />
+              <CoverSearch detail={detail} />
+            </>
           ) : (
             Object.keys(pending).length > 0 && (
               <PendingImages
@@ -412,7 +465,11 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
             <Field label="Plataforma">
               <select
                 value={f.platform}
-                onChange={(e) => set('platform', e.target.value as PlatformId)}
+                onChange={(e) => {
+                  const next = e.target.value as PlatformId
+                  set('platform', next)
+                  if (f.status === 'platinum' && !hasPlatinum(next)) set('status', 'completed')
+                }}
               >
                 {PLATFORMS.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -488,7 +545,7 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
             {select(
               'status',
               'Partida',
-              PLAY_STATUS.map((s) => [s, STATUS_LABEL[s]]),
+              statusesFor(f.platform).map((s) => [s, STATUS_LABEL[s]]),
               '',
             )}
             {text('playtimeH', 'Horas', { inputMode: 'decimal' })}
@@ -711,6 +768,62 @@ function Images({ detail }: { detail: ItemDetail }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/** Búsqueda de carátulas con Claude para un ejemplar guardado. */
+function CoverSearch({ detail }: { detail: ItemDetail }) {
+  const key = `item:${detail.id}`
+  const job = useCovers((s) => s.jobs[key])
+  const claude = useScribeStatus().data
+  const ask = useUi((s) => s.ask)
+  const busy = job?.status === 'queued' || job?.status === 'running'
+  if (!claude?.loggedIn && !job) return null
+
+  const start = () => {
+    const has = (['front', 'back', 'spine'] as const).filter((k) =>
+      detail.media.some((m) => m.kind === k),
+    )
+    if (!has.length) return coversInBackground(detail.id, 'all')
+    ask({
+      title: 'Buscar carátulas con Claude',
+      message: `Ya tiene ${faceList(has)}. Las que encuentre Claude las sustituirán.`,
+      confirmLabel: 'Buscar y sustituir',
+      onConfirm: () => coversInBackground(detail.id, 'all'),
+    })
+  }
+
+  return (
+    <div className="cover-search row">
+      {busy ? (
+        <>
+          <span className="hint" role="status">
+            {job.status === 'queued' ? 'En cola…' : (job.step ?? 'Buscando…')}
+          </span>
+          <button type="button" className="btn ghost" onClick={() => cancelCovers(key)}>
+            Cancelar
+          </button>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!claude?.loggedIn}
+            title="Claude busca en internet la portada, la contraportada y el lomo de esta caja"
+            onClick={start}
+          >
+            Buscar carátulas con Claude
+          </button>
+          {job?.status === 'error' && <span className="err">{job.error}</span>}
+          {job?.status === 'done' && (
+            <span className="hint">
+              {job.found.length ? `Encontró ${faceList(job.found)}` : job.notes || 'Sin resultados'}
+            </span>
+          )}
+        </>
+      )}
     </div>
   )
 }

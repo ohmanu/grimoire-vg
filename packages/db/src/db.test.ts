@@ -216,6 +216,19 @@ describe('filtros, facetas y bloque', () => {
     expect(listItems(db, { platforms: ['gc'], sigilIds: [joya!.id] })).toEqual([])
   })
 
+  it('el trofeo platino solo cabe en PS3, PS4 y PS5', () => {
+    const ps4 = createItem(db, { title: 'Bloodborne', platform: 'ps4', status: 'platinum' })
+    expect(getItem(db, ps4)!.status).toBe('platinum')
+    expect(() => createItem(db, { title: 'Ico', platform: 'ps2', status: 'platinum' })).toThrow(
+      /PS3, PS4 y PS5/,
+    )
+    const gc = listItems(db, { platforms: ['gc'] }).map((i) => i.id)
+    bulkUpdate(db, { ids: [...gc, ps4], status: 'completed' })
+    bulkUpdate(db, { ids: [...gc, ps4], status: 'platinum' })
+    expect(listItems(db, { platforms: ['gc'] }).every((i) => i.status === 'completed')).toBe(true)
+    expect(getItem(db, ps4)!.status).toBe('platinum')
+  })
+
   it('responde en menos de 50 ms con 2.000 ejemplares', () => {
     const plats = ['ps2', 'ps1', 'gc', 'switch', 'ps4'] as const
     db.$client.transaction(() => {
@@ -287,6 +300,9 @@ describe('ajustes', () => {
     })
     db.$client.prepare('UPDATE settings SET value = \'{"rack":"oro"}\' WHERE key = \'wall\'').run()
     expect(getWall(db).rack).toBe('black')
+    // El paso provisional de 62,5 mm pasa al de la String Pocket (50) y las baldas fijas se repiten.
+    setWall(db, { rungPitchMm: 62.5, shelfPositionsMm: [0, 500], rack: 'sage' })
+    expect(getWall(db)).toMatchObject({ rungPitchMm: 50, shelfPositionsMm: [], rack: 'sage' })
   })
 
   it('las medidas calibradas de un formato cambian las cajas que lo usan', () => {

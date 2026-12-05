@@ -6,6 +6,7 @@ import {
   BrowserWindow,
   dialog,
   Menu,
+  nativeImage,
   nativeTheme,
   protocol,
   safeStorage,
@@ -15,9 +16,19 @@ import { allMediaFiles, openDatabase, seedSample, seedSigils, type GrimoireDb } 
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
+import { createCoverFinder } from './covers/finder'
 import { createTempStore, type TempStore } from './metadata/http'
 import { createMetaService } from './metadata/service'
 import { createSecretStore } from './secrets'
+import { DomainError } from '@grimoire/core'
+import { createScribeJobs, createUsageLog } from './scribe/jobs'
+import {
+  claudeCodeStatus,
+  createClaudeCodeScribe,
+  findClaudeExe,
+  processRunner,
+  type Runner,
+} from './scribe/claude-code'
 
 const isDev = !app.isPackaged
 // Carpeta de usuario estable: %APPDATA%/Grimoire.vg (y no el nombre del paquete del monorepo).
@@ -151,6 +162,48 @@ if (!app.requestSingleInstanceLock()) {
       decrypt: async (b) => (await safeStorage.decryptStringAsync(b)).result,
     })
     const meta = createMetaService({ secrets, temp, fetch: globalThis.fetch })
+    // Escriba: Claude Code con la sesión de tu suscripción, como LIFE. Sin API ni claves.
+    // claude.exe se busca en cada uso: si lo instalas con la app abierta, ya vale.
+    const scribeDir = join(app.getPath('userData'), 'escriba')
+    mkdirSync(scribeDir, { recursive: true })
+    const run = (): Runner | null => {
+      const exe = findClaudeExe()
+      return exe ? processRunner(exe) : null
+    }
+    const claude: Runner = (o) => {
+      const r = run()
+      if (!r)
+        throw new DomainError('unavailable', 'Claude Code no está instalado: mira Conexiones.')
+      return r(o)
+    }
+    const scribe = createClaudeCodeScribe({
+      run: claude,
+      workDir: scribeDir,
+      igdb: (q, p) => meta.search(q, p),
+      igdbReady: () => meta.status().igdb,
+    })
+    // Carátulas: Claude busca escaneos en la web, la app los descarga y Claude elige; se cortan
+    // con nativeImage cuando lo que hay es la carátula completa.
+    const covers = createCoverFinder({
+      run: claude,
+      workDir: scribeDir,
+      fetch: globalThis.fetch,
+      temp,
+      images: {
+        size: (b) => {
+          const img = nativeImage.createFromBuffer(Buffer.from(b))
+          return img.isEmpty() ? null : img.getSize()
+        },
+        crop: (b, r) =>
+          new Uint8Array(nativeImage.createFromBuffer(Buffer.from(b)).crop(r).toJPEG(92)),
+      },
+    })
+    const scribeJobs = createScribeJobs({
+      scribe,
+      covers,
+      log: createUsageLog(join(app.getPath('userData'), 'escriba-uso.jsonl')),
+      send: (p) => win?.webContents.send('scribe:progress', p),
+    })
 
     registerIpc(
       createHandlers(
@@ -161,7 +214,13 @@ if (!app.requestSingleInstanceLock()) {
           electron: process.versions.electron,
           platform: process.platform,
         },
-        { media, pickImage, meta, temp },
+        {
+          media,
+          pickImage,
+          meta,
+          temp,
+          scribe: { ...scribeJobs, status: () => claudeCodeStatus(run(), scribeDir) },
+        },
       ),
     )
     createWindow()

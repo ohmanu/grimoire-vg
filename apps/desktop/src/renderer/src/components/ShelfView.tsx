@@ -9,6 +9,7 @@ import {
   layoutShelves,
   modulesPerRow,
   rowHeightMm,
+  rungPositions,
   type ShelfLayout,
 } from '@grimoire/core/shelf'
 import { useWidth } from '../hooks'
@@ -173,7 +174,8 @@ const Furniture = memo(function Furniture({
   const t = wall.shelfThicknessMm * k
   const panelH = POCKET.panelHeightMm * k
   const rail = Math.max(2, 4 * k)
-  const rungs = Math.floor(POCKET.panelHeightMm / wall.rungPitchMm)
+  const rungs = rungPositions(wall)
+  const hook = Math.max(4, 9 * k)
   const parts: ReactNode[] = []
 
   for (let r = 0; r < layout.rows; r++) {
@@ -186,15 +188,27 @@ const Furniture = memo(function Furniture({
         <div
           key={`p${r}-${c}`}
           className="rail"
-          style={{ left: x - rail / 2, top, width: rail, height: panelH + t, background: color }}
+          style={{ left: x - rail / 2, top, width: rail, height: panelH, background: color }}
         />,
       )
-      for (let n = 0; n <= rungs; n++)
+      // Ganchos de pared en los dos extremos del panel: ahí no se cuelga ninguna balda.
+      for (const [end, y] of [
+        ['t', top - hook],
+        ['b', top + panelH],
+      ] as const)
         parts.push(
           <div
-            key={`g${r}-${c}-${n}`}
+            key={`k${r}-${c}-${end}`}
+            className="rack-hook"
+            style={{ left: x - hook / 2, top: y, width: hook, height: hook, borderColor: color }}
+          />,
+        )
+      for (const y of rungs)
+        parts.push(
+          <div
+            key={`g${r}-${c}-${y}`}
             className="rung"
-            style={{ left: x - 4, top: top + n * wall.rungPitchMm * k, background: color }}
+            style={{ left: x - 4, top: top + y * k, background: color }}
           />,
         )
     }

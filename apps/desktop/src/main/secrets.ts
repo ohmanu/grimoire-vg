@@ -4,7 +4,6 @@ import { readFile, writeFile } from 'node:fs/promises'
 /** Claves de las fuentes de metadatos. Nunca salen del proceso principal. */
 export interface Secrets {
   igdb?: { clientId: string; clientSecret: string }
-  screenscraper?: { devId: string; devPassword: string; user: string; password: string }
 }
 
 export interface Cipher {

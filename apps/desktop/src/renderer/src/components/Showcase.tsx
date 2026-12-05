@@ -23,7 +23,7 @@ import {
   type Pose,
   type Rect,
 } from '../showcase-math'
-import { useUi, type Showcase as ShowcaseState } from '../store'
+import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
 import { SPINE } from '../wall-styles'
 
 const AUTO_SPIN = 36 // °/s
@@ -264,7 +264,7 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
     }
   }, [sc.id, sc.origin, sc.rect, endShowcase])
 
-  // ← → voltean; si la ficha pasa a otro ejemplar o se cierra, la caja vuelve.
+  // ← → voltean; si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
@@ -275,8 +275,10 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
       }
     }
     window.addEventListener('keydown', onKey)
-    const unsub = useUi.subscribe((s) => {
-      if (s.panel.mode !== 'item' || s.panel.id !== sc.id) s.closeShowcase()
+    const unsub = useUi.subscribe((s, prev) => {
+      const ok = s.panel.mode === 'closed' || (s.panel.mode === 'item' && s.panel.id === sc.id)
+      if (!ok) s.closeShowcase()
+      else if (s.panel !== prev.panel) requestAnimationFrame(() => setArea(freeArea()))
     })
     return () => {
       window.removeEventListener('keydown', onKey)
@@ -285,6 +287,7 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
   }, [sc.id])
 
   const p = platform(item.platform)
+  const detail = useUi((s) => s.panel.mode === 'item' && s.panel.id === item.id)
   const closing = sc.closing
   return (
     <div className="showcase" data-vis={(visible && !closing) || undefined}>
@@ -310,6 +313,15 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
           </span>
         </div>
         <div className="row">
+          {!detail && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => requestPanel({ mode: 'item', id: item.id })}
+            >
+              Ver ficha
+            </button>
+          )}
           <button type="button" className="btn ghost" onClick={() => live.current.turn(-1)}>
             ← Girar
           </button>

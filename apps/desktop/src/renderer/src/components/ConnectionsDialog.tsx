@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { MetaSource } from '@grimoire/core'
-import { useMetaStatus, useMetaTest, useSaveCredentials } from '../queries'
+import type { MetaCredentials, MetaSource } from '@grimoire/core'
+import { useMetaStatus, useMetaTest, useSaveCredentials, useScribeStatus } from '../queries'
 import { useUi } from '../store'
 
 /**
@@ -44,8 +44,8 @@ export function ConnectionsDialog() {
             ]}
             help={
               <>
-                Ficha del juego, fechas por región y portada. Gratis para uso personal: crea una
-                aplicación en{' '}
+                Ficha del juego, fechas por región y una portada provisional. Gratis para uso
+                personal: crea una aplicación en{' '}
                 <a href="https://dev.twitch.tv/console/apps" target="_blank" rel="noreferrer">
                   dev.twitch.tv/console/apps
                 </a>{' '}
@@ -54,28 +54,7 @@ export function ConnectionsDialog() {
               </>
             }
           />
-          <Source
-            source="screenscraper"
-            title="ScreenScraper"
-            saved={!!status?.screenscraper}
-            fields={[
-              ['devId', 'Usuario desarrollador', false],
-              ['devPassword', 'Clave desarrollador', true],
-              ['user', 'Tu usuario (opcional)', false],
-              ['password', 'Tu contraseña (opcional)', true],
-            ]}
-            optional={['user', 'password']}
-            help={
-              <>
-                Contraportada y lomo por región. Las claves de desarrollador se piden en el foro de{' '}
-                <a href="https://www.screenscraper.fr" target="_blank" rel="noreferrer">
-                  screenscraper.fr
-                </a>
-                ; con tu cuenta de usuario tienes más consultas al día. Opcional: sin ScreenScraper
-                solo llega la portada.
-              </>
-            }
-          />
+          <ClaudeCode />
           <p className="hint conn-foot">
             {status?.encrypted
               ? 'Las claves se guardan cifradas por Windows en este equipo, fuera de la carpeta del grimorio: copiar tu colección no copia tus claves.'
@@ -114,7 +93,7 @@ function Source({
 
   const submit = () =>
     save.mutate(
-      { [source]: Object.fromEntries(fields.map(([k]) => [k, v[k] ?? ''])) },
+      { [source]: Object.fromEntries(fields.map(([k]) => [k, v[k] ?? ''])) } as MetaCredentials,
       {
         onSuccess: () => {
           setV({})
@@ -182,5 +161,66 @@ function Source({
         )}
       </div>
     </form>
+  )
+}
+
+/** El Escriba y las carátulas usan Claude Code con la sesión de tu suscripción: aquí no se guarda ninguna clave. */
+function ClaudeCode() {
+  const status = useScribeStatus()
+  const s = status.data
+  const label = !s
+    ? 'Comprobando…'
+    : s.loggedIn
+      ? `Conectado${s.plan ? ` · ${s.plan}` : ''}`
+      : s.installed
+        ? 'Sin sesión'
+        : 'No instalado'
+  return (
+    <section className="conn">
+      <div className="conn-title">
+        <b>Claude Code (Escriba y carátulas)</b>
+        <span className="badge" data-on={s?.loggedIn || undefined}>
+          {label}
+        </span>
+      </div>
+      <p className="hint">
+        Con tu suscripción de Claude (Pro o Max), sin claves: reconoce los juegos de tus fotos y
+        busca en internet las carátulas de cada caja (portada, contraportada y lomo de su región).
+        Grimoire solo apunta los tokens que usa de tu plan.
+      </p>
+      <ol className="hint conn-steps">
+        <li>
+          Instala Claude Code: en PowerShell, <code>irm https://claude.ai/install.ps1 | iex</code>{' '}
+          (más opciones en{' '}
+          <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer">
+            claude.com/claude-code
+          </a>
+          ).
+        </li>
+        <li>
+          Inicia sesión con tu cuenta de Claude: en una terminal, <code>claude auth login</code>.
+        </li>
+        <li>Pulsa Probar.</li>
+      </ol>
+      <div className="row conn-actions">
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={status.isFetching}
+          onClick={() => void status.refetch()}
+        >
+          {status.isFetching ? 'Probando…' : 'Probar'}
+        </button>
+        {s && !status.isFetching && (
+          <span className={s.loggedIn ? 'ok' : 'err'} role="status">
+            {s.loggedIn
+              ? 'Listo: el Escriba usará tu suscripción.'
+              : s.installed
+                ? 'Falta iniciar sesión: claude auth login.'
+                : 'No encuentro Claude Code en este equipo.'}
+          </span>
+        )}
+      </div>
+    </section>
   )
 }

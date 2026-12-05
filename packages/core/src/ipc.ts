@@ -14,6 +14,14 @@ import {
   TempImageSchema,
 } from './metadata'
 import {
+  ScribeTotalsSchema,
+  ScribeRequestSchema,
+  ScribeResultSchema,
+  ScribeStatusSchema,
+  type ScribeProgress,
+} from './scribe'
+import { CoverRequestSchema, CoverResultSchema } from './covers'
+import {
   BoxFormatOverridesSchema,
   FacetsSchema,
   ItemDetailSchema,
@@ -113,6 +121,14 @@ export const ipcContract = {
   'meta:search': { input: MetaSearchSchema, output: z.array(MetaCandidateSchema) },
   'meta:game': { input: MetaGameQuerySchema, output: MetaGameSchema },
   'meta:barcode': { input: BarcodeSchema, output: BarcodeResultSchema },
+
+  /** Escriba: analiza una foto con Claude. Tarda (decenas de segundos); el avance llega por evento. */
+  'scribe:analyze': { input: ScribeRequestSchema, output: ScribeResultSchema },
+  /** Carátulas de un juego buscadas por Claude en la web (progreso por scribe:progress). */
+  'covers:find': { input: CoverRequestSchema, output: CoverResultSchema },
+  'scribe:cancel': { input: z.string().max(40), output: z.boolean() },
+  'scribe:usage': { input: z.void(), output: ScribeTotalsSchema },
+  'scribe:status': { input: z.void(), output: ScribeStatusSchema },
 } as const
 
 export type IpcContract = typeof ipcContract
@@ -133,4 +149,6 @@ export interface GrimoireBridge {
   ): Promise<IpcResult<IpcOutput<C>>>
   /** Ruta local de un archivo arrastrado a la ventana (webUtils.getPathForFile). */
   pathForFile(file: object): string
+  /** Avisos del Escriba mientras analiza. Devuelve la función para dejar de escuchar. */
+  onScribeProgress(cb: (p: ScribeProgress) => void): () => void
 }

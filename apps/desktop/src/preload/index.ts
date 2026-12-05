@@ -12,6 +12,11 @@ const bridge: GrimoireBridge = {
     return ipcRenderer.invoke(channel, input[0])
   },
   pathForFile: (file) => webUtils.getPathForFile(file as File),
+  onScribeProgress: (cb) => {
+    const listener = (_e: unknown, p: Parameters<typeof cb>[0]) => cb(p)
+    ipcRenderer.on('scribe:progress', listener)
+    return () => void ipcRenderer.off('scribe:progress', listener)
+  },
 }
 
 contextBridge.exposeInMainWorld('grimoire', bridge)

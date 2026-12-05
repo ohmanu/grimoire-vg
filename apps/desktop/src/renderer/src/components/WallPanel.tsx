@@ -2,12 +2,12 @@ import { useState, type ReactNode } from 'react'
 import {
   BOX_FORMATS,
   DEFAULT_WALL,
-  POCKET,
   RACK_COLORS,
   SHELF_MATERIALS,
   WALL_COLORS,
   evenShelfPositions,
   manualShelfPositions,
+  rungPositions,
   type BoxFormatOverrides,
   type RackColor,
   type ShelfMaterial,
@@ -44,10 +44,7 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
     set({ modules: rest })
   }
   const positions = manualShelfPositions(wall)
-  const rungs = Array.from(
-    { length: Math.floor(POCKET.panelHeightMm / wall.rungPitchMm) + 1 },
-    (_, n) => n * wall.rungPitchMm,
-  )
+  const rungs = rungPositions(wall)
 
   return (
     <aside className="panel" aria-label="Montaje de la estantería">
@@ -172,36 +169,35 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
               Altura automática: cada balda baja hasta el travesaño que deja pasar su caja más alta
             </label>
             {!wall.autoHeight &&
-              positions.map((p, j) =>
-                j === 0 ? null : (
-                  <label key={j} className="field">
-                    <span className="lbl">
-                      Balda {j + 1} · {Math.round(p - positions[j - 1]! - wall.shelfThicknessMm)} mm
-                      libres
-                    </span>
-                    <select
-                      value={p}
-                      onChange={(e) => {
-                        const next = [...positions]
-                        next[j] = Number(e.target.value)
-                        set({ shelfPositionsMm: next })
-                      }}
-                    >
-                      {rungs
-                        .filter(
-                          (r) =>
-                            r > positions[j - 1]! &&
-                            (j === positions.length - 1 || r < positions[j + 1]!),
-                        )
-                        .map((r) => (
-                          <option key={r} value={r}>
-                            {r} mm del borde superior
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                ),
-              )}
+              positions.map((p, j) => (
+                <label key={j} className="field">
+                  <span className="lbl">
+                    Balda {j + 1}
+                    {j > 0 &&
+                      ` · ${Math.round(p - positions[j - 1]! - wall.shelfThicknessMm)} mm libres`}
+                  </span>
+                  <select
+                    value={p}
+                    onChange={(e) => {
+                      const next = [...positions]
+                      next[j] = Number(e.target.value)
+                      set({ shelfPositionsMm: next })
+                    }}
+                  >
+                    {rungs
+                      .filter(
+                        (r) =>
+                          (j === 0 || r > positions[j - 1]!) &&
+                          (j === positions.length - 1 || r < positions[j + 1]!),
+                      )
+                      .map((r) => (
+                        <option key={r} value={r}>
+                          Travesaño {rungs.indexOf(r) + 1} · {r} mm del borde superior
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
             {!wall.autoHeight && (
               <button
                 type="button"
@@ -212,7 +208,7 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
               </button>
             )}
             <Mm
-              label="Pared libre sobre la balda de arriba"
+              label="Pared libre sobre el panel"
               value={wall.headroomMm}
               min={130}
               max={600}
@@ -248,7 +244,7 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
             </div>
           </Group>
 
-          <Group title="Medidas del mueble" note="pendientes de medir en casa">
+          <Group title="Medidas del mueble" note="String Pocket: 9 travesaños cada 50 mm">
             <Mm
               label="Paso entre travesaños"
               value={wall.rungPitchMm}

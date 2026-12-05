@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { memorySecrets } from '../secrets'
 import { isImageHost, type TempStore } from './http'
 import { createIgdb, normalizeGame, rankByTitle, toCandidate, type IgdbGame } from './igdb'
-import { pickGame, pickMedia, type SsGame } from './screenscraper'
 import { createMetaService } from './service'
 
 const sh2: IgdbGame = {
@@ -108,37 +107,6 @@ describe('IGDB', () => {
   })
 })
 
-describe('ScreenScraper', () => {
-  const games: SsGame[] = [
-    {},
-    {
-      id: '2',
-      noms: [{ region: 'eu', text: 'Silent Hill 2: Director’s Cut' }],
-      medias: [],
-    },
-    {
-      id: '1',
-      noms: [{ region: 'us', text: 'Silent Hill 2' }],
-      medias: [
-        { type: 'box-2D-back', region: 'us', url: 'https://neoclone.screenscraper.fr/b-us' },
-        { type: 'box-2D-back', region: 'eu', url: 'https://neoclone.screenscraper.fr/b-eu' },
-        { type: 'box-2D-side', region: 'jp', url: 'https://neoclone.screenscraper.fr/s-jp' },
-      ],
-    },
-  ]
-  it('elige el juego con el mismo título y la cara de la región preferida', () => {
-    const g = pickGame(games, 'Silent Hill 2')!
-    expect(g.id).toBe('1')
-    expect(pickMedia(g, 'back', 'PAL')).toEqual({
-      url: 'https://neoclone.screenscraper.fr/b-eu',
-      region: 'eu',
-    })
-    expect(pickMedia(g, 'back', 'NTSC-U')?.region).toBe('us')
-    expect(pickMedia(g, 'spine', 'PAL')?.region).toBe('jp')
-    expect(pickMedia(g, 'front', 'PAL')).toBeNull()
-  })
-})
-
 describe('servicio de metadatos', () => {
   const temp = (): TempStore => {
     let n = 0
@@ -150,9 +118,9 @@ describe('servicio de metadatos', () => {
     }
   }
 
-  it('solo descarga imágenes de IGDB y ScreenScraper', () => {
+  it('la ficha solo descarga imágenes de IGDB', () => {
     expect(isImageHost('https://images.igdb.com/igdb/x.jpg')).toBe(true)
-    expect(isImageHost('https://neoclone.screenscraper.fr/api2/x')).toBe(true)
+    expect(isImageHost('https://neoclone.screenscraper.fr/api2/x')).toBe(false)
     expect(isImageHost('http://images.igdb.com/x.jpg')).toBe(false)
     expect(isImageHost('https://evil.com/images.igdb.com')).toBe(false)
     expect(isImageHost('https://screenscraper.fr.evil.com/x')).toBe(false)
@@ -163,50 +131,24 @@ describe('servicio de metadatos', () => {
     const meta = createMetaService({ secrets, temp: temp(), fetch: vi.fn() as typeof fetch })
     await expect(meta.search('zelda')).rejects.toThrow(/Conexiones/)
     const s = meta.setCredentials({ igdb: { clientId: ' id ', clientSecret: 'sec' } })
-    expect(s).toEqual({ igdb: true, screenscraper: false, encrypted: false })
+    expect(s).toEqual({ igdb: true, encrypted: false })
     expect(JSON.stringify(s)).not.toContain('sec')
     expect(secrets.read().igdb).toEqual({ clientId: 'id', clientSecret: 'sec' })
     expect(meta.setCredentials({ igdb: null }).igdb).toBe(false)
   })
 
-  it('arma la ficha con portada de IGDB y contraportada y lomo de ScreenScraper', async () => {
+  it('arma la ficha con la portada de IGDB de la región; contra y lomo, para Claude', async () => {
     const img = () =>
       new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } })
     const f = vi.fn(async (url: string | URL | Request) => {
       const u = String(url)
       if (u.includes('twitch')) return json({ access_token: 't', expires_in: 5000 })
       if (u.includes('api.igdb.com')) return json([sh2])
-      if (u.includes('jeuRecherche')) {
-        expect(u).toContain('systemeid=58')
-        return json({
-          response: {
-            jeux: [
-              {
-                id: '1',
-                noms: [{ text: 'Silent Hill 2' }],
-                medias: [
-                  {
-                    type: 'box-2D-back',
-                    region: 'eu',
-                    url: 'https://neoclone.screenscraper.fr/back',
-                  },
-                  {
-                    type: 'box-2D-side',
-                    region: 'eu',
-                    url: 'https://neoclone.screenscraper.fr/side',
-                  },
-                ],
-              },
-            ],
-          },
-        })
-      }
       return img()
     })
     const meta = createMetaService({
       secrets: memorySecrets({
         igdb: { clientId: 'a', clientSecret: 'b' },
-        screenscraper: { devId: 'd', devPassword: 'p', user: '', password: '' },
       }),
       temp: temp(),
       fetch: f as typeof fetch,
@@ -214,8 +156,8 @@ describe('servicio de metadatos', () => {
     const g = await meta.game({ igdbId: 1207, platform: 'ps2', region: 'PAL' })
     expect(g).toMatchObject({ title: 'Silent Hill 2', releaseDate: '2001-11-22', notes: [] })
     expect(g.images.front).toMatchObject({ source: 'igdb', region: 'eu' })
-    expect(g.images.back).toMatchObject({ source: 'screenscraper', region: 'eu' })
-    expect(g.images.spine).toMatchObject({ source: 'screenscraper' })
+    expect(g.images.back).toBeNull()
+    expect(g.images.spine).toBeNull()
     const urls = f.mock.calls.map(([u]) => String(u))
     expect(urls).toContain('https://images.igdb.com/igdb/image/upload/t_original/coeu.jpg')
   })

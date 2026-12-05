@@ -5,6 +5,7 @@ export const STATUS_LABEL: Record<PlayStatus, string> = {
   playing: 'Jugando',
   finished: 'Terminado',
   completed: 'Completado',
+  platinum: 'Trofeo platino',
   abandoned: 'Abandonado',
   shelved: 'Aparcado',
 }

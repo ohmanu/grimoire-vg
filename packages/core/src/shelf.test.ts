@@ -5,7 +5,9 @@ import {
   WallConfigSchema,
   evenShelfPositions,
   layoutShelves,
+  manualShelfPositions,
   modulesPerRow,
+  rungPositions,
   type ShelfBox,
   type WallConfigInput,
 } from './shelf'
@@ -66,29 +68,38 @@ describe('colocación en la estantería', () => {
   })
 
   it('añade filas de módulos cuando se acaban las baldas', () => {
-    const l = layoutShelves(many(PER_SHELF * 3 * 2 + 1), 2)
+    // Con DVD (190 mm) de pie solo valen dos baldas por Pocket: la de arriba (50 mm) y la de 300;
+    // en la de abajo (450) quedarían 134 mm libres.
+    const l = layoutShelves(many(PER_SHELF * 2 * 2 + 1), 2)
     expect(l.rows).toBe(2)
     expect(l.modules).toHaveLength(4)
     expect(l.placements.at(-1)).toMatchObject({ row: 1, col: 0, shelf: 0 })
   })
 
   it('cuelga cada balda en el travesaño más bajo que deja pasar la caja más alta', () => {
-    // Balda 0: 47 Switch (las que caben); balda 1: DVD; balda 2: Switch.
-    const boxes = [...many(47, sw, 500), ...many(PER_SHELF, dvd), ...many(40, sw, 1000)]
-    const l = layoutShelves(boxes, 1)
-    const s = l.modules[0]!.shelves
-    // Balda 1 lleva DVD (190): 0 + 16 + 190 = 206 → travesaño de 250 mm (paso 62,5).
-    expect(s[1]!.yMm).toBe(250)
-    expect(s[1]!.clearMm).toBe(234)
-    // Balda 2 lleva Switch (170): 250 + 16 + 170 = 436 → 437,5.
-    expect(s[2]!.yMm).toBe(437.5)
-    expect(s.every((x) => x.yMm % 62.5 === 0)).toBe(true)
+    // Tres baldas de Switch (170 mm), 47 por balda. La de arriba va en el primer travesaño (50).
+    const boxes = [...many(47, sw, 500), ...many(47, sw, 600), ...many(40, sw, 1000)]
+    const s = layoutShelves(boxes, 1).modules[0]!.shelves
+    expect(s[0]).toMatchObject({ yMm: 50, clearMm: 300 })
+    // 50 + 16 + 170 = 236 → travesaño de 250; 250 + 16 + 170 = 436 → 450, el último.
+    expect(s[1]).toMatchObject({ yMm: 250, clearMm: 184 })
+    expect(s[2]).toMatchObject({ yMm: 450, clearMm: 184, boxes: 40 })
+    // Con DVD en la balda del medio: 50 + 16 + 190 = 256 → 300.
+    const d = layoutShelves([...many(47, sw, 500), ...many(3, dvd)], 1).modules[0]!.shelves
+    expect(d[1]).toMatchObject({ yMm: 300, clearMm: 234 })
+    expect([...s, ...d].every((x) => x.yMm % 50 === 0 && x.yMm >= 50 && x.yMm <= 450)).toBe(true)
   })
 
   it('con baldas fijas, la caja que no cabe a lo alto pasa a la siguiente balda', () => {
-    // 5 baldas repartidas en 500 mm: 125 mm entre baldas, menos 16 de grosor = 109 libres.
+    // 5 baldas en los travesaños de 50 a 450: 100 mm entre baldas, menos 16 de grosor = 84 libres.
     const c = cfg({ shelvesPerModule: 5, autoHeight: false })
-    expect(evenShelfPositions(c)).toEqual([0, 125, 250, 375, 500])
+    expect(evenShelfPositions(c)).toEqual([50, 150, 250, 350, 450])
+    // Una posición guardada que no cae en un travesaño se lleva al más cercano.
+    expect(
+      manualShelfPositions(
+        cfg({ shelvesPerModule: 2, autoHeight: false, shelfPositionsMm: [0, 500] }),
+      ),
+    ).toEqual([50, 450])
     const l = layoutShelves([dvd(1), dvd(2)], 1, c)
     // La balda superior tiene 250 mm de pared libre: caben las dos. Si la llenamos, la siguiente
     // DVD no cabe en ninguna balda interior y salta a la balda superior del siguiente módulo.
@@ -109,7 +120,8 @@ describe('colocación en la estantería', () => {
     const l = layoutShelves([], 3)
     expect(l.rows).toBe(1)
     expect(l.modules).toHaveLength(3)
-    expect(l.modules[0]!.shelves.map((s) => s.yMm)).toEqual([0, 250, 500])
+    expect(l.modules[0]!.shelves.map((s) => s.yMm)).toEqual([50, 250, 450])
+    expect(rungPositions(DEFAULT_WALL)).toEqual([50, 100, 150, 200, 250, 300, 350, 400, 450])
   })
 
   it('la app decide cuántos módulos caben según el ancho', () => {
@@ -124,7 +136,10 @@ describe('colocación en la estantería', () => {
       3,
     )
     for (const m of l.modules)
-      for (const s of m.shelves) expect(s.yMm).toBeLessThanOrEqual(POCKET.panelHeightMm)
+      for (const s of m.shelves) {
+        expect(s.yMm).toBeGreaterThanOrEqual(50)
+        expect(s.yMm).toBeLessThanOrEqual(POCKET.panelHeightMm - 50)
+      }
     for (const p of l.placements)
       expect(p.xMm + p.spineMm).toBeLessThanOrEqual(POCKET.widthMm - DEFAULT_WALL.insetMm)
   })

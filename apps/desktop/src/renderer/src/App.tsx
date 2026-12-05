@@ -13,6 +13,9 @@ import { Showcase } from './components/Showcase'
 import { SigilManager } from './components/SigilManager'
 import { TopBar } from './components/TopBar'
 import { WallPanel } from './components/WallPanel'
+import { ScribePanel } from './components/ScribePanel'
+import { listenScribeProgress } from './scribe'
+import { listenCoverProgress } from './covers'
 import { SORT_LABEL, plural } from './labels'
 import { useItems, useSigils, useStats } from './queries'
 import { activeFilterCount, requestPanel, useUi } from './store'
@@ -47,6 +50,9 @@ export function App() {
   const sigils = useSigils().data ?? []
   const stats = useStats().data
   const list = useMemo(() => items.data ?? [], [items.data])
+
+  useEffect(() => listenScribeProgress(), [])
+  useEffect(() => listenCoverProgress(), [])
 
   // La selección solo guarda lo que sigue visible con los filtros actuales.
   useEffect(() => {
@@ -197,6 +203,7 @@ export function App() {
       <Showcase items={list} />
       <ItemPanel />
       <WallPanel />
+      <ScribePanel />
       <SigilManager />
       <ConnectionsDialog />
       <ConfirmDialog />

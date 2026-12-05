@@ -32,22 +32,44 @@ pnpm smoke 9222 smoke.png
 
 ## Qué hace ya
 
+### Fase 5: Escriba
+
+- **Escriba** (barra superior): suelta fotos de tus estanterías (o elígelas). Cada foto se reduce en
+  la app a 2576 px, girada según el EXIF del móvil, y Claude Opus 5.5 lee lomos y portadas, los confirma
+  en IGDB (y en la web si hace falta) y devuelve plataforma, región, edición, dónde está en
+  la foto, qué lo identifica y una confianza: Seguro, Probable o Dudoso.
+- **Bandeja de revisión**: **Añadir** da de alta el juego con la ficha y las imágenes de IGDB;
+  **Revisar** abre el alta rellena para corregirla; **Descartar** lo aparta. «Añadir los seguros» da
+  de alta de golpe los que tienen confianza alta y ficha de IGDB. La bandeja se guarda entre sesiones.
+- El Escriba solo acepta ids de IGDB que la búsqueda le devolvió de verdad (no puede inventarse una ficha).
+- **Motor**: Claude Code con la sesión de tu suscripción de Claude (`claude auth login`), como LIFE:
+  Claude Opus 5.5 abre la foto desde una carpeta vacía con solo las herramientas de leer archivos y
+  buscar en la web (WebSearch/WebFetch de Claude Code), devuelve el informe como salida estructurada y
+  Grimoire lo cruza con IGDB. **Conexiones** explica cómo instalarlo e iniciar sesión; no hay claves.
+- **Uso**: cada análisis apunta tokens y búsquedas web en `escriba-uso.jsonl`, en la carpeta de
+  usuario. El panel enseña los tokens de la sesión y el total.
+- Las fotos HEIC del iPhone hay que exportarlas como JPEG.
+
 ### Fase 4: Metadatos
 
 - En la ficha, **Buscar en IGDB** por nombre: elige el resultado y se rellenan título, título
   original, año, fecha de esa edición (según plataforma y región), compañías, géneros y resumen.
   En el alta se rellena todo; al editar solo lo que está vacío.
-- Portada de la región del ejemplar desde IGDB; contraportada y lomo desde ScreenScraper si está
-  configurado. Las imágenes se descargan solo de esos dos servidores y se guardan con la ficha.
+- **Carátulas con Claude**, sin APIs de carátulas: Claude Code (con tu suscripción) busca en
+  internet escaneos de la caja de esa plataforma y región, la app los descarga (solo https, solo
+  imágenes, nunca de la red local) y Claude los mira y elige portada, contraportada y lomo. Si solo
+  hay carátula completa, la app la corta por donde Claude ve el lomo (o con las medidas de la caja).
+  Se lanza sola al dar de alta un juego y desde **Buscar carátulas con Claude** en la ficha. IGDB
+  solo pone una portada provisional mientras tanto.
 - **Código de barras**: escribe o escanea el EAN/UPC en el mismo buscador (un lector USB escribe
   las cifras y pulsa Intro). Se traduce a nombre y plataforma con UPCitemdb y se busca en IGDB.
-- **Conexiones** (barra superior): las claves de IGDB y ScreenScraper se guardan cifradas por
+- **Conexiones** (barra superior): las claves de IGDB se guardan cifradas por
   Windows en la carpeta de usuario, fuera de la carpeta de datos; la interfaz nunca las recibe.
 
 ### Fase 3: Caja 3D
 
 - Al pulsar un lomo de la estantería o una portada de la cuadrícula, la caja sale de su sitio, viaja
-  al centro y gira despacio en 3D sobre una niebla cálida, mientras la ficha se abre al lado.
+  al centro y gira despacio en 3D sobre una niebla cálida; **Ver ficha**, debajo, abre el detalle.
 - Es un prisma a escala real (ancho, alto y grosor del lomo) con la portada, la contraportada y el
   lomo del ejemplar; sin fotos, caras generadas con los colores de su plataforma.
 - Arrastra para girarla (la suelta con inercia), `←` `→` para voltearla cara a cara y `Esc` o clic en

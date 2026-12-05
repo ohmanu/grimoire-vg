@@ -21,6 +21,7 @@ function setup(pick?: string) {
     },
     pickImage: vi.fn(async () => pick),
     meta: {} as MetaService,
+    scribe: {} as HandlerDeps['scribe'],
     temp: {
       resolve: vi.fn((n: string) => (/^[a-f0-9]{24}.jpg$/.test(n) ? `C:/tmp/${n}` : undefined)),
       remove: vi.fn(async () => undefined),

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { BOX_FORMATS, type BoxFormatId } from './box-formats'
-import { PLATFORM_IDS } from './platforms'
+import { PLATFORM_IDS, type PlatformId } from './platforms'
 
 export const REGIONS = ['PAL', 'NTSC-U', 'NTSC-J', 'NTSC-K', 'NTSC-C', 'region-free'] as const
 export const COMPLETENESS = ['sealed', 'cib', 'box-game', 'loose', 'digital-code'] as const
@@ -9,6 +9,7 @@ export const PLAY_STATUS = [
   'playing',
   'finished',
   'completed',
+  'platinum',
   'abandoned',
   'shelved',
 ] as const
@@ -39,6 +40,14 @@ export const PlatformIdSchema = z.enum(PLATFORM_IDS)
 export const RegionSchema = z.enum(REGIONS)
 export const CompletenessSchema = z.enum(COMPLETENESS)
 export const PlayStatusSchema = z.enum(PLAY_STATUS)
+
+/** Plataformas con trofeos, las únicas donde cabe «Trofeo platino». */
+export const PLATINUM_PLATFORMS: readonly PlatformId[] = ['ps3', 'ps4', 'ps5']
+export const hasPlatinum = (platform: string | null | undefined) =>
+  !!platform && (PLATINUM_PLATFORMS as readonly string[]).includes(platform)
+/** Estados de partida que admite un juego de esa plataforma. */
+export const statusesFor = (platform: string | null | undefined) =>
+  PLAY_STATUS.filter((s) => s !== 'platinum' || hasPlatinum(platform))
 export const ConditionSchema = z.enum(CONDITIONS)
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
 export const SigilGlyphSchema = z.enum(SIGIL_GLYPH_KEYS)

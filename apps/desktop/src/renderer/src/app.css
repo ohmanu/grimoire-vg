@@ -943,6 +943,12 @@ select,
   position: absolute;
   border-radius: 2px;
 }
+.rack-hook {
+  position: absolute;
+  border: 1.5px solid;
+  border-radius: 50%;
+  opacity: 0.8;
+}
 .rung {
   position: absolute;
   width: 9px;
@@ -1494,6 +1500,12 @@ select,
   color: var(--grm-calm);
   border-color: currentColor;
 }
+.conn-steps {
+  padding-left: 1.2em;
+  display: grid;
+  gap: 2px;
+}
+
 .conn .hint {
   margin: 0;
 }
@@ -1519,4 +1531,194 @@ select,
 }
 .conn-foot {
   margin: var(--grm-space-3) 0 0;
+}
+
+/* ─── Escriba ────────────────────────────────────────────────────────────── */
+.scribe .panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grm-space-3);
+}
+.scribe-drop {
+  font: inherit;
+  color: var(--grm-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: var(--grm-space-4) var(--grm-space-3);
+  border: 1px dashed var(--grm-rule);
+  border-radius: var(--grm-radius);
+  background: var(--grm-card);
+  cursor: pointer;
+  text-align: center;
+}
+.scribe-drop b {
+  font-weight: 500;
+}
+.scribe-drop .muted {
+  font-size: var(--grm-small);
+}
+.scribe-drop:hover,
+.scribe-drop[data-over] {
+  border-color: var(--grm-accent);
+}
+.scribe[data-over] .scribe-drop,
+.scribe-drop[data-over] {
+  box-shadow: inset 0 0 0 1px var(--grm-accent);
+}
+.scribe-hints {
+  gap: var(--grm-space-2);
+}
+.scribe-hints .field {
+  flex: 1;
+}
+.scribe select {
+  font: inherit;
+  font-size: var(--grm-small);
+  color: var(--grm-ink);
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  padding: 5px 6px;
+  min-width: 0;
+}
+.scribe-photos,
+.scribe-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+}
+.scribe-photos li + li,
+.scribe-items li + li {
+  border-top: var(--grm-hairline);
+}
+.scribe-photo,
+.scribe-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px 8px 8px;
+  font-size: var(--grm-small);
+}
+.scribe-photo {
+  align-items: center;
+}
+.scribe-photo img {
+  width: 56px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 1px;
+  flex: none;
+  background: var(--grm-rule);
+}
+.scribe-photo[data-status='running'] {
+  box-shadow: inset 2px 0 0 var(--grm-accent);
+}
+.scribe-photo[data-status='running'] .muted {
+  animation: scribe-breathe 1.6s ease-in-out infinite;
+}
+@keyframes scribe-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scribe-photo[data-status='running'] .muted {
+    animation: none;
+  }
+}
+.scribe .small {
+  font-size: 12px;
+}
+.scribe-tray {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grm-space-2);
+}
+.scribe-tray-head {
+  gap: var(--grm-space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: var(--grm-small);
+}
+.scribe-tray-head b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.scribe-item img,
+.scribe-item .nocover {
+  width: 40px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 1px;
+  flex: none;
+  background: var(--grm-rule);
+}
+.scribe-item .meta-text .row {
+  gap: 8px;
+  min-width: 0;
+}
+.scribe-item .meta-text .muted {
+  white-space: normal;
+}
+.scribe-item .conf {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+  flex: none;
+}
+.scribe-item[data-confidence='high'] .conf {
+  color: var(--grm-calm);
+}
+.scribe-item[data-confidence='medium'] .conf {
+  color: var(--grm-accent);
+}
+.scribe-item[data-confidence='low'] .conf {
+  color: var(--grm-signal-r);
+}
+.scribe-item[data-state='added'],
+.scribe-item[data-state='dismissed'] {
+  opacity: 0.55;
+}
+.scribe-item[data-state='adding'] {
+  box-shadow: inset 2px 0 0 var(--grm-accent);
+}
+.scribe-item .tag {
+  font-size: 11px;
+  color: var(--grm-muted);
+  white-space: nowrap;
+}
+.scribe-item .sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.scribe-item .sources a {
+  color: var(--grm-muted);
+}
+.scribe-actions {
+  gap: 6px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.scribe-actions select {
+  max-width: 96px;
+}
+.scribe-actions .btn {
+  padding: 4px 10px;
+}
+.scribe-foot {
+  font-size: var(--grm-small);
+}
+
+.cover-search {
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 4px 0 8px;
 }

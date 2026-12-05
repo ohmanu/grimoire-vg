@@ -2,6 +2,8 @@ import { and, asc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm'
 import {
   BoxFormatOverridesSchema,
   DomainError,
+  PLATINUM_PLATFORMS,
+  hasPlatinum,
   WallConfigSchema,
   ItemInputSchema,
   ItemQuerySchema,
@@ -257,6 +259,8 @@ function gameValues(d: ItemData) {
 }
 
 function itemValues(d: ItemData) {
+  if (d.status === 'platinum' && !hasPlatinum(d.platform))
+    throw new DomainError('invalid', 'El trofeo platino solo existe en PS3, PS4 y PS5')
   return {
     platform: d.platform,
     region: d.region,
@@ -486,10 +490,12 @@ export function bulkUpdate(
         .run()
     }
     if (input.status) {
-      t.update(items)
-        .set({ status: input.status, updatedAt: now })
-        .where(inArray(items.id, existing))
-        .run()
+      // El platino solo se apunta en los juegos con trofeos; el resto de la selección no cambia.
+      const where =
+        input.status === 'platinum'
+          ? and(inArray(items.id, existing), inArray(items.platform, [...PLATINUM_PLATFORMS]))
+          : inArray(items.id, existing)
+      t.update(items).set({ status: input.status, updatedAt: now }).where(where).run()
     }
     return existing.length
   })
@@ -685,7 +691,14 @@ function writeSetting(db: GrimoireDb, key: string, value: unknown): void {
 
 /** Configuración de la pared. Si lo guardado no es válido (versión antigua), se usan los valores por defecto. */
 export function getWall(db: GrimoireDb): WallConfig {
-  const r = WallConfigSchema.safeParse(readSetting(db, 'wall') ?? {})
+  const raw = readSetting(db, 'wall')
+  const saved: Record<string, unknown> = raw && typeof raw === 'object' ? { ...raw } : {}
+  // 62,5 mm era un paso de travesaños provisional, sin medir: el de la String Pocket es 50 mm.
+  if (saved['rungPitchMm'] === 62.5) {
+    delete saved['rungPitchMm']
+    saved['shelfPositionsMm'] = []
+  }
+  const r = WallConfigSchema.safeParse(saved)
   return r.success ? r.data : WallConfigSchema.parse({})
 }
 

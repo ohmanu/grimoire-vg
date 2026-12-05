@@ -136,7 +136,7 @@ export const useSaveBoxFormats = () =>
     onError: fail,
   })
 
-/* ─── Metadatos (IGDB, ScreenScraper, códigos de barras) ─────────────────── */
+/* ─── Metadatos (IGDB, códigos de barras) ─────────────────── */
 
 export const useMetaStatus = () =>
   useQuery({ queryKey: ['meta-status'], queryFn: () => call('meta:status') })
@@ -160,3 +160,11 @@ export async function importTempImages(
     if (tmp) await call('media:importTemp', { itemId, kind: kind as 'front', tmp })
   await invalidateCollection()
 }
+
+/** Si Claude Code está instalado y tiene la sesión de tu suscripción. */
+export const useScribeStatus = () =>
+  useQuery({ queryKey: ['scribe-status'], queryFn: () => call('scribe:status'), staleTime: 30_000 })
+
+/** Fotos analizadas y tokens de tu plan (registro en disco). */
+export const useScribeUsage = () =>
+  useQuery({ queryKey: ['scribe-usage'], queryFn: () => call('scribe:usage') })

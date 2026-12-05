@@ -68,7 +68,7 @@ export function BulkBar() {
           <option value="">Partida…</option>
           {PLAY_STATUS.map((s) => (
             <option key={s} value={s}>
-              {STATUS_LABEL[s]}
+              {s === 'platinum' ? `${STATUS_LABEL[s]} (PS3–PS5)` : STATUS_LABEL[s]}
             </option>
           ))}
         </select>

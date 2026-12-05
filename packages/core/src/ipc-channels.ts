@@ -29,4 +29,13 @@ export const IPC_CHANNEL_NAMES = [
   'meta:search',
   'meta:game',
   'meta:barcode',
+  'scribe:analyze',
+  'covers:find',
+  'scribe:cancel',
+  'scribe:usage',
+  'scribe:status',
 ] as const
+
+/** Eventos que el proceso principal empuja a la interfaz. */
+export const IPC_EVENT_NAMES = ['scribe:progress'] as const
+export type IpcEvent = (typeof IPC_EVENT_NAMES)[number]

@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 /**
  * String® Pocket: 2 paneles de 50 cm y baldas de 60 × 15 cm (ver docs/PROPUESTA.md §1.1).
+ * Cada panel tiene un gancho arriba y otro abajo (los que van a la pared) y, entre ellos, 9
+ * travesaños cada 50 mm (de 50 a 450): las baldas solo se pueden colgar en un travesaño.
  * Lo que la web no da (paso de travesaños, grosor de balda) es configurable en WallConfig.
  */
 export const POCKET = { widthMm: 600, panelHeightMm: 500, depthMm: 150 } as const
@@ -73,15 +75,15 @@ export const WallConfigSchema = z.object({
   shelvesPerModule: z.number().int().min(2).max(5).default(3),
   /** Cada balda se cuelga en el travesaño más bajo que deja pasar la caja más alta que lleva. */
   autoHeight: z.boolean().default(true),
-  /** Posición de cada balda desde el borde superior del panel, si no es automática. */
+  /** Posición de cada balda (un travesaño) desde el borde superior del panel, si no es automática. */
   shelfPositionsMm: z.array(z.number().min(0).max(POCKET.panelHeightMm)).max(5).default([]),
-  rungPitchMm: z.number().min(10).max(250).default(62.5),
+  rungPitchMm: z.number().min(10).max(250).default(50),
   shelfThicknessMm: z.number().min(4).max(40).default(16),
   /** Holgura entre cajas. */
   gapMm: z.number().min(0).max(20).default(1.5),
   /** Margen a cada lado de la balda. */
   insetMm: z.number().min(0).max(60).default(6),
-  /** Pared libre sobre la balda superior: lo que cabe encima de ella. */
+  /** Pared libre sobre el panel (lo que cabe encima de la balda de arriba, además del panel). */
   headroomMm: z.number().min(130).max(600).default(250),
   /** Recorrido: por filas a lo largo de todos los módulos (como se lee) o módulo a módulo. */
   order: z.enum(['rows', 'columns']).default('rows'),
@@ -149,17 +151,29 @@ export function modulesPerRow(availablePx: number, pxPerMm: number, max = 12): n
   return Math.max(1, Math.min(max, Math.floor((availablePx + 0.5) / (POCKET.widthMm * pxPerMm))))
 }
 
-/** Baldas repartidas por igual en los travesaños: la primera arriba y la última abajo. */
-export function evenShelfPositions(c: Pick<WallConfig, 'shelvesPerModule' | 'rungPitchMm'>) {
-  const n = c.shelvesPerModule
+const round = (mm: number) => Math.round(mm * 1000) / 1000
+
+/** Travesaños del panel, desde el borde superior: cada paso, sin contar los ganchos de los extremos. */
+export function rungPositions(c: Pick<WallConfig, 'rungPitchMm'>): number[] {
   const pitch = c.rungPitchMm
-  const top = Math.floor(POCKET.panelHeightMm / pitch) * pitch
-  return Array.from({ length: n }, (_, j) => Math.round((j * top) / (n - 1) / pitch) * pitch)
+  const out: number[] = []
+  for (let k = 1; k * pitch <= POCKET.panelHeightMm - pitch + 1e-6; k++) out.push(round(k * pitch))
+  return out.length ? out : [round(POCKET.panelHeightMm / 2)]
 }
 
-/** Posiciones fijas: las configuradas si encajan con el número de baldas; si no, repartidas. */
+/** Baldas repartidas por igual en los travesaños: la primera en el de arriba y la última en el de abajo. */
+export function evenShelfPositions(c: Pick<WallConfig, 'shelvesPerModule' | 'rungPitchMm'>) {
+  const r = rungPositions(c)
+  const n = c.shelvesPerModule
+  return Array.from({ length: n }, (_, j) => r[Math.round((j * (r.length - 1)) / (n - 1))]!)
+}
+
+/** Posiciones fijas: las configuradas, llevadas a su travesaño, si encajan; si no, repartidas. */
 export function manualShelfPositions(c: WallConfig): number[] {
-  const p = [...c.shelfPositionsMm].sort((a, b) => a - b)
+  const r = rungPositions(c)
+  const snap = (mm: number) =>
+    r.reduce((best, x) => (Math.abs(x - mm) < Math.abs(best - mm) ? x : best), r[0]!)
+  const p = [...new Set(c.shelfPositionsMm.map(snap))].sort((a, b) => a - b)
   return p.length === c.shelvesPerModule ? p : evenShelfPositions(c)
 }
 
@@ -179,19 +193,25 @@ export function layoutShelves(
   const n = c.shelvesPerModule
   const t = c.shelfThicknessMm
   const pitch = c.rungPitchMm
-  const H = POCKET.panelHeightMm
   const end = POCKET.widthMm - c.insetMm
-  const rung = (mm: number) => Math.ceil(mm / pitch - 1e-9) * pitch
-  const lowest = Math.floor(H / pitch) * pitch
-  const minStep = rung(t + MIN_BOX_MM)
+  const rungs = rungPositions(c)
+  const first = rungs[0]!
+  const lowest = rungs[rungs.length - 1]!
+  /** El primer travesaño a esa altura o por debajo. */
+  const rung = (mm: number) => round(Math.max(first, Math.ceil(mm / pitch - 1e-9) * pitch))
+  // Lo que necesita una caja baja entre dos baldas, salvo que no quepan todas: entonces, lo que haya.
+  const fit = Math.max(1, Math.floor((rungs.length - 1) / Math.max(1, n - 1)))
+  const minStep = Math.min(Math.ceil((t + MIN_BOX_MM) / pitch - 1e-9), fit) * pitch
   const manual = manualShelfPositions(c)
   const even = evenShelfPositions(c)
   /** Posición más baja posible de la balda j dejando sitio a las que vienen detrás. */
-  const maxPos = (j: number) => Math.max(0, lowest - (n - 1 - j) * minStep)
+  const maxPos = (j: number) => round(Math.max(first, lowest - (n - 1 - j) * minStep))
+  /** Sobre la balda de arriba: la pared libre más el trozo de panel hasta su travesaño. */
+  const topClear = (y: number) => c.headroomMm + y
 
   const maxClear = c.autoHeight
-    ? Math.max(c.headroomMm, n > 1 ? maxPos(1) - t : 0)
-    : Math.max(c.headroomMm, ...manual.slice(1).map((p, j) => p - manual[j]! - t))
+    ? Math.max(topClear(first), n > 1 ? maxPos(1) - first - t : 0)
+    : Math.max(topClear(manual[0]!), ...manual.slice(1).map((p, j) => p - manual[j]! - t))
 
   const modules: ModuleLayout[] = []
   const placements: Placement[] = []
@@ -209,8 +229,8 @@ export function layoutShelves(
           row: r,
           col: k % perRow,
           shelves: Array.from({ length: n }, (_, j) => ({
-            yMm: c.autoHeight ? Number.NaN : manual[j]!,
-            clearMm: c.autoHeight ? (j === 0 ? c.headroomMm : Number.NaN) : clearOf(manual, j),
+            yMm: c.autoHeight ? (j === 0 ? first : Number.NaN) : manual[j]!,
+            clearMm: c.autoHeight ? (j === 0 ? topClear(first) : Number.NaN) : clearOf(manual, j),
             usedMm: 0,
             boxes: 0,
           })),
@@ -221,7 +241,7 @@ export function layoutShelves(
     return m
   }
   function clearOf(pos: readonly number[], j: number) {
-    return j === 0 ? c.headroomMm : pos[j]! - pos[j - 1]! - t
+    return j === 0 ? topClear(pos[0]!) : pos[j]! - pos[j - 1]! - t
   }
 
   // Recorrido de baldas: (fila, balda, módulo) por filas o (fila, módulo, balda) por columnas.
@@ -279,8 +299,7 @@ export function layoutShelves(
     if (i < boxes.length && slot.boxes > 0) gaps++
 
     if (c.autoHeight) {
-      if (j === 0) slot.yMm = 0
-      else {
+      if (j > 0) {
         const prev = mod.shelves[j - 1]!.yMm
         const need = tallest ? tallest : MIN_BOX_MM
         slot.yMm = Math.min(maxPos(j), Math.max(rung(prev + t + need), tallest ? 0 : even[j]!))
@@ -297,9 +316,9 @@ export function layoutShelves(
   for (const m of modules) {
     m.shelves.forEach((s, j) => {
       if (!Number.isNaN(s.yMm)) return
-      const prev = j === 0 ? 0 : m.shelves[j - 1]!.yMm
-      s.yMm = j === 0 ? 0 : Math.min(maxPos(j), Math.max(even[j]!, rung(prev + t + MIN_BOX_MM)))
-      s.clearMm = j === 0 ? c.headroomMm : s.yMm - prev - t
+      const prev = m.shelves[j - 1]!.yMm
+      s.yMm = Math.min(maxPos(j), Math.max(even[j]!, rung(prev + t + MIN_BOX_MM)))
+      s.clearMm = s.yMm - prev - t
     })
   }
 

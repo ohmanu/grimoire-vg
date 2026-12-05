@@ -5,9 +5,10 @@ import { requestPanel, useUi } from '../store'
 let anchor: number | null = null
 
 /**
- * Clic en un ejemplar: abre su ficha. Ctrl/Cmd suma o quita de la selección
+ * Clic en un ejemplar: abre su ficha (o, con `lift`, solo saca su caja). Ctrl/Cmd suma o quita de la selección
  * y Mayús selecciona el tramo desde el último marcado (en el orden visible).
- * Con `lift`, la caja sale de su sitio (el lomo o la portada pulsados) y gira en 3D.
+ * Con `lift`, la caja sale de su sitio (el lomo o la portada pulsados) y gira en 3D; la ficha se
+ * abre después desde «Ver ficha», bajo la caja.
  */
 export function clickItem(
   e: MouseEvent<HTMLElement>,
@@ -34,7 +35,10 @@ export function clickItem(
   const face = lift === 'front' ? e.currentTarget.querySelector('.cover') : e.currentTarget
   const r = (face ?? e.currentTarget).getBoundingClientRect()
   const rect = { left: r.left, top: r.top, width: r.width, height: r.height }
-  requestPanel({ mode: 'item', id }, () => useUi.getState().openShowcase(id, lift, rect))
+  const { panel } = useUi.getState()
+  const keep = panel.mode === 'closed' || (panel.mode === 'item' && panel.id === id)
+  if (keep) return useUi.getState().openShowcase(id, lift, rect)
+  requestPanel({ mode: 'closed' }, () => useUi.getState().openShowcase(id, lift, rect))
 }
 
 /** Saca la caja desde donde se vea ahora (lomo o portada) o, si no está a la vista, desde el centro. */

@@ -58,48 +58,9 @@ export const IGDB_REGIONS: Record<Region, readonly number[]> = {
   'region-free': [8, 1, 2],
 }
 
-/** Sistemas de ScreenScraper (los que no tiene, se buscan sin sistema). */
-export const SCREENSCRAPER_SYSTEM: Partial<Record<PlatformId, number>> = {
-  ps1: 57,
-  ps2: 58,
-  ps3: 59,
-  ps4: 60,
-  psp: 61,
-  vita: 62,
-  nes: 3,
-  snes: 4,
-  n64: 14,
-  gc: 13,
-  wii: 16,
-  wiiu: 18,
-  switch: 225,
-  gb: 9,
-  gba: 12,
-  ds: 15,
-  '3ds': 17,
-  xbox: 32,
-  x360: 33,
-  xone: 34,
-  md: 1,
-  saturn: 22,
-  dc: 23,
-  pc: 135,
-}
-
-/** Regiones de ScreenScraper por orden de preferencia (el español primero dentro de PAL). */
-export const SCREENSCRAPER_REGIONS: Record<Region, readonly string[]> = {
-  PAL: ['sp', 'eu', 'uk', 'fr', 'de', 'it', 'wor', 'us'],
-  'NTSC-U': ['us', 'wor', 'ss', 'eu'],
-  'NTSC-J': ['jp', 'wor'],
-  'NTSC-K': ['kr', 'asi', 'wor', 'jp'],
-  'NTSC-C': ['cn', 'asi', 'wor'],
-  'region-free': ['wor', 'eu', 'us'],
-}
-
 /** Qué fuentes tienen claves guardadas (nunca se devuelven las claves). */
 export const MetaStatusSchema = z.object({
   igdb: z.boolean(),
-  screenscraper: z.boolean(),
   /** El sistema cifra las claves (DPAPI en Windows). */
   encrypted: z.boolean(),
 })
@@ -109,19 +70,10 @@ const secret = z.string().trim().min(1, 'Obligatorio').max(300)
 /** Cambios de claves: ausente = se queda como está, null = se olvida. */
 export const MetaCredentialsSchema = z.object({
   igdb: z.object({ clientId: secret, clientSecret: secret }).nullable().optional(),
-  screenscraper: z
-    .object({
-      devId: secret,
-      devPassword: secret,
-      user: z.string().trim().max(100).default(''),
-      password: z.string().max(300).default(''),
-    })
-    .nullable()
-    .optional(),
 })
 export type MetaCredentials = z.input<typeof MetaCredentialsSchema>
 
-export const MetaSourceSchema = z.enum(['igdb', 'screenscraper'])
+export const MetaSourceSchema = z.enum(['igdb'])
 export type MetaSource = z.infer<typeof MetaSourceSchema>
 
 export const MetaTestResultSchema = z.object({ ok: z.boolean(), message: z.string() })
@@ -148,8 +100,9 @@ export const TempImageSchema = z.string().regex(TEMP_IMAGE)
 
 export const MetaImageSchema = z.object({
   tmp: TempImageSchema,
-  source: MetaSourceSchema,
-  /** Región de la imagen tal como la da la fuente (eu, us, jp, sp…). */
+  /** De dónde sale: IGDB (portada de la ficha) o la web (carátulas buscadas por Claude). */
+  source: z.enum(['igdb', 'web']),
+  /** Región de la imagen tal como la da la fuente (eu, es, us, jp…). */
   region: z.string().nullable(),
 })
 export type MetaImage = z.infer<typeof MetaImageSchema>
@@ -177,7 +130,7 @@ export const MetaGameSchema = z.object({
     back: MetaImageSchema.nullable(),
     spine: MetaImageSchema.nullable(),
   }),
-  /** Avisos legibles (p. ej. «ScreenScraper no tiene contraportada»). */
+  /** Avisos legibles para la ficha. */
   notes: z.array(z.string()),
 })
 export type MetaGame = z.infer<typeof MetaGameSchema>

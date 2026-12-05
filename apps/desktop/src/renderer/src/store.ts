@@ -1,11 +1,26 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Completeness, ItemSort, PlatformId, PlayStatus } from '@grimoire/core'
+import type { Completeness, ItemSort, PlatformId, PlayStatus, Region } from '@grimoire/core'
 import type { Origin, Rect } from './showcase-math'
 
 export type View = 'shelf' | 'grid' | 'list'
 export type Panel =
-  { mode: 'closed' } | { mode: 'item'; id: number } | { mode: 'new' } | { mode: 'wall' }
+  | { mode: 'closed' }
+  | { mode: 'item'; id: number }
+  | { mode: 'new'; draft?: Draft }
+  | { mode: 'wall' }
+  | { mode: 'scribe' }
+
+/** Alta que llega rellena desde fuera (la bandeja del Escriba). */
+export interface Draft {
+  title: string
+  platform: PlatformId | null
+  region: Region | null
+  edition: string | null
+  igdbId: number | null
+  /** Detección de la bandeja de la que sale, para marcarla al guardar. */
+  trayKey?: string
+}
 
 export interface Filters {
   search: string

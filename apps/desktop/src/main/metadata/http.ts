@@ -9,7 +9,7 @@ const TIMEOUT_MS = 15_000
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
 /** Hosts desde los que se aceptan imágenes: nada de descargar de cualquier URL. */
-const IMAGE_HOSTS = [/^images\.igdb\.com$/, /^([a-z0-9-]+\.)?screenscraper\.fr$/]
+const IMAGE_HOSTS = [/^images\.igdb\.com$/]
 export const isImageHost = (url: string) => {
   try {
     const u = new URL(url)
@@ -79,6 +79,28 @@ const EXT_OF: Record<string, 'jpg' | 'png' | 'webp'> = {
   'image/webp': 'webp',
 }
 
+/** Descarga una imagen de un host permitido; null si no existe (404 o una página en su lugar). */
+export async function fetchImage(
+  f: Fetch,
+  source: string,
+  url: string,
+): Promise<{ bytes: Uint8Array; ext: 'jpg' | 'png' | 'webp' } | null> {
+  if (!isImageHost(url)) throw new DomainError('invalid', 'Origen de imagen no permitido')
+  const res = await request(f, source, url)
+  if (res.status === 404) return null
+  if (!res.ok)
+    throw new DomainError('unavailable', `${source}: imagen no disponible (${res.status})`)
+  if (res.url && !isImageHost(res.url))
+    throw new DomainError('invalid', 'La imagen redirige a un origen no permitido')
+  const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+  if (type.startsWith('text/')) return null
+  const ext = EXT_OF[type] ?? (/\.png(\?|$)/i.test(url) ? 'png' : 'jpg')
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_IMAGE_BYTES)
+    throw new DomainError('invalid', `${source}: imagen vacía o demasiado grande`)
+  return { bytes, ext }
+}
+
 /** Descarga una imagen de un host permitido a la carpeta temporal. */
 export async function downloadImage(
   f: Fetch,
@@ -86,16 +108,7 @@ export async function downloadImage(
   source: string,
   url: string,
 ): Promise<string> {
-  if (!isImageHost(url)) throw new DomainError('invalid', 'Origen de imagen no permitido')
-  const res = await request(f, source, url)
-  if (!res.ok)
-    throw new DomainError('unavailable', `${source}: imagen no disponible (${res.status})`)
-  if (res.url && !isImageHost(res.url))
-    throw new DomainError('invalid', 'La imagen redirige a un origen no permitido')
-  const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-  const ext = EXT_OF[type] ?? (/\.png(\?|$)/i.test(url) ? 'png' : 'jpg')
-  const buf = new Uint8Array(await res.arrayBuffer())
-  if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES)
-    throw new DomainError('invalid', `${source}: imagen vacía o demasiado grande`)
-  return temp.save(buf, ext)
+  const img = await fetchImage(f, source, url)
+  if (!img) throw new DomainError('unavailable', `${source}: imagen no disponible (404)`)
+  return temp.save(img.bytes, img.ext)
 }

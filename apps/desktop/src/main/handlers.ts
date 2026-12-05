@@ -1,4 +1,10 @@
-import { DomainError, type IpcChannel, type IpcInput, type IpcOutput } from '@grimoire/core'
+import {
+  DomainError,
+  type IpcChannel,
+  type IpcInput,
+  type IpcOutput,
+  type ScribeStatus,
+} from '@grimoire/core'
 import {
   addMedia,
   bulkUpdate,
@@ -23,6 +29,7 @@ import {
 import type { MediaStore } from './media'
 import type { TempStore } from './metadata/http'
 import type { MetaService } from './metadata/service'
+import type { ScribeJobs } from './scribe/jobs'
 
 export interface AppInfo {
   version: string
@@ -37,6 +44,7 @@ export interface HandlerDeps {
   pickImage(): Promise<string | undefined>
   meta: MetaService
   temp: Pick<TempStore, 'resolve' | 'remove'>
+  scribe: ScribeJobs & { status(): Promise<ScribeStatus> }
 }
 
 export type Handlers = {
@@ -117,5 +125,11 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
     'meta:search': ({ query, platform }) => deps.meta.search(query, platform),
     'meta:game': (q) => deps.meta.game(q),
     'meta:barcode': (code) => deps.meta.barcode(code),
+
+    'scribe:analyze': (req) => deps.scribe.analyze(req),
+    'covers:find': (req) => deps.scribe.covers(req),
+    'scribe:cancel': (jobId) => deps.scribe.cancel(jobId),
+    'scribe:usage': () => deps.scribe.usage(),
+    'scribe:status': () => deps.scribe.status(),
   }
 }

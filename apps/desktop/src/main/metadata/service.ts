@@ -6,7 +6,6 @@ import {
   type MetaCandidate,
   type MetaCredentials,
   type MetaGame,
-  type MetaImage,
   type MetaSource,
   type MetaStatus,
   type PlatformId,
@@ -15,7 +14,6 @@ import {
 import type { SecretStore } from '../secrets'
 import { downloadImage, request, type Fetch, type TempStore } from './http'
 import { createIgdb, igdbImage, normalizeGame, type Igdb } from './igdb'
-import { createScreenScraper, pickMedia, type BoxSide, type ScreenScraper } from './screenscraper'
 
 export interface MetaService {
   status(): MetaStatus
@@ -28,7 +26,10 @@ export interface MetaService {
 
 const UPC_LOOKUP = 'https://api.upcitemdb.com/prod/trial/lookup'
 
-/** Orquesta las fuentes: IGDB manda; ScreenScraper completa contraportada y lomo si está configurado. */
+/**
+ * La ficha del juego sale de IGDB, con su portada como imagen provisional. Las carátulas de la caja
+ * (portada escaneada, contraportada y lomo) las busca Claude en la web: ver covers/finder.ts.
+ */
 export function createMetaService(deps: {
   secrets: SecretStore
   temp: TempStore
@@ -37,26 +38,13 @@ export function createMetaService(deps: {
   const { secrets, temp } = deps
   const f = deps.fetch
   let igdb: Igdb | null = null
-  let ss: ScreenScraper | null = null
 
   const igdbClient = () => {
     const c = secrets.read().igdb
     if (!c) throw new DomainError('auth', 'Configura IGDB en Conexiones para buscar juegos.')
     return (igdb ??= createIgdb(c, f))
   }
-  const ssClient = () => {
-    const c = secrets.read().screenscraper
-    return c ? (ss ??= createScreenScraper(c, f)) : null
-  }
-  const status = (): MetaStatus => {
-    const s = secrets.read()
-    return { igdb: !!s.igdb, screenscraper: !!s.screenscraper, encrypted: secrets.encrypted }
-  }
-
-  const save = async (source: MetaImage['source'], url: string, region: string | null) => {
-    const tmp = await downloadImage(f, temp, source === 'igdb' ? 'IGDB' : 'ScreenScraper', url)
-    return { tmp, source, region } satisfies MetaImage
-  }
+  const status = (): MetaStatus => ({ igdb: !!secrets.read().igdb, encrypted: secrets.encrypted })
 
   return {
     status,
@@ -69,24 +57,14 @@ export function createMetaService(deps: {
         else delete next.igdb
         igdb = null
       }
-      if (d.screenscraper !== undefined) {
-        if (d.screenscraper) next.screenscraper = d.screenscraper
-        else delete next.screenscraper
-        ss = null
-      }
       secrets.write(next)
       return status()
     },
 
-    async test(source) {
+    async test() {
       try {
-        if (source === 'igdb') {
-          const hits = await igdbClient().search('Silent Hill 2')
-          return { ok: true, message: `IGDB responde (${hits.length} resultados de prueba)` }
-        }
-        const client = ssClient()
-        if (!client) return { ok: false, message: 'Faltan las claves de ScreenScraper' }
-        return { ok: true, message: await client.test() }
+        const hits = await igdbClient().search('Silent Hill 2')
+        return { ok: true, message: `IGDB responde (${hits.length} resultados de prueba)` }
       } catch (err) {
         return { ok: false, message: err instanceof Error ? err.message : String(err) }
       }
@@ -99,48 +77,19 @@ export function createMetaService(deps: {
       if (!raw) throw new DomainError('not_found', 'IGDB ya no tiene esa ficha')
       const g = normalizeGame(raw, platform, region)
       const notes: string[] = []
-
-      const scraper = ssClient()
-      const ssGame = scraper
-        ? await scraper.find(g.title, platform).catch((err: unknown) => {
-            notes.push(err instanceof Error ? err.message : 'ScreenScraper no respondió')
-            return null
-          })
-        : null
-      if (scraper && !ssGame && !notes.length) notes.push('ScreenScraper no encuentra este juego')
-
-      const fromSs = (side: BoxSide) => (ssGame ? pickMedia(ssGame, side, region) : null)
-      const attempt = async (job: () => Promise<MetaImage>, what: string) => {
+      let front: MetaGame['images']['front'] = null
+      if (g.cover) {
         try {
-          return await job()
+          const url = igdbImage(g.cover.imageId, 'original')
+          front = {
+            tmp: await downloadImage(f, temp, 'IGDB', url),
+            source: 'igdb',
+            region: g.cover.region,
+          }
         } catch (err) {
-          notes.push(`${what}: ${err instanceof Error ? err.message : 'no se pudo descargar'}`)
-          return null
+          notes.push(`Portada: ${err instanceof Error ? err.message : 'no se pudo descargar'}`)
         }
       }
-
-      const ssFront = fromSs('front')
-      const ssBack = fromSs('back')
-      const ssSpine = fromSs('spine')
-      // La portada de IGDB es la de la región si la tiene; si solo hay la general, ScreenScraper
-      // suele tener la de la región correcta.
-      const [front, back, spine] = await Promise.all([
-        g.cover && (g.cover.region || !ssFront)
-          ? attempt(
-              () => save('igdb', igdbImage(g.cover!.imageId, 'original'), g.cover!.region),
-              'Portada',
-            )
-          : ssFront
-            ? attempt(() => save('screenscraper', ssFront.url, ssFront.region), 'Portada')
-            : null,
-        ssBack
-          ? attempt(() => save('screenscraper', ssBack.url, ssBack.region), 'Contraportada')
-          : null,
-        ssSpine ? attempt(() => save('screenscraper', ssSpine.url, ssSpine.region), 'Lomo') : null,
-      ])
-      if (ssGame && !ssBack) notes.push('ScreenScraper no tiene contraportada de este juego')
-      if (!scraper) notes.push('Configura ScreenScraper para traer contraportada y lomo')
-
       return {
         igdbId,
         title: g.title,
@@ -151,7 +100,7 @@ export function createMetaService(deps: {
         developers: g.developers,
         publishers: g.publishers,
         genres: g.genres,
-        images: { front, back, spine },
+        images: { front, back: null, spine: null },
         notes,
       }
     },
