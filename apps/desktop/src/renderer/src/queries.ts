@@ -135,3 +135,28 @@ export const useSaveBoxFormats = () =>
     },
     onError: fail,
   })
+
+/* ─── Metadatos (IGDB, ScreenScraper, códigos de barras) ─────────────────── */
+
+export const useMetaStatus = () =>
+  useQuery({ queryKey: ['meta-status'], queryFn: () => call('meta:status') })
+
+export const useSaveCredentials = () =>
+  useMutation({
+    mutationFn: (c: IpcInput<'meta:credentials'>) => call('meta:credentials', c),
+    onSuccess: (status) => queryClient.setQueryData(['meta-status'], status),
+    onError: fail,
+  })
+
+export const useMetaTest = () =>
+  useMutation({ mutationFn: (source: IpcInput<'meta:test'>) => call('meta:test', source) })
+
+/** Guarda en un ejemplar las imágenes descargadas por la búsqueda. */
+export async function importTempImages(
+  itemId: number,
+  images: Partial<Record<'front' | 'back' | 'spine', string>>,
+): Promise<void> {
+  for (const [kind, tmp] of Object.entries(images))
+    if (tmp) await call('media:importTemp', { itemId, kind: kind as 'front', tmp })
+  await invalidateCollection()
+}

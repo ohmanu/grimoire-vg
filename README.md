@@ -32,6 +32,18 @@ pnpm smoke 9222 smoke.png
 
 ## Qué hace ya
 
+### Fase 4: Metadatos
+
+- En la ficha, **Buscar en IGDB** por nombre: elige el resultado y se rellenan título, título
+  original, año, fecha de esa edición (según plataforma y región), compañías, géneros y resumen.
+  En el alta se rellena todo; al editar solo lo que está vacío.
+- Portada de la región del ejemplar desde IGDB; contraportada y lomo desde ScreenScraper si está
+  configurado. Las imágenes se descargan solo de esos dos servidores y se guardan con la ficha.
+- **Código de barras**: escribe o escanea el EAN/UPC en el mismo buscador (un lector USB escribe
+  las cifras y pulsa Intro). Se traduce a nombre y plataforma con UPCitemdb y se busca en IGDB.
+- **Conexiones** (barra superior): las claves de IGDB y ScreenScraper se guardan cifradas por
+  Windows en la carpeta de usuario, fuera de la carpeta de datos; la interfaz nunca las recibe.
+
 ### Fase 3: Caja 3D
 
 - Al pulsar un lomo de la estantería o una portada de la cuadrícula, la caja sale de su sitio, viaja

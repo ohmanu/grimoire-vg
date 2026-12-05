@@ -1,11 +1,23 @@
 import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, Menu, nativeTheme, protocol, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  nativeTheme,
+  protocol,
+  safeStorage,
+  shell,
+} from 'electron'
 import { allMediaFiles, openDatabase, seedSample, seedSigils, type GrimoireDb } from '@grimoire/db'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
+import { createTempStore, type TempStore } from './metadata/http'
+import { createMetaService } from './metadata/service'
+import { createSecretStore } from './secrets'
 
 const isDev = !app.isPackaged
 // Carpeta de usuario estable: %APPDATA%/Grimoire.vg (y no el nombre del paquete del monorepo).
@@ -72,17 +84,26 @@ function createWindow(): void {
   else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
 }
 
-function serveMedia(media: MediaStore): void {
+const IMAGE_TYPE: Record<string, string> = {
+  jpg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+}
+
+/** grimoire-media://m/<archivo> sirve la carpeta media; grimoire-media://t/<archivo>, las descargas temporales. */
+function serveMedia(media: MediaStore, temp: TempStore): void {
   protocol.handle('grimoire-media', (req) => {
-    const name = decodeURIComponent(new URL(req.url).pathname.slice(1))
-    const path = media.resolve(name)
+    const url = new URL(req.url)
+    const name = decodeURIComponent(url.pathname.slice(1))
+    const path = url.hostname === 't' ? temp.resolve(name) : media.resolve(name)
     if (!path) return new Response('No encontrado', { status: 404 })
-    // El nombre es el hash del contenido: la respuesta puede cachearse para siempre.
+    const ext = name.split('.').pop() ?? 'jpg'
+    // El nombre es el hash del contenido (o aleatorio): la respuesta puede cachearse para siempre.
     return readFile(path).then(
       (body) =>
         new Response(body, {
           headers: {
-            'content-type': 'image/jpeg',
+            'content-type': IMAGE_TYPE[ext] ?? 'image/jpeg',
             'cache-control': 'public, max-age=31536000, immutable',
           },
         }),
@@ -109,7 +130,7 @@ if (!app.requestSingleInstanceLock()) {
     win?.focus()
   })
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     if (!isDev) Menu.setApplicationMenu(null)
     const dataDir = resolveDataDir()
     db = openDatabase({ file: join(dataDir, 'grimoire.db') })
@@ -117,8 +138,19 @@ if (!app.requestSingleInstanceLock()) {
     else seedSigils(db)
 
     const media = createMediaStore(join(dataDir, 'media'))
-    serveMedia(media)
+    // Las claves y las descargas a medias viven en la carpeta de usuario, no en la de datos portátil.
+    const tempDir = join(app.getPath('userData'), 'tmp')
+    mkdirSync(tempDir, { recursive: true })
+    const temp = createTempStore(tempDir)
+    void temp.clear()
+    serveMedia(media, temp)
     void media.sweep(allMediaFiles(db))
+    const secrets = await createSecretStore(join(app.getPath('userData'), 'secrets.bin'), {
+      available: () => safeStorage.isAsyncEncryptionAvailable(),
+      encrypt: (s) => safeStorage.encryptStringAsync(s),
+      decrypt: async (b) => (await safeStorage.decryptStringAsync(b)).result,
+    })
+    const meta = createMetaService({ secrets, temp, fetch: globalThis.fetch })
 
     registerIpc(
       createHandlers(
@@ -129,7 +161,7 @@ if (!app.requestSingleInstanceLock()) {
           electron: process.versions.electron,
           platform: process.platform,
         },
-        { media, pickImage },
+        { media, pickImage, meta, temp },
       ),
     )
     createWindow()

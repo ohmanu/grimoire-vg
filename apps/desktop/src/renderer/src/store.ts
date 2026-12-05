@@ -52,6 +52,7 @@ interface UiState {
   /** El formulario abierto tiene cambios sin guardar. */
   dirty: boolean
   sigilsOpen: boolean
+  connectionsOpen: boolean
   selection: number[]
   confirm: Confirm | null
   toast: Toast | null
@@ -67,6 +68,7 @@ interface UiState {
   setPanel(panel: Panel): void
   setDirty(dirty: boolean): void
   setSigilsOpen(open: boolean): void
+  setConnectionsOpen(open: boolean): void
   setSelection(ids: number[]): void
   ask(confirm: Confirm | null): void
   notify(text: string, kind?: Toast['kind']): void
@@ -108,6 +110,7 @@ export const useUi = create<UiState>()(
       panel: { mode: 'closed' },
       dirty: false,
       sigilsOpen: false,
+      connectionsOpen: false,
       selection: [],
       confirm: null,
       toast: null,
@@ -129,6 +132,7 @@ export const useUi = create<UiState>()(
       setPanel: (panel) => set({ panel, dirty: false }),
       setDirty: (dirty) => set({ dirty }),
       setSigilsOpen: (sigilsOpen) => set({ sigilsOpen }),
+      setConnectionsOpen: (connectionsOpen) => set({ connectionsOpen }),
       setSelection: (selection) => set({ selection }),
       ask: (confirm) => set({ confirm }),
       notify: (text, kind = 'ok') => set({ toast: { id: ++toastId, text, kind } }),

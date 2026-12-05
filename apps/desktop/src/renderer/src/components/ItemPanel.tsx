@@ -11,7 +11,9 @@ import {
   type ItemDetail,
   type ItemInput,
   type MediaKind,
+  type MetaGame,
   type PlatformId,
+  type Region,
 } from '@grimoire/core'
 import { SigilIcon } from '@grimoire/ui'
 import {
@@ -22,14 +24,24 @@ import {
   plural,
   sigilColor,
 } from '../labels'
-import { mediaUrl } from '../media'
-import { useDeleteItems, useItem, useMedia, useSaveItem, useSigils } from '../queries'
+import { mediaUrl, tempUrl } from '../media'
+import {
+  importTempImages,
+  useDeleteItems,
+  useItem,
+  useMedia,
+  useMetaStatus,
+  useSaveItem,
+  useSigils,
+} from '../queries'
 import { requestPanel, useUi } from '../store'
+import { MetaSearch } from './MetaSearch'
 import { showBox } from './selection'
 
 /** Estado del formulario: todo texto, como lo escribe la persona. Se convierte al guardar. */
 type Form = {
   title: string
+  igdbId: number | null
   originalTitle: string
   year: string
   developers: string
@@ -64,6 +76,7 @@ const list = (l: readonly string[]) => l.join(', ')
 function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
   return {
     title: str(d?.title),
+    igdbId: d?.igdbId ?? null,
     originalTitle: str(d?.originalTitle),
     year: str(d?.year),
     developers: list(d?.developers ?? []),
@@ -108,6 +121,7 @@ function toInput(f: Form, currency: string): ItemInput {
   const price = num(f.price)
   return {
     title: f.title,
+    igdbId: f.igdbId,
     originalTitle: f.originalTitle,
     year: num(f.year),
     developers: split(f.developers),
@@ -139,6 +153,28 @@ function toInput(f: Form, currency: string): ItemInput {
 }
 
 const FIELD_OF: Partial<Record<string, keyof Form>> = { acquiredPriceCents: 'price' }
+
+type Pending = Partial<Record<'front' | 'back' | 'spine', string>>
+
+/**
+ * Vuelca una ficha de IGDB en el formulario. En el alta lo rellena todo; al editar solo completa
+ * lo que está vacío, para no pisar lo que ya escribiste.
+ */
+function applyMeta(p: Form, m: MetaGame, editing: boolean): Form {
+  const fill = (cur: string, v: string | null) => (editing && cur.trim() ? cur : (v ?? ''))
+  return {
+    ...p,
+    igdbId: m.igdbId,
+    title: editing && p.title.trim() ? p.title : m.title,
+    originalTitle: fill(p.originalTitle, m.originalTitle),
+    year: fill(p.year, m.year == null ? null : String(m.year)),
+    developers: fill(p.developers, list(m.developers)),
+    publishers: fill(p.publishers, list(m.publishers)),
+    genres: fill(p.genres, list(m.genres)),
+    summary: fill(p.summary, m.summary),
+    releaseDate: fill(p.releaseDate, m.releaseDate),
+  }
+}
 
 /** Ficha lateral: alta y edición de un ejemplar y de su obra. */
 export function ItemPanel() {
@@ -174,18 +210,46 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
   const del = useDeleteItems()
   const titleRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
+  // Imágenes ya descargadas que se guardarán con el alta.
+  const [pending, setPending] = useState<Pending>({})
+  const meta = useMetaStatus().data
+  // En el alta se empieza por la búsqueda de IGDB; sin IGDB, por el título.
+  useEffect(() => {
+    if (!detail && meta && !meta.igdb) titleRef.current?.focus()
+  }, [detail, meta])
 
   const dirty = useMemo(() => JSON.stringify(f) !== JSON.stringify(initial), [f, initial])
   useEffect(() => setDirty(dirty), [dirty, setDirty])
-  useEffect(() => {
-    if (!detail) titleRef.current?.focus()
-  }, [detail])
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setF((p) => ({ ...p, [k]: v }))
     if (errors[k]) setErrors((e) => ({ ...e, [k]: undefined }))
   }
   const fmt = defaultBoxFormat(f.platform)
+
+  function onMeta(m: MetaGame) {
+    setF((p) => applyMeta(p, m, !!detail))
+    const got: Pending = {}
+    for (const k of ['front', 'back', 'spine'] as const) {
+      const img = m.images[k]
+      // Al editar no se sustituye una imagen que ya tenga el ejemplar.
+      if (img && !detail?.media.some((x) => x.kind === k)) got[k] = img.tmp
+    }
+    if (detail) {
+      if (Object.keys(got).length)
+        importTempImages(detail.id, got).catch((e: unknown) =>
+          notify(e instanceof Error ? e.message : String(e), 'error'),
+        )
+    } else setPending(got)
+  }
+
+  function onBarcode(code: string, platform: PlatformId | null) {
+    setF((p) => ({
+      ...p,
+      barcode: detail && p.barcode.trim() ? p.barcode : code,
+      platform: !detail && platform ? platform : p.platform,
+    }))
+  }
   const box = BOX_FORMATS.find((b) => b.id === (f.boxFormatId || fmt?.id))
 
   function submit() {
@@ -205,9 +269,13 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
     save.mutate(
       { id: detail?.id ?? null, data: input },
       {
-        onSuccess: (item) => {
+        onSuccess: async (item) => {
           notify(detail ? 'Guardado' : `${item.registry} · ${item.title} añadido`)
           setDirty(false)
+          if (!detail && Object.keys(pending).length)
+            await importTempImages(item.id, pending).catch((e: unknown) =>
+              notify(e instanceof Error ? e.message : String(e), 'error'),
+            )
           if (!detail) setPanel({ mode: 'item', id: item.id })
         },
       },
@@ -298,6 +366,15 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
         </header>
 
         <div className="panel-body">
+          <MetaSearch
+            key={detail?.id ?? 'new'}
+            platform={f.platform}
+            region={(f.region || null) as Region | null}
+            initial={detail?.title ?? ''}
+            autoFocus={!detail}
+            onApply={onMeta}
+            onBarcode={onBarcode}
+          />
           <input
             ref={titleRef}
             className="title-input"
@@ -315,7 +392,21 @@ function ItemForm({ detail }: { detail: ItemDetail | null }) {
             </p>
           )}
 
-          {detail && <Images detail={detail} />}
+          {detail ? (
+            <Images detail={detail} />
+          ) : (
+            Object.keys(pending).length > 0 && (
+              <PendingImages
+                pending={pending}
+                onRemove={(k) =>
+                  setPending((p) => {
+                    const { [k]: _gone, ...rest } = p
+                    return rest
+                  })
+                }
+              />
+            )
+          )}
 
           <Group title="Ejemplar">
             <Field label="Plataforma">
@@ -523,6 +614,43 @@ function Field({
       {children}
       {error && <span className="err">{error}</span>}
     </label>
+  )
+}
+
+/** Imágenes de la búsqueda, a la espera del alta. */
+function PendingImages({
+  pending,
+  onRemove,
+}: {
+  pending: Pending
+  onRemove: (kind: keyof Pending) => void
+}) {
+  return (
+    <div className="slots">
+      {SLOTS.map(([kind, label]) => {
+        const tmp = pending[kind as keyof Pending]
+        return (
+          <div key={kind} className="slot" data-kind={kind}>
+            <div className="drop" data-pending>
+              {tmp ? <img src={tempUrl(tmp)} alt={label} draggable={false} /> : <span>—</span>}
+            </div>
+            <span className="slot-label">
+              {label}
+              {tmp && (
+                <button
+                  type="button"
+                  className="link"
+                  aria-label={`Quitar ${label.toLowerCase()}`}
+                  onClick={() => onRemove(kind as keyof Pending)}
+                >
+                  quitar
+                </button>
+              )}
+            </span>
+          </div>
+        )
+      })}
+    </div>
   )
 }
 

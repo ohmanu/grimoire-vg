@@ -21,6 +21,8 @@ import {
   type GrimoireDb,
 } from '@grimoire/db'
 import type { MediaStore } from './media'
+import type { TempStore } from './metadata/http'
+import type { MetaService } from './metadata/service'
 
 export interface AppInfo {
   version: string
@@ -33,6 +35,8 @@ export interface HandlerDeps {
   media: Pick<MediaStore, 'importFile' | 'remove'>
   /** Abre el selector de imágenes del sistema. Devuelve la ruta elegida o undefined. */
   pickImage(): Promise<string | undefined>
+  meta: MetaService
+  temp: Pick<TempStore, 'resolve' | 'remove'>
 }
 
 export type Handlers = {
@@ -99,5 +103,19 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
       await deps.media.remove(deleteMedia(db, id))
       return null
     },
+    'media:importTemp': async ({ itemId, kind, tmp }) => {
+      const path = deps.temp.resolve(tmp)
+      if (!path) throw new DomainError('invalid', 'Imagen temporal no válida')
+      const media = await importImage(itemId, kind, path)
+      await deps.temp.remove(tmp)
+      return media
+    },
+
+    'meta:status': () => deps.meta.status(),
+    'meta:credentials': (input) => deps.meta.setCredentials(input),
+    'meta:test': (source) => deps.meta.test(source),
+    'meta:search': ({ query, platform }) => deps.meta.search(query, platform),
+    'meta:game': (q) => deps.meta.game(q),
+    'meta:barcode': (code) => deps.meta.barcode(code),
   }
 }

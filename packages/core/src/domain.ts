@@ -158,6 +158,8 @@ export type ItemQuery = z.input<typeof ItemQuerySchema>
 export const ItemInputSchema = z.object({
   // La obra
   title: z.string().trim().min(1, 'El título es obligatorio').max(200),
+  /** Ficha de IGDB de la que salieron los datos. */
+  igdbId: z.number().int().positive().nullish().default(null),
   originalTitle: optText(200),
   year: z.number().int().min(1950).max(2100).nullish().default(null),
   developers: textList,
@@ -230,7 +232,7 @@ export type Facets = z.infer<typeof FacetsSchema>
 /** Error de dominio con código estable: cruza el IPC como { code, message } legible. */
 export class DomainError extends Error {
   constructor(
-    readonly code: 'not_found' | 'conflict' | 'invalid' | 'unsupported',
+    readonly code: 'not_found' | 'conflict' | 'invalid' | 'unsupported' | 'unavailable' | 'auth',
     message: string,
   ) {
     super(message)

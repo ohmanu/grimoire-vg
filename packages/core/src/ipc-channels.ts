@@ -22,4 +22,11 @@ export const IPC_CHANNEL_NAMES = [
   'media:import',
   'media:pick',
   'media:delete',
+  'media:importTemp',
+  'meta:status',
+  'meta:credentials',
+  'meta:test',
+  'meta:search',
+  'meta:game',
+  'meta:barcode',
 ] as const

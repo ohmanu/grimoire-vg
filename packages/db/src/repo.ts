@@ -206,6 +206,7 @@ export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
     gameId: g.id,
     siblings,
     title: g.title,
+    igdbId: g.igdbId,
     originalTitle: g.originalTitle,
     year: g.firstReleaseDate ? Number(g.firstReleaseDate.slice(0, 4)) : null,
     developers: g.developers,
@@ -280,6 +281,18 @@ function itemValues(d: ItemData) {
   }
 }
 
+/** El id de IGDB solo puede tenerlo una obra: devuelve el que se puede guardar en `gameId`. */
+function usableIgdbId(tx: Tx, igdbId: number | null, gameId?: number): number | null {
+  if (igdbId == null) return null
+  const owner = tx.select({ id: games.id }).from(games).where(eq(games.igdbId, igdbId)).get()
+  return !owner || owner.id === gameId ? igdbId : null
+}
+
+function findGameByIgdb(tx: Tx, igdbId: number | null) {
+  if (igdbId == null) return undefined
+  return tx.select({ id: games.id }).from(games).where(eq(games.igdbId, igdbId)).get()
+}
+
 function findGameByTitle(tx: Tx, title: string, exceptId?: number) {
   return tx
     .select({ id: games.id })
@@ -323,7 +336,8 @@ export function createItem(db: GrimoireDb, input: ItemInput): number {
   const d = ItemInputSchema.parse(input)
   return db.transaction((tx) => {
     assertSigils(tx as unknown as Tx, d.sigilIds)
-    const existing = findGameByTitle(tx as unknown as Tx, d.title)
+    const existing =
+      findGameByTitle(tx as unknown as Tx, d.title) ?? findGameByIgdb(tx as unknown as Tx, d.igdbId)
     let gameId: number
     if (existing) {
       gameId = existing.id
@@ -332,6 +346,7 @@ export function createItem(db: GrimoireDb, input: ItemInput): number {
       tx.update(games)
         .set({
           originalTitle: g.originalTitle ?? v.originalTitle,
+          igdbId: g.igdbId ?? usableIgdbId(tx as unknown as Tx, d.igdbId),
           developers: g.developers.length ? g.developers : v.developers,
           publishers: g.publishers.length ? g.publishers : v.publishers,
           genres: g.genres.length ? g.genres : v.genres,
@@ -342,7 +357,11 @@ export function createItem(db: GrimoireDb, input: ItemInput): number {
         .where(eq(games.id, gameId))
         .run()
     } else {
-      gameId = tx.insert(games).values(gameValues(d)).returning({ id: games.id }).get().id
+      gameId = tx
+        .insert(games)
+        .values({ ...gameValues(d), igdbId: usableIgdbId(tx as unknown as Tx, d.igdbId) })
+        .returning({ id: games.id })
+        .get().id
     }
     const registryNo = tx
       .select({ n: sql<number>`coalesce(max(${items.registryNo}), 0) + 1` })
@@ -386,7 +405,7 @@ export function updateItem(db: GrimoireDb, id: number, input: ItemInput): void {
         gameId = t.insert(games).values(gameValues(d)).returning({ id: games.id }).get().id
     }
     t.update(games)
-      .set({ ...gameValues(d), updatedAt: now })
+      .set({ ...gameValues(d), igdbId: usableIgdbId(t, d.igdbId, gameId), updatedAt: now })
       .where(eq(games.id, gameId))
       .run()
     t.update(items)

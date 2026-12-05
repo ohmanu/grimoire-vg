@@ -13,6 +13,7 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
   const setView = useUi((s) => s.setView)
   const search = useUi((s) => s.filters.search)
   const setFilters = useUi((s) => s.setFilters)
+  const openConnections = useUi((s) => s.setConnectionsOpen)
 
   return (
     <header className="bar">
@@ -47,6 +48,14 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        className="btn ghost"
+        title="Claves de IGDB y ScreenScraper"
+        onClick={() => openConnections(true)}
+      >
+        Conexiones
+      </button>
       <button type="button" className="btn primary" onClick={() => requestPanel({ mode: 'new' })}>
         + Añadir
       </button>

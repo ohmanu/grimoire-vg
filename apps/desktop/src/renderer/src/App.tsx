@@ -5,6 +5,7 @@ import { BulkBar } from './components/BulkBar'
 import { GridView } from './components/GridView'
 import { ItemPanel } from './components/ItemPanel'
 import { ListView } from './components/ListView'
+import { ConnectionsDialog } from './components/ConnectionsDialog'
 import { ConfirmDialog, Toast } from './components/Overlays'
 import { Sidebar } from './components/Sidebar'
 import { ShelfView } from './components/ShelfView'
@@ -197,6 +198,7 @@ export function App() {
       <ItemPanel />
       <WallPanel />
       <SigilManager />
+      <ConnectionsDialog />
       <ConfirmDialog />
       <Toast />
     </div>

@@ -1,6 +1,19 @@
 import { z } from 'zod'
 import { WallConfigSchema } from './shelf'
 import {
+  BarcodeResultSchema,
+  BarcodeSchema,
+  MetaCandidateSchema,
+  MetaCredentialsSchema,
+  MetaGameQuerySchema,
+  MetaGameSchema,
+  MetaSearchSchema,
+  MetaSourceSchema,
+  MetaStatusSchema,
+  MetaTestResultSchema,
+  TempImageSchema,
+} from './metadata'
+import {
   BoxFormatOverridesSchema,
   FacetsSchema,
   ItemDetailSchema,
@@ -87,6 +100,19 @@ export const ipcContract = {
     output: MediaSchema.nullable(),
   },
   'media:delete': { input: Id, output: z.null() },
+  /** Guarda una imagen descargada por meta:game (carpeta temporal) en un ejemplar. */
+  'media:importTemp': {
+    input: z.object({ itemId: Id, kind: MediaKindSchema, tmp: TempImageSchema }),
+    output: MediaSchema,
+  },
+
+  /** Metadatos: qué fuentes están configuradas, claves (solo de entrada) y consultas. */
+  'meta:status': { input: z.void(), output: MetaStatusSchema },
+  'meta:credentials': { input: MetaCredentialsSchema, output: MetaStatusSchema },
+  'meta:test': { input: MetaSourceSchema, output: MetaTestResultSchema },
+  'meta:search': { input: MetaSearchSchema, output: z.array(MetaCandidateSchema) },
+  'meta:game': { input: MetaGameQuerySchema, output: MetaGameSchema },
+  'meta:barcode': { input: BarcodeSchema, output: BarcodeResultSchema },
 } as const
 
 export type IpcContract = typeof ipcContract

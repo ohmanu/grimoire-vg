@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ipcContract } from '@grimoire/core'
 import { openDatabase, seedSample } from '@grimoire/db'
 import { createHandlers, type HandlerDeps } from './handlers'
+import type { MetaService } from './metadata/service'
 
 const info = { version: '0.0.0-test', dataDir: ':memory:', electron: 'test', platform: 'test' }
 
@@ -19,6 +20,11 @@ function setup(pick?: string) {
       remove: vi.fn(async () => undefined),
     },
     pickImage: vi.fn(async () => pick),
+    meta: {} as MetaService,
+    temp: {
+      resolve: vi.fn((n: string) => (/^[a-f0-9]{24}.jpg$/.test(n) ? `C:/tmp/${n}` : undefined)),
+      remove: vi.fn(async () => undefined),
+    },
   } satisfies HandlerDeps
   return { h: createHandlers(db, info, deps), deps }
 }
@@ -75,6 +81,29 @@ describe('handlers IPC', () => {
     expect(after.wall).toMatchObject({ rack: 'sage', order: 'columns' })
     const zelda = (await h['items:list']({ platforms: ['switch'] }))[0]!
     expect(zelda).toMatchObject({ heightMm: 171, spineMm: 11.5 })
+  })
+
+  it('las imágenes descargadas se guardan desde la carpeta temporal y se borran de ella', async () => {
+    const { h, deps } = setup()
+    const [first] = await h['items:list']({})
+    const tmp = 'a'.repeat(24) + '.jpg'
+    const m = await h['media:importTemp']({ itemId: first!.id, kind: 'back', tmp })
+    expect(m.kind).toBe('back')
+    expect(deps.media.importFile).toHaveBeenLastCalledWith(`C:/tmp/${tmp}`)
+    expect(deps.temp.remove).toHaveBeenCalledWith(tmp)
+    expect(
+      ipcContract['media:importTemp'].input.safeParse({ itemId: 1, kind: 'back', tmp: '../x.jpg' })
+        .success,
+    ).toBe(false)
+  })
+
+  it('el id de IGDB se guarda en la obra y no se duplica', async () => {
+    const { h } = setup()
+    const a = await h['items:create']({ title: 'Rez', platform: 'ps2', igdbId: 1234 })
+    expect(a.igdbId).toBe(1234)
+    // Otro ejemplar con la misma ficha de IGDB comparte la obra aunque el título se escriba distinto.
+    const b = await h['items:create']({ title: 'Rez (PAL)', platform: 'dc', igdbId: 1234 })
+    expect(b.gameId).toBe(a.gameId)
   })
 
   it('cancelar el selector no importa nada', async () => {

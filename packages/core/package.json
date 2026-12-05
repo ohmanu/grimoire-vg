@@ -8,6 +8,7 @@
     "./platforms": "./src/platforms.ts",
     "./box-formats": "./src/box-formats.ts",
     "./shelf": "./src/shelf.ts",
+    "./metadata": "./src/metadata.ts",
     "./ipc-channels": "./src/ipc-channels.ts"
   },
   "scripts": {
