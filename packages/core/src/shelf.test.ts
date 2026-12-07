@@ -73,7 +73,26 @@ describe('colocación en la estantería', () => {
     const l = layoutShelves(many(PER_SHELF * 2 * 2 + 1), 2)
     expect(l.rows).toBe(2)
     expect(l.modules).toHaveLength(4)
-    expect(l.placements.at(-1)).toMatchObject({ row: 1, col: 0, shelf: 0 })
+    // Las filas cuelgan unas de otras por los ganchos: sobre la balda de arriba de la fila 2 solo
+    // quedan los 34 mm bajo la balda de 450 de encima más su trozo de panel; un DVD no cabe y pasa
+    // a la siguiente.
+    expect(l.modules[2]!.shelves[0]!.clearMm).toBe(500 - 450 - 16 + l.modules[2]!.shelves[0]!.yMm)
+    expect(l.placements.at(-1)).toMatchObject({ row: 1, col: 0, shelf: 1 })
+  })
+
+  it('baja la balda de arriba de una fila inferior lo justo para la caja', () => {
+    // Switch (170 mm): fila 1 con las baldas en 50, 250 y 450; en la fila 2, 170 − 34 = 136 → 150.
+    const l = layoutShelves(many(47 * 3 + 1, sw), 1)
+    expect(l.rows).toBe(2)
+    expect(l.modules[1]!.shelves[0]).toMatchObject({ yMm: 150, clearMm: 184, boxes: 1 })
+  })
+
+  it('una caja que no cabe bajo ninguna fila de abajo no añade filas sin fin', () => {
+    // Una caja de 250 mm solo cabe arriba del todo, bajo la pared libre.
+    const big: ShelfBox = { id: 9999, spineMm: 30, heightMm: 250, depthMm: 140 }
+    const l = layoutShelves([...many(47 * 3, sw), big], 1)
+    expect(l.overflow).toContain(9999)
+    expect(l.rows).toBeLessThanOrEqual(2)
   })
 
   it('cuelga cada balda en el travesaño más bajo que deja pasar la caja más alta', () => {

@@ -8,7 +8,7 @@ import { z } from 'zod'
  */
 export const POCKET = { widthMm: 600, panelHeightMm: 500, depthMm: 150 } as const
 
-/** Pared libre bajo cada fila de módulos, antes de la siguiente. */
+/** Pared libre bajo la última fila de módulos. */
 export const ROW_FOOT_MM = 60
 /** Altura de la caja más baja habitual (CD jewel ≈ 125 mm): mínimo que necesita una balda. */
 const MIN_BOX_MM = 120
@@ -142,9 +142,15 @@ export interface ShelfLayout {
   gaps: number
 }
 
-/** Alto de una fila de módulos en la pared: pared libre + panel + balda inferior + pie. */
-export const rowHeightMm = (c: WallConfig) =>
-  c.headroomMm + POCKET.panelHeightMm + c.shelfThicknessMm + ROW_FOOT_MM
+/**
+ * Paso entre filas de módulos: las filas se cuelgan unas de otras por los ganchos (el círculo de
+ * abajo de un panel es el de arriba del siguiente), sin pared libre entre ellas.
+ */
+export const rowHeightMm = (_c?: WallConfig) => POCKET.panelHeightMm
+
+/** Alto total de la pared: pared libre arriba + paneles apilados + la última balda + pie. */
+export const wallHeightMm = (c: WallConfig, rows: number) =>
+  c.headroomMm + Math.max(1, rows) * POCKET.panelHeightMm + c.shelfThicknessMm + ROW_FOOT_MM
 
 /** Cuántos módulos caben de lado a lado en un ancho dado (la app decide el montaje). */
 export function modulesPerRow(availablePx: number, pxPerMm: number, max = 12): number {
@@ -208,6 +214,14 @@ export function layoutShelves(
   const maxPos = (j: number) => round(Math.max(first, lowest - (n - 1 - j) * minStep))
   /** Sobre la balda de arriba: la pared libre más el trozo de panel hasta su travesaño. */
   const topClear = (y: number) => c.headroomMm + y
+  /**
+   * En las filas de abajo, sobre la balda de arriba solo queda lo que deja la balda más baja del
+   * módulo de encima: el resto de su panel más el trozo del propio hasta el travesaño.
+   */
+  const aboveGap = (row: number, col: number) =>
+    POCKET.panelHeightMm - modules[(row - 1) * perRow + col]!.shelves[n - 1]!.yMm - t
+  const topClearAt = (row: number, col: number, y: number) =>
+    row === 0 ? topClear(y) : aboveGap(row, col) + y
 
   const maxClear = c.autoHeight
     ? Math.max(topClear(first), n > 1 ? maxPos(1) - first - t : 0)
@@ -224,13 +238,20 @@ export function layoutShelves(
     if (!m) {
       for (let k = modules.length; k <= index; k++) {
         const r = Math.floor(k / perRow)
+        const cl = k % perRow
         modules[k] = {
           index: k,
           row: r,
-          col: k % perRow,
+          col: cl,
           shelves: Array.from({ length: n }, (_, j) => ({
             yMm: c.autoHeight ? (j === 0 ? first : Number.NaN) : manual[j]!,
-            clearMm: c.autoHeight ? (j === 0 ? topClear(first) : Number.NaN) : clearOf(manual, j),
+            clearMm: c.autoHeight
+              ? j === 0
+                ? topClearAt(r, cl, first)
+                : Number.NaN
+              : j === 0
+                ? topClearAt(r, cl, manual[0]!)
+                : manual[j]! - manual[j - 1]! - t,
             usedMm: 0,
             boxes: 0,
           })),
@@ -239,9 +260,6 @@ export function layoutShelves(
       m = modules[index]!
     }
     return m
-  }
-  function clearOf(pos: readonly number[], j: number) {
-    return j === 0 ? topClear(pos[0]!) : pos[j]! - pos[j - 1]! - t
   }
 
   // Recorrido de baldas: (fila, balda, módulo) por filas o (fila, módulo, balda) por columnas.
@@ -269,7 +287,7 @@ export function layoutShelves(
     if (c.autoHeight && j > 0) {
       const prev = mod.shelves[j - 1]!.yMm
       clear = maxPos(j) - prev - t
-    }
+    } else if (c.autoHeight && row > 0) clear = topClearAt(row, col, maxPos(0))
     let x = c.insetMm
     let tallest = 0
     while (i < boxes.length) {
@@ -299,6 +317,11 @@ export function layoutShelves(
     if (i < boxes.length && slot.boxes > 0) gaps++
 
     if (c.autoHeight) {
+      if (j === 0 && row > 0 && tallest) {
+        // Baja la balda de arriba lo justo para que quepa bajo el módulo de encima.
+        slot.yMm = Math.min(maxPos(0), rung(tallest - aboveGap(row, col)))
+        slot.clearMm = topClearAt(row, col, slot.yMm)
+      }
       if (j > 0) {
         const prev = mod.shelves[j - 1]!.yMm
         const need = tallest ? tallest : MIN_BOX_MM
@@ -306,7 +329,14 @@ export function layoutShelves(
         slot.clearMm = slot.yMm - prev - t
       }
     }
+    const before = row
     advance()
+    // Una fila entera sin colocar nada: esa caja no cabe bajo ningún módulo de abajo.
+    if (row !== before && i < boxes.length && !placements.some((p) => p.row === before)) {
+      overflow.push(boxes[i]!.id)
+      i++
+      row = before
+    }
   }
 
   // Módulos de la última fila: asegura que existen todos y fija las baldas que no se visitaron.

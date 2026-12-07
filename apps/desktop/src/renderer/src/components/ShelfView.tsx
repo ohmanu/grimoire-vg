@@ -9,6 +9,7 @@ import {
   layoutShelves,
   modulesPerRow,
   rowHeightMm,
+  wallHeightMm,
   rungPositions,
   type ShelfLayout,
 } from '@grimoire/core/shelf'
@@ -102,7 +103,10 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
       </div>
 
       {width > 0 && (
-        <div className="wall-inner" style={{ width: innerW, height: layout.rows * rowH }}>
+        <div
+          className="wall-inner"
+          style={{ width: innerW, height: wallHeightMm(wall, layout.rows) * k }}
+        >
           <Furniture layout={layout} wall={wall} k={k} rowH={rowH} showGaps={showGaps} />
           {layout.placements.map((p) => {
             const it = byId.get(p.id)
@@ -191,11 +195,11 @@ const Furniture = memo(function Furniture({
           style={{ left: x - rail / 2, top, width: rail, height: panelH, background: color }}
         />,
       )
-      // Ganchos de pared en los dos extremos del panel: ahí no se cuelga ninguna balda.
-      for (const [end, y] of [
-        ['t', top - hook],
-        ['b', top + panelH],
-      ] as const)
+      // Ganchos en los extremos del panel: ahí no se cuelga ninguna balda. Entre filas el gancho
+      // es el mismo: el de abajo de un panel engancha el de arriba del siguiente.
+      const ends: (readonly ['t' | 'b', number])[] = [['b', top + panelH - hook / 2]]
+      if (r === 0) ends.unshift(['t', top - hook / 2])
+      for (const [end, y] of ends)
         parts.push(
           <div
             key={`k${r}-${c}-${end}`}
