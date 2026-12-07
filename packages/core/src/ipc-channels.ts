@@ -4,6 +4,7 @@
  */
 export const IPC_CHANNEL_NAMES = [
   'app:info',
+  'app:theme',
   'stats:summary',
   'items:list',
   'items:facets',

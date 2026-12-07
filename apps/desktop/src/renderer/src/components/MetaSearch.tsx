@@ -27,7 +27,7 @@ export function MetaSearch({
   onBarcode?: (code: string, platform: PlatformId | null) => void
 }) {
   const status = useMetaStatus().data
-  const openConnections = useUi((s) => s.setConnectionsOpen)
+  const openSettings = useUi((s) => s.setSettingsOpen)
   const [q, setQ] = useState(initial)
   const [busy, setBusy] = useState<'search' | number | null>(null)
   const [results, setResults] = useState<MetaCandidate[] | null>(null)
@@ -91,8 +91,8 @@ export function MetaSearch({
     return (
       <div className="meta-search off">
         <span className="muted">Conecta IGDB para rellenar la ficha buscando el juego.</span>
-        <button type="button" className="btn ghost" onClick={() => openConnections(true)}>
-          Conexiones
+        <button type="button" className="btn ghost" onClick={() => openSettings(true)}>
+          Configuración
         </button>
       </div>
     )

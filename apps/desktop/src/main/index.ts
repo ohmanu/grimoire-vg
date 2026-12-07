@@ -173,7 +173,10 @@ if (!app.requestSingleInstanceLock()) {
     const claude: Runner = (o) => {
       const r = run()
       if (!r)
-        throw new DomainError('unavailable', 'Claude Code no está instalado: mira Conexiones.')
+        throw new DomainError(
+          'unavailable',
+          'Claude Code no está instalado: mira Configuración › Conexiones.',
+        )
       return r(o)
     }
     const scribe = createClaudeCodeScribe({
@@ -217,6 +220,10 @@ if (!app.requestSingleInstanceLock()) {
         {
           media,
           pickImage,
+          setTheme: (theme) => {
+            nativeTheme.themeSource = theme
+            win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#12110F' : '#F3F0E9')
+          },
           meta,
           temp,
           scribe: { ...scribeJobs, status: () => claudeCodeStatus(run(), scribeDir) },

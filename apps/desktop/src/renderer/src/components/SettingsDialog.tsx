@@ -4,12 +4,12 @@ import { useMetaStatus, useMetaTest, useSaveCredentials, useScribeStatus } from 
 import { useUi } from '../store'
 
 /**
- * Claves de las fuentes de metadatos. Solo viajan hacia el proceso principal, que las guarda
+ * Configuración: apariencia y conexiones. Claves de las fuentes de metadatos: Solo viajan hacia el proceso principal, que las guarda
  * cifradas; la interfaz nunca las vuelve a ver (los campos guardados aparecen vacíos).
  */
-export function ConnectionsDialog() {
-  const open = useUi((s) => s.connectionsOpen)
-  const setOpen = useUi((s) => s.setConnectionsOpen)
+export function SettingsDialog() {
+  const open = useUi((s) => s.settingsOpen)
+  const setOpen = useUi((s) => s.setSettingsOpen)
   const ref = useRef<HTMLDialogElement>(null)
   const status = useMetaStatus().data
 
@@ -24,16 +24,19 @@ export function ConnectionsDialog() {
       ref={ref}
       className="modal connections"
       onClose={() => setOpen(false)}
-      aria-labelledby="conn-title"
+      aria-labelledby="settings-title"
     >
       <header className="modal-head">
-        <h2 id="conn-title">Conexiones</h2>
+        <h2 id="settings-title">Configuración</h2>
         <button type="button" className="icon" aria-label="Cerrar" onClick={() => setOpen(false)}>
           ×
         </button>
       </header>
       {open && (
         <div className="conn-body">
+          <h3 className="settings-section">Apariencia</h3>
+          <ThemeSwitch />
+          <h3 className="settings-section">Conexiones</h3>
           <Source
             source="igdb"
             title="IGDB"
@@ -222,5 +225,44 @@ function ClaudeCode() {
         )}
       </div>
     </section>
+  )
+}
+
+/** Modo oscuro: sigue al sistema hasta que se toca; luego se recuerda. */
+function ThemeSwitch() {
+  const theme = useUi((s) => s.theme)
+  const setTheme = useUi((s) => s.setTheme)
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
+  )
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const on = (e: MediaQueryListEvent) => setSystemDark(e.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  const dark = theme ? theme === 'dark' : systemDark
+  return (
+    <div className="conn theme-row">
+      <label className="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={dark}
+          onChange={(e) => setTheme(e.target.checked ? 'dark' : 'light')}
+        />
+        <span className="switch-track" aria-hidden="true" />
+        <span>Modo oscuro</span>
+      </label>
+      <span className="hint">
+        {theme ? (
+          <button type="button" className="link" onClick={() => setTheme(null)}>
+            Seguir al sistema
+          </button>
+        ) : (
+          'Sigue al tema de Windows'
+        )}
+      </span>
+    </div>
   )
 }

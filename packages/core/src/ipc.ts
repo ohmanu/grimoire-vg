@@ -45,6 +45,8 @@ const Ids = z.array(Id).min(1).max(10_000)
  * antes de tocar la BBDD, y los tipos llegan solos a los dos lados.
  */
 export const ipcContract = {
+  /** Tema de la ventana: claro, oscuro o el del sistema (también la barra de título). */
+  'app:theme': { input: z.enum(['light', 'dark', 'system']), output: z.null() },
   'app:info': {
     input: z.void(),
     output: z.object({

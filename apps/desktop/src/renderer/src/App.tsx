@@ -5,7 +5,7 @@ import { BulkBar } from './components/BulkBar'
 import { GridView } from './components/GridView'
 import { ItemPanel } from './components/ItemPanel'
 import { ListView } from './components/ListView'
-import { ConnectionsDialog } from './components/ConnectionsDialog'
+import { SettingsDialog } from './components/SettingsDialog'
 import { ConfirmDialog, Toast } from './components/Overlays'
 import { Sidebar } from './components/Sidebar'
 import { ShelfView } from './components/ShelfView'
@@ -53,6 +53,12 @@ export function App() {
 
   useEffect(() => listenScribeProgress(), [])
   useEffect(() => listenCoverProgress(), [])
+  const theme = useUi((s) => s.theme)
+  useEffect(() => {
+    if (theme) document.documentElement.dataset['theme'] = theme
+    else delete document.documentElement.dataset['theme']
+    void window.grimoire.invoke('app:theme', theme ?? 'system')
+  }, [theme])
 
   // La selección solo guarda lo que sigue visible con los filtros actuales.
   useEffect(() => {
@@ -205,7 +211,7 @@ export function App() {
       <WallPanel />
       <ScribePanel />
       <SigilManager />
-      <ConnectionsDialog />
+      <SettingsDialog />
       <ConfirmDialog />
       <Toast />
     </div>

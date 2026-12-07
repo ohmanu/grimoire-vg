@@ -13,7 +13,7 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
   const setView = useUi((s) => s.setView)
   const search = useUi((s) => s.filters.search)
   const setFilters = useUi((s) => s.setFilters)
-  const openConnections = useUi((s) => s.setConnectionsOpen)
+  const openSettings = useUi((s) => s.setSettingsOpen)
 
   return (
     <header className="bar">
@@ -51,10 +51,10 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
       <button
         type="button"
         className="btn ghost"
-        title="Fuentes de metadatos y Claude Code"
-        onClick={() => openConnections(true)}
+        title="Apariencia, fuentes de metadatos y Claude Code"
+        onClick={() => openSettings(true)}
       >
-        Conexiones
+        Configuración
       </button>
       <button
         type="button"

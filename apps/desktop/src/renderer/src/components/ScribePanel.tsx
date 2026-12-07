@@ -35,7 +35,7 @@ function ScribeBody() {
   const setHints = useScribe((s) => s.setHints)
   const clearDone = useScribe((s) => s.clearDone)
   const notify = useUi((s) => s.notify)
-  const openConnections = useUi((s) => s.setConnectionsOpen)
+  const openSettings = useUi((s) => s.setSettingsOpen)
   const meta = useMetaStatus().data
   const usage = useScribeUsage().data
   const cc = useScribeStatus().data
@@ -170,7 +170,7 @@ function ScribeBody() {
                   ) : (
                     'El Escriba necesita Claude Code instalado y con tu sesión iniciada.'
                   )}{' '}
-                  <button type="button" className="link" onClick={() => openConnections(true)}>
+                  <button type="button" className="link" onClick={() => openSettings(true)}>
                     Ver instrucciones
                   </button>
                 </>
@@ -180,7 +180,7 @@ function ScribeBody() {
           {meta && !meta.igdb && (
             <p className="hint">
               Sin IGDB el Escriba solo puede confirmar en la web y no trae portadas.{' '}
-              <button type="button" className="link" onClick={() => openConnections(true)}>
+              <button type="button" className="link" onClick={() => openSettings(true)}>
                 Conectar IGDB
               </button>
             </p>

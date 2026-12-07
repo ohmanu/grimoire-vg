@@ -45,7 +45,7 @@ pnpm smoke 9222 smoke.png
 - **Motor**: Claude Code con la sesión de tu suscripción de Claude (`claude auth login`), como LIFE:
   Claude Opus 5.5 abre la foto desde una carpeta vacía con solo las herramientas de leer archivos y
   buscar en la web (WebSearch/WebFetch de Claude Code), devuelve el informe como salida estructurada y
-  Grimoire lo cruza con IGDB. **Conexiones** explica cómo instalarlo e iniciar sesión; no hay claves.
+  Grimoire lo cruza con IGDB. **Configuración › Conexiones** explica cómo instalarlo e iniciar sesión; no hay claves.
 - **Uso**: cada análisis apunta tokens y búsquedas web en `escriba-uso.jsonl`, en la carpeta de
   usuario. El panel enseña los tokens de la sesión y el total.
 - Las fotos HEIC del iPhone hay que exportarlas como JPEG.
@@ -63,7 +63,7 @@ pnpm smoke 9222 smoke.png
   solo pone una portada provisional mientras tanto.
 - **Código de barras**: escribe o escanea el EAN/UPC en el mismo buscador (un lector USB escribe
   las cifras y pulsa Intro). Se traduce a nombre y plataforma con UPCitemdb y se busca en IGDB.
-- **Conexiones** (barra superior): las claves de IGDB se guardan cifradas por
+- **Configuración** (barra superior): modo claro u oscuro (o el del sistema) y **Conexiones**. Las claves de IGDB se guardan cifradas por
   Windows en la carpeta de usuario, fuera de la carpeta de datos; la interfaz nunca las recibe.
 
 ### Fase 3: Caja 3D

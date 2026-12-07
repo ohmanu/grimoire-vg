@@ -41,7 +41,11 @@ export function createMetaService(deps: {
 
   const igdbClient = () => {
     const c = secrets.read().igdb
-    if (!c) throw new DomainError('auth', 'Configura IGDB en Conexiones para buscar juegos.')
+    if (!c)
+      throw new DomainError(
+        'auth',
+        'Configura IGDB en Configuración › Conexiones para buscar juegos.',
+      )
     return (igdb ??= createIgdb(c, f))
   }
   const status = (): MetaStatus => ({ igdb: !!secrets.read().igdb, encrypted: secrets.encrypted })

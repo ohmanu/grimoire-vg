@@ -67,7 +67,9 @@ interface UiState {
   /** El formulario abierto tiene cambios sin guardar. */
   dirty: boolean
   sigilsOpen: boolean
-  connectionsOpen: boolean
+  settingsOpen: boolean
+  /** Tema elegido; null sigue al del sistema. */
+  theme: 'light' | 'dark' | null
   selection: number[]
   confirm: Confirm | null
   toast: Toast | null
@@ -83,7 +85,8 @@ interface UiState {
   setPanel(panel: Panel): void
   setDirty(dirty: boolean): void
   setSigilsOpen(open: boolean): void
-  setConnectionsOpen(open: boolean): void
+  setSettingsOpen(open: boolean): void
+  setTheme(theme: 'light' | 'dark' | null): void
   setSelection(ids: number[]): void
   ask(confirm: Confirm | null): void
   notify(text: string, kind?: Toast['kind']): void
@@ -125,7 +128,8 @@ export const useUi = create<UiState>()(
       panel: { mode: 'closed' },
       dirty: false,
       sigilsOpen: false,
-      connectionsOpen: false,
+      settingsOpen: false,
+      theme: null,
       selection: [],
       confirm: null,
       toast: null,
@@ -147,7 +151,8 @@ export const useUi = create<UiState>()(
       setPanel: (panel) => set({ panel, dirty: false }),
       setDirty: (dirty) => set({ dirty }),
       setSigilsOpen: (sigilsOpen) => set({ sigilsOpen }),
-      setConnectionsOpen: (connectionsOpen) => set({ connectionsOpen }),
+      setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+      setTheme: (theme) => set({ theme }),
       setSelection: (selection) => set({ selection }),
       ask: (confirm) => set({ confirm }),
       notify: (text, kind = 'ok') => set({ toast: { id: ++toastId, text, kind } }),
@@ -167,6 +172,7 @@ export const useUi = create<UiState>()(
         density: s.density,
         zoom: s.zoom,
         showGaps: s.showGaps,
+        theme: s.theme,
         filters: { ...s.filters, search: '' },
       }),
     },

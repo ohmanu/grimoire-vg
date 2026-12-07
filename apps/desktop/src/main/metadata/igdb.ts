@@ -193,7 +193,7 @@ export function createIgdb(creds: { clientId: string; clientSecret: string }, f:
     if (res.status === 400 || res.status === 401 || res.status === 403)
       throw new DomainError(
         'auth',
-        'IGDB rechaza el ID de cliente o el secreto. Revísalos en Conexiones.',
+        'IGDB rechaza el ID de cliente o el secreto. Revísalos en Configuración › Conexiones.',
       )
     if (!res.ok) throw new DomainError('unavailable', `Twitch respondió ${res.status}`)
     const body = (await res.json()) as { access_token: string; expires_in: number }

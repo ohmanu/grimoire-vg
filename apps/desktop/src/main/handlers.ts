@@ -42,6 +42,8 @@ export interface HandlerDeps {
   media: Pick<MediaStore, 'importFile' | 'remove'>
   /** Abre el selector de imágenes del sistema. Devuelve la ruta elegida o undefined. */
   pickImage(): Promise<string | undefined>
+  /** Cambia el tema de la ventana nativa (barra de título y fondo). */
+  setTheme(theme: 'light' | 'dark' | 'system'): void
   meta: MetaService
   temp: Pick<TempStore, 'resolve' | 'remove'>
   scribe: ScribeJobs & { status(): Promise<ScribeStatus> }
@@ -73,6 +75,10 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
 
   return {
     'app:info': () => info,
+    'app:theme': (theme) => {
+      deps.setTheme(theme)
+      return null
+    },
     'stats:summary': () => statsSummary(db),
 
     'items:list': (input) => listItems(db, input),
