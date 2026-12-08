@@ -2,8 +2,8 @@ import { useMemo, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ItemSort, ItemSummary, SigilWithCount } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
-import { SigilIcon } from '@grimoire/ui'
-import { COMPLETENESS_LABEL, STATUS_LABEL, sigilColor } from '../labels'
+import { Sigil } from '@grimoire/ui'
+import { COMPLETENESS_LABEL, STATUS_LABEL } from '../labels'
 import { useUi } from '../store'
 import { clickItem, toggleSelected } from './selection'
 
@@ -116,24 +116,21 @@ export function ListView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
               <span role="cell" className="r">
                 {it.personalRating ?? '—'}
               </span>
-              <span role="cell" className="sig">
-                {it.sigilIds.map((id) => {
-                  const s = sigilById.get(id)
-                  return s ? (
-                    <SigilIcon
-                      key={id}
-                      glyph={s.glyph}
-                      size={14}
-                      aria-label={s.name}
-                      style={{ color: sigilColor(s.color) }}
-                    />
-                  ) : null
-                })}
-              </span>
+              <SigilCell names={it.sigilIds.flatMap((id) => sigilById.get(id)?.name ?? [])} />
             </div>
           )
         })}
       </div>
     </div>
+  )
+}
+
+/** El primer sigil y cuántos más hay; todos en el título. */
+function SigilCell({ names }: { names: string[] }) {
+  return (
+    <span role="cell" className="sig" title={names.join(' · ')}>
+      {names[0] && <Sigil name={names[0]} />}
+      {names.length > 1 && <span className="muted more">+{names.length - 1}</span>}
+    </span>
   )
 }

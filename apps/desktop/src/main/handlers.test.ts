@@ -120,8 +120,8 @@ describe('handlers IPC', () => {
       false,
     )
     expect(ipcContract['items:delete'].input.safeParse([]).success).toBe(false)
-    expect(ipcContract['sigils:create'].input.safeParse({ name: 'x', glyph: 'pez' }).success).toBe(
-      false,
-    )
+    expect(
+      ipcContract['sigils:update'].input.safeParse({ id: 1, data: { name: '  ' } }).success,
+    ).toBe(false)
   })
 })

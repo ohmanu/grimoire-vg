@@ -2,6 +2,7 @@ import {
   DomainError,
   ItemInputSchema,
   hasPlatinum,
+  sigilKey,
   type ItemDetail,
   type OracleChange,
   type OracleItemRef,
@@ -9,7 +10,6 @@ import {
 } from '@grimoire/core'
 import {
   bulkUpdate,
-  createSigil,
   getItem,
   listItems,
   listSigils,
@@ -30,7 +30,6 @@ export function collectionSnapshot(db: GrimoireDb): {
   count: number
 } {
   const sigils = listSigils(db)
-  const sigilName = new Map(sigils.map((s) => [s.id, s.name]))
   const rows = listItems(db, { sort: 'registry' }).flatMap((s) => {
     const d = getItem(db, s.id)
     if (!d) return []
@@ -52,7 +51,7 @@ export function collectionSnapshot(db: GrimoireDb): {
       condition: d.condition,
       personalRating: d.personalRating,
       playtimeH: d.playtimeH,
-      sigils: d.sigilIds.map((id) => sigilName.get(id)).filter(Boolean),
+      sigils: d.sigils,
       comprado: d.acquiredAt,
       precio:
         d.acquiredPriceCents != null
@@ -76,7 +75,7 @@ export function collectionSnapshot(db: GrimoireDb): {
   return {
     items: rows.join('\n') + (rows.length ? '\n' : ''),
     sigils: JSON.stringify(
-      sigils.map((s) => ({ nombre: s.name, glifo: s.glyph, ejemplares: s.count })),
+      sigils.map((s) => ({ nombre: s.name, ejemplares: s.count })),
       null,
       1,
     ),
@@ -100,7 +99,7 @@ export function itemRefs(db: GrimoireDb, ids: readonly number[]): OracleItemRef[
 }
 
 const findSigil = (db: GrimoireDb, name: string) =>
-  listSigils(db).find((s) => s.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'))
+  listSigils(db).find((s) => sigilKey(s.name) === sigilKey(name))
 
 /** Valor ya validado para el campo, o un error que se entienda. */
 function fieldValue(c: OracleChange): string | number | null {
@@ -139,7 +138,7 @@ export function previewChanges(db: GrimoireDb, changes: readonly OracleChange[])
       const s = findSigil(db, name)
       newSigil = c.action === 'add_sigil' && !s
       for (const d of details) {
-        const has = !!s && d.sigilIds.includes(s.id)
+        const has = d.sigils.some((n) => sigilKey(n) === sigilKey(name))
         if (c.action === 'add_sigil' ? !has : has)
           rows.push({
             ...ref(d),
@@ -175,16 +174,11 @@ export function applyChanges(db: GrimoireDb, changes: readonly OracleChange[]): 
           }
       } else {
         const name = sigilName(c)
-        const s =
-          findSigil(db, name) ??
-          (c.action === 'add_sigil'
-            ? createSigil(db, { name, glyph: c.glyph ?? 'star' })
-            : undefined)
-        if (!s) continue
-        bulkUpdate(
-          db,
-          c.action === 'add_sigil' ? { ids, addSigils: [s.id] } : { ids, removeSigils: [s.id] },
-        )
+        if (c.action === 'add_sigil') bulkUpdate(db, { ids, addSigils: [name] })
+        else {
+          const s = findSigil(db, name)
+          if (s) bulkUpdate(db, { ids, removeSigils: [s.id] })
+        }
       }
       for (const id of ids) touched.add(id)
     }

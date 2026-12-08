@@ -16,15 +16,7 @@ import {
   type PlatformId,
   type Region,
 } from '@grimoire/core'
-import { SigilIcon } from '@grimoire/ui'
-import {
-  COMPLETENESS_LABEL,
-  CONDITION_LABEL,
-  REGION_LABEL,
-  STATUS_LABEL,
-  plural,
-  sigilColor,
-} from '../labels'
+import { COMPLETENESS_LABEL, CONDITION_LABEL, REGION_LABEL, STATUS_LABEL, plural } from '../labels'
 import { mediaUrl, tempUrl } from '../media'
 import {
   importTempImages,
@@ -40,6 +32,7 @@ import { call } from '../api'
 import { requestPanel, useUi, type Draft } from '../store'
 import { useScribe } from '../scribe'
 import { cancelCovers, coversInBackground, faceList, useCovers } from '../covers'
+import { SigilInput } from './SigilInput'
 import { MetaSearch } from './MetaSearch'
 import { showBox } from './selection'
 
@@ -72,7 +65,7 @@ type Form = {
   playtimeH: string
   personalRating: number | null
   notes: string
-  sigilIds: number[]
+  sigils: string[]
 }
 
 const str = (v: string | number | null | undefined) => (v == null ? '' : String(v))
@@ -107,7 +100,7 @@ function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
     playtimeH: str(d?.playtimeH),
     personalRating: d?.personalRating ?? null,
     notes: str(d?.notes),
-    sigilIds: d?.sigilIds ?? [],
+    sigils: d?.sigils ?? [],
   }
 }
 
@@ -153,7 +146,7 @@ function toInput(f: Form, currency: string): ItemInput {
     playtimeH: num(f.playtimeH),
     personalRating: f.personalRating,
     notes: f.notes,
-    sigilIds: f.sigilIds,
+    sigils: f.sigils,
   }
 }
 
@@ -566,31 +559,11 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
               </div>
             </Field>
             <Field label="Sigils" wide>
-              <div className="chips">
-                {sigils.map((s) => {
-                  const on = f.sigilIds.includes(s.id)
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      className="chip"
-                      aria-pressed={on}
-                      onClick={() =>
-                        set(
-                          'sigilIds',
-                          on ? f.sigilIds.filter((x) => x !== s.id) : [...f.sigilIds, s.id],
-                        )
-                      }
-                    >
-                      <SigilIcon
-                        glyph={s.glyph}
-                        style={{ color: on ? undefined : sigilColor(s.color) }}
-                      />
-                      {s.name}
-                    </button>
-                  )
-                })}
-              </div>
+              <SigilInput
+                value={f.sigils}
+                onChange={(v) => set('sigils', v)}
+                suggestions={sigils.map((x) => x.name)}
+              />
             </Field>
             <Field label="Notas" wide error={errors.notes}>
               <textarea rows={3} value={f.notes} onChange={(e) => set('notes', e.target.value)} />

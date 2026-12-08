@@ -29,6 +29,8 @@ import {
   type SigilWithCount,
   type WallConfig,
   type WallConfigInput,
+  SigilNamesSchema,
+  sigilKey,
 } from '@grimoire/core'
 import type { GrimoireDb } from './client'
 import { games, itemSigils, items, media, settings, sigils } from './schema'
@@ -68,9 +70,12 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
   if (q.statuses?.length) where.push(inArray(items.status, q.statuses))
   if (q.completeness?.length) where.push(inArray(items.completeness, q.completeness))
   if (q.sigilIds?.length) {
-    // Todos los sigils elegidos a la vez (intersección), no cualquiera de ellos.
+    const chosen = [...new Set(q.sigilIds)]
+    // «Todos»: el ejemplar tiene cada sigil elegido. «Alguno»: basta con uno.
     where.push(
-      sql`(SELECT count(*) FROM ${itemSigils} s WHERE s.item_id = ${items.id} AND s.sigil_id IN (${ids(q.sigilIds)})) = ${q.sigilIds.length}`,
+      q.sigilMode === 'any'
+        ? sql`${items.id} IN (SELECT item_id FROM ${itemSigils} WHERE sigil_id IN (${ids(chosen)}))`
+        : sql`(SELECT count(*) FROM ${itemSigils} s WHERE s.item_id = ${items.id} AND s.sigil_id IN (${ids(chosen)})) = ${chosen.length}`,
     )
   }
   const fts = q.search ? toFtsQuery(q.search) : undefined
@@ -195,13 +200,14 @@ export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
       .from(items)
       .where(and(eq(items.gameId, g.id), ne(items.id, i.id)))
       .get()?.n ?? 0
-  const sigilIds = db
-    .select({ id: itemSigils.sigilId })
+  const sigilNames = db
+    .select({ name: sigils.name })
     .from(itemSigils)
+    .innerJoin(sigils, eq(sigils.id, itemSigils.sigilId))
     .where(eq(itemSigils.itemId, id))
-    .orderBy(asc(itemSigils.sigilId))
+    .orderBy(sql`${itemSigils}.rowid`)
     .all()
-    .map((r) => r.id)
+    .map((r) => r.name)
   return {
     id: i.id,
     registry: formatRegistry(i.registryNo),
@@ -235,7 +241,7 @@ export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
     playtimeH: i.playtimeH,
     personalRating: i.personalRating,
     notes: i.notes,
-    sigilIds,
+    sigils: sigilNames,
     media: listMedia(db, id),
     createdAt: i.createdAt,
     updatedAt: i.updatedAt,
@@ -310,14 +316,27 @@ function findGameByTitle(tx: Tx, title: string, exceptId?: number) {
     .get()
 }
 
-function assertSigils(tx: Tx, sigilIds: readonly number[]) {
-  if (!sigilIds.length) return
-  const found = tx
-    .select({ n: sql<number>`count(*)` })
-    .from(sigils)
-    .where(inArray(sigils.id, [...sigilIds]))
-    .get()!.n
-  if (found !== sigilIds.length) throw new DomainError('invalid', 'Algún sigil ya no existe')
+/** Ids de los sigils con esos nombres; los que no existen se crean (como en Grimoire). */
+function sigilIdsFor(tx: Tx, names: readonly string[]): number[] {
+  if (!names.length) return []
+  const byKey = new Map(
+    tx
+      .select({ id: sigils.id, name: sigils.name })
+      .from(sigils)
+      .all()
+      .map((r) => [sigilKey(r.name), r.id]),
+  )
+  const out: number[] = []
+  for (const name of names) {
+    const key = sigilKey(name)
+    let id = byKey.get(key)
+    if (id == null) {
+      id = tx.insert(sigils).values({ name }).returning({ id: sigils.id }).get().id
+      byKey.set(key, id)
+    }
+    if (!out.includes(id)) out.push(id)
+  }
+  return out
 }
 
 function setItemSigils(tx: Tx, itemId: number, sigilIds: readonly number[]) {
@@ -339,7 +358,6 @@ function removeOrphanGames(tx: Tx) {
 export function createItem(db: GrimoireDb, input: ItemInput): number {
   const d = ItemInputSchema.parse(input)
   return db.transaction((tx) => {
-    assertSigils(tx as unknown as Tx, d.sigilIds)
     const existing =
       findGameByTitle(tx as unknown as Tx, d.title) ?? findGameByIgdb(tx as unknown as Tx, d.igdbId)
     let gameId: number
@@ -376,7 +394,7 @@ export function createItem(db: GrimoireDb, input: ItemInput): number {
       .values({ registryNo, gameId, ...itemValues(d) })
       .returning({ id: items.id })
       .get().id
-    setItemSigils(tx as unknown as Tx, itemId, d.sigilIds)
+    setItemSigils(tx as unknown as Tx, itemId, sigilIdsFor(tx as unknown as Tx, d.sigils))
     reindexItem(tx as unknown as Tx, itemId)
     return itemId
   })
@@ -392,7 +410,6 @@ export function updateItem(db: GrimoireDb, id: number, input: ItemInput): void {
     const t = tx as unknown as Tx
     const cur = t.select({ gameId: items.gameId }).from(items).where(eq(items.id, id)).get()
     if (!cur) throw new DomainError('not_found', 'El ejemplar ya no existe')
-    assertSigils(t, d.sigilIds)
     const game = t.select({ title: games.title }).from(games).where(eq(games.id, cur.gameId)).get()!
 
     let gameId = cur.gameId
@@ -416,7 +433,7 @@ export function updateItem(db: GrimoireDb, id: number, input: ItemInput): void {
       .set({ ...itemValues(d), gameId, updatedAt: now })
       .where(eq(items.id, id))
       .run()
-    setItemSigils(t, id, d.sigilIds)
+    setItemSigils(t, id, sigilIdsFor(t, d.sigils))
     removeOrphanGames(t)
     // El título y las compañías son de la obra: reindexa todos sus ejemplares.
     for (const r of t
@@ -456,7 +473,8 @@ export function bulkUpdate(
   db: GrimoireDb,
   input: {
     ids: readonly number[]
-    addSigils?: readonly number[] | undefined
+    /** Por nombre: los que no existen se crean. */
+    addSigils?: readonly string[] | undefined
     removeSigils?: readonly number[] | undefined
     status?: PlayStatus | undefined
   },
@@ -471,11 +489,9 @@ export function bulkUpdate(
       .map((r) => r.id)
     if (!existing.length) return 0
     if (input.addSigils?.length) {
-      assertSigils(t, input.addSigils)
+      const add = sigilIdsFor(t, SigilNamesSchema.parse(input.addSigils))
       t.insert(itemSigils)
-        .values(
-          existing.flatMap((itemId) => input.addSigils!.map((sigilId) => ({ itemId, sigilId }))),
-        )
+        .values(existing.flatMap((itemId) => add.map((sigilId) => ({ itemId, sigilId }))))
         .onConflictDoNothing()
         .run()
     }
@@ -532,49 +548,58 @@ export function listSigils(db: GrimoireDb): SigilWithCount[] {
     .select({
       id: sigils.id,
       name: sigils.name,
-      glyph: sigils.glyph,
-      color: sigils.color,
       count: sql<number>`(SELECT count(*) FROM ${itemSigils} s WHERE s.sigil_id = ${sigils.id})`,
     })
     .from(sigils)
-    .orderBy(asc(sigils.id))
     .all()
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
 }
 
-function sigilConflict(err: unknown, name: string): never {
-  if (err instanceof Error && /UNIQUE/.test(err.message))
-    throw new DomainError('conflict', `Ya hay un sigil llamado «${name}»`)
-  throw err
-}
+const findSigilByKey = (tx: Tx, name: string, exceptId?: number) =>
+  tx
+    .select({ id: sigils.id, name: sigils.name })
+    .from(sigils)
+    .all()
+    .find((r) => r.id !== exceptId && sigilKey(r.name) === sigilKey(name))
 
+/** Un sigil por nombre: el que ya existe con esa clave, o uno nuevo. */
 export function createSigil(db: GrimoireDb, input: SigilInput): Sigil {
-  const d = SigilInputSchema.parse(input)
-  try {
-    return db
-      .insert(sigils)
-      .values(d)
-      .returning({ id: sigils.id, name: sigils.name, glyph: sigils.glyph, color: sigils.color })
-      .get()
-  } catch (err) {
-    sigilConflict(err, d.name)
-  }
+  const { name } = SigilInputSchema.parse(input)
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    return (
+      findSigilByKey(t, name) ??
+      t.insert(sigils).values({ name }).returning({ id: sigils.id, name: sigils.name }).get()
+    )
+  })
 }
 
+/**
+ * Renombra un sigil. Si el nombre nuevo es el de otro sigil (sin mirar mayúsculas ni acentos),
+ * los dos se funden en ese otro. Devuelve el sigil que queda.
+ */
 export function updateSigil(db: GrimoireDb, id: number, input: SigilInput): Sigil {
-  const d = SigilInputSchema.parse(input)
-  let row: Sigil | undefined
-  try {
-    row = db
+  const { name } = SigilInputSchema.parse(input)
+  return db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const cur = t.select({ id: sigils.id }).from(sigils).where(eq(sigils.id, id)).get()
+    if (!cur) throw new DomainError('not_found', 'El sigil ya no existe')
+    const other = findSigilByKey(t, name, id)
+    if (other) {
+      t.run(
+        sql`INSERT OR IGNORE INTO ${itemSigils} (item_id, sigil_id)
+            SELECT item_id, ${other.id} FROM ${itemSigils} WHERE sigil_id = ${id}`,
+      )
+      t.delete(sigils).where(eq(sigils.id, id)).run()
+      return other
+    }
+    return t
       .update(sigils)
-      .set(d)
+      .set({ name })
       .where(eq(sigils.id, id))
-      .returning({ id: sigils.id, name: sigils.name, glyph: sigils.glyph, color: sigils.color })
-      .get()
-  } catch (err) {
-    sigilConflict(err, d.name)
-  }
-  if (!row) throw new DomainError('not_found', 'El sigil ya no existe')
-  return row
+      .returning({ id: sigils.id, name: sigils.name })
+      .get()!
+  })
 }
 
 export function deleteSigil(db: GrimoireDb, id: number): void {

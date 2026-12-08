@@ -95,8 +95,6 @@ export const media = sqliteTable(
 export const sigils = sqliteTable('sigils', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull().unique(),
-  glyph: text('glyph').notNull(),
-  color: text('color'),
   createdAt: timestamps.createdAt,
 })
 

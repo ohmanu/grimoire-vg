@@ -235,8 +235,7 @@
   background: var(--grm-ink);
   color: var(--grm-bg);
 }
-.facet[aria-pressed='true'] .n,
-.facet[aria-pressed='true'] svg {
+.facet[aria-pressed='true'] .n {
   color: inherit !important;
 }
 .side .hint {
@@ -396,11 +395,6 @@ select,
   font-size: 11px;
   color: var(--grm-muted);
   margin-top: 2px;
-}
-.tile-sigils {
-  display: inline-flex;
-  gap: 3px;
-  color: var(--grm-accent);
 }
 
 /* Lista */
@@ -755,101 +749,172 @@ select,
   border-bottom: var(--grm-hairline);
 }
 .sigils-body {
+  width: min(520px, 92vw);
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding: var(--grm-space-3) var(--grm-space-4) var(--grm-space-4);
   display: grid;
-  grid-template-columns: 230px 1fr;
-  width: min(720px, 92vw);
-  min-height: 420px;
+  gap: var(--grm-space-3);
+}
+.sigils-body > p {
+  margin: 0;
 }
 .sigil-list {
   list-style: none;
   margin: 0;
-  padding: var(--grm-space-2);
-  border-right: var(--grm-hairline);
-  overflow-y: auto;
-  max-height: 60vh;
-}
-.sigil-list button {
-  font: inherit;
-  font-size: var(--grm-small);
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--grm-radius);
-  background: none;
-  color: var(--grm-ink);
-  cursor: pointer;
-  text-align: left;
-}
-.sigil-list button:hover {
-  background: var(--grm-rule);
-}
-.sigil-list button[aria-pressed='true'] {
-  background: var(--grm-card);
-  box-shadow: inset 2px 0 0 var(--grm-accent);
-}
-.sigil-list .new {
-  color: var(--grm-muted);
-}
-.sigil-edit {
-  padding: var(--grm-space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--grm-space-3);
-}
-.sigil-preview {
-  display: flex;
-  align-items: center;
-  gap: var(--grm-space-3);
-  font-size: 22px;
-  font-weight: 300;
-}
-.sigil-preview span {
-  color: var(--grm-ink);
-}
-.glyphs {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-}
-.glyphs button {
-  aspect-ratio: 1;
+  padding: 0;
   border: var(--grm-hairline);
   border-radius: var(--grm-radius);
-  background: none;
-  color: var(--grm-ink);
-  cursor: pointer;
-  display: grid;
-  place-items: center;
 }
-.glyphs button[aria-checked='true'] {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
-}
-.swatches {
+.sigil-list li {
   display: flex;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  padding: 4px 6px 4px 10px;
 }
-.swatches button {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  outline: 1px solid var(--grm-rule);
+.sigil-list li + li {
+  border-top: var(--grm-hairline);
+}
+.sigil-list input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--grm-ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--grm-radius);
+  padding: 4px 6px;
+}
+.sigil-list input:hover {
+  border-color: var(--grm-rule);
+}
+.sigil-list input:focus-visible {
+  outline: none;
+  border-color: var(--grm-accent);
+  background: var(--grm-card);
+}
+.sigil-list .n {
+  min-width: 7ch;
+  text-align: right;
+}
+
+/* Campo de sigils de la ficha */
+.sigil-input {
+  position: relative;
+  display: grid;
+  gap: 4px;
+}
+.sigil-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  background: var(--grm-card);
+}
+.sigil-tokens:focus-within {
+  border-color: var(--grm-accent);
+}
+.sigil-tokens input {
+  flex: 1;
+  min-width: 12ch;
+  font: inherit;
+  color: var(--grm-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 3px 2px;
+}
+.sigil-token {
+  display: inline-flex;
+  align-items: center;
+}
+.sigil-token .icon {
+  margin-left: -4px;
+  color: var(--grm-muted);
+}
+.sigil-suggest {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% - 22px);
+  left: 0;
+  right: 0;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  background: var(--grm-bg);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  box-shadow: 0 12px 30px -16px rgb(0 0 0 / 0.45);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sigil-suggest button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 2px;
+  border-radius: 999px;
   cursor: pointer;
 }
-.swatches button[aria-checked='true'] {
-  border-color: var(--grm-bg);
-  outline: 2px solid var(--grm-ink);
+.sigil-suggest li[aria-selected='true'] .sigil,
+.sigil-suggest button:hover .sigil {
+  border-color: var(--grm-accent);
+  color: var(--grm-ink);
 }
-.swatches .none {
-  background: linear-gradient(135deg, var(--grm-bg) 45%, var(--grm-ink) 45% 55%, var(--grm-bg) 55%);
+.sigil-input .hint {
+  margin: 0;
 }
-.sigil-edit footer {
-  margin-top: auto;
+
+/* Sigils en la barra lateral, la lista y la cuadrícula */
+.facet .sigil-mark {
+  margin-right: 8px;
+}
+.facet:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.sigil-mode {
+  margin: 0 0 6px;
+}
+.sigil-find {
+  width: 100%;
+  font: inherit;
+  font-size: var(--grm-small);
+  color: var(--grm-ink);
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  padding: 4px 8px;
+  margin-bottom: 6px;
+}
+.tile-sigils {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 2px;
+}
+.lrow .sig {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.lrow .sig .sigil {
+  min-width: 0;
+}
+.lrow .sig .more {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.bulk-sigil {
+  font: inherit;
+  font-size: var(--grm-small);
+  width: 18ch;
 }
 
 /* ─── Aviso ──────────────────────────────────────────────────────────────── */

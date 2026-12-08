@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { SigilGlyphSchema, PlatformIdSchema } from './domain'
+import { PlatformIdSchema } from './domain'
 import { ScribeUsageSchema } from './scribe'
 
 /**
@@ -31,8 +31,6 @@ export const OracleChangeSchema = z.object({
   itemIds: z.array(Id).min(1).max(10_000),
   /** Nombre del sigil (add_sigil y remove_sigil). Si no existe, add_sigil lo crea. */
   sigil: z.string().trim().max(40).nullable(),
-  /** Glifo para un sigil nuevo. */
-  glyph: SigilGlyphSchema.nullable(),
   field: OracleFieldSchema.nullable(),
   value: z.union([z.string().max(4000), z.number(), z.null()]),
 })

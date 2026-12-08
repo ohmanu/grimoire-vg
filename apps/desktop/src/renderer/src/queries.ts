@@ -67,13 +67,20 @@ export const useBulk = () =>
     onError: fail,
   })
 
-export const useSaveSigil = () =>
+/** Renombra un sigil (si el nombre ya es de otro, los funde). */
+export const useRenameSigil = () =>
   useMutation({
-    mutationFn: (v: { id: number | null; data: IpcInput<'sigils:create'> }) =>
-      v.id == null
-        ? call('sigils:create', v.data)
-        : call('sigils:update', { id: v.id, data: v.data }),
-    onSuccess: invalidateCollection,
+    mutationFn: (v: { id: number; name: string }) =>
+      call('sigils:update', { id: v.id, data: { name: v.name } }),
+    onSuccess: async (kept, v) => {
+      // Si se fundió con otro, el filtro pasa al que queda.
+      const { filters, setFilters } = useUi.getState()
+      if (kept.id !== v.id && filters.sigilIds.includes(v.id))
+        setFilters({
+          sigilIds: [...new Set(filters.sigilIds.map((s) => (s === v.id ? kept.id : s)))],
+        })
+      await invalidateCollection()
+    },
     onError: fail,
   })
 

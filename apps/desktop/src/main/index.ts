@@ -12,7 +12,7 @@ import {
   safeStorage,
   shell,
 } from 'electron'
-import { allMediaFiles, openDatabase, seedSample, seedSigils, type GrimoireDb } from '@grimoire/db'
+import { allMediaFiles, openDatabase, seedSample, type GrimoireDb } from '@grimoire/db'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
@@ -148,7 +148,6 @@ if (!app.requestSingleInstanceLock()) {
     const dataDir = resolveDataDir()
     db = openDatabase({ file: join(dataDir, 'grimoire.db') })
     if (isDev && process.env['GRIMOIRE_SEED'] !== '0') seedSample(db)
-    else seedSigils(db)
 
     const media = createMediaStore(join(dataDir, 'media'))
     // Las claves y las descargas a medias viven en la carpeta de usuario, no en la de datos portátil.

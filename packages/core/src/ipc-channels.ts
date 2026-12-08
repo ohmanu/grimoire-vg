@@ -14,7 +14,6 @@ export const IPC_CHANNEL_NAMES = [
   'items:delete',
   'items:bulk',
   'sigils:list',
-  'sigils:create',
   'sigils:update',
   'sigils:delete',
   'settings:get',

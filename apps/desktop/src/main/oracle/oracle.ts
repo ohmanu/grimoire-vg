@@ -9,7 +9,6 @@ import {
   PLATFORMS,
   PLAY_STATUS,
   REGIONS,
-  SIGIL_GLYPH_KEYS,
   type OracleChange,
   type OracleItemRef,
   type OracleReply,
@@ -47,7 +46,7 @@ En la carpeta de trabajo tienes:
   plataforma, region, edicion, año, generos, desarrolla, edita, status, completeness, condition,
   personalRating (1-10), playtimeH (horas), sigils (etiquetas), comprado, precio, acquiredFrom (dónde se compró),
   notes, imagenes (caras que tiene: front, back, spine…), añadido. Los campos vacíos no aparecen.
-- sigils.json: las etiquetas («sigils») que existen, con su glifo y cuántos ejemplares las llevan.
+- sigils.json: las etiquetas («sigils») que existen y cuántos ejemplares las llevan.
 - resumen.txt: cuántos ejemplares hay.
 
 Valores:
@@ -56,19 +55,19 @@ Valores:
 - completeness: ${COMPLETENESS.join(', ')} = precintado, completo, caja y juego, solo juego, código digital.
 - condition: ${CONDITIONS.join(', ')} = como nuevo, muy bueno, bueno, aceptable, gastado.
 - region: ${REGIONS.join(', ')}.
-- glifos de sigil: ${SIGIL_GLYPH_KEYS.join(', ')}.
 
 Cómo trabajar:
 1. Lee resumen.txt. Si la colección es pequeña, lee coleccion.jsonl entera con Read; si es grande, búscala
    con Grep (por ejemplo "plataforma":"ps2"). Cuenta con cuidado: la respuesta tiene que salir de los datos.
 2. Responde en "answer", en español, breve y directo, como quien conoce bien la colección. Puedes usar listas
    con guiones y **negritas**; nada más de Markdown (ni tablas ni títulos). No menciones ids, nombres de
-   campos ni claves internas (heart, backlog…): di «corazón», «pendiente»… Nombra los juegos por su título (y plataforma si hace falta), no por su id.
+   campos ni claves internas (backlog, cib…): di «pendiente», «completo»… Nombra los juegos por su título (y plataforma si hace falta), no por su id.
 3. En "itemIds" pon los ids de los ejemplares de los que hablas (los que cumplen la consulta), para que la app
    los enseñe. Si son más de 200, pon los 200 primeros y dilo.
 4. Si te pide cambiar algo, prepara los cambios en "changes" y en "answer" explica lo que propones: la app le
    enseñará la diferencia y solo se aplicará si la acepta. Nunca digas que ya está hecho.
-   - add_sigil / remove_sigil: "sigil" con el nombre; si no existe, add_sigil lo crea con "glyph".
+   - add_sigil / remove_sigil: "sigil" con el nombre (los sigils son etiquetas libres; si no existe,
+     add_sigil lo crea). Usa el nombre exacto de un sigil que ya exista si encaja.
    - set_field: "field" y "value" con uno de los valores de arriba (personalRating y playtimeH, números;
      notes, edition y acquiredFrom, texto; null para vaciar).
    Rellena siempre todas las claves de cada cambio, con null las que no apliquen.
@@ -91,12 +90,11 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['action', 'itemIds', 'sigil', 'glyph', 'field', 'value'],
+        required: ['action', 'itemIds', 'sigil', 'field', 'value'],
         properties: {
           action: { type: 'string', enum: ['add_sigil', 'remove_sigil', 'set_field'] },
           itemIds: { type: 'array', items: { type: 'integer' } },
           sigil: { type: ['string', 'null'] },
-          glyph: { type: ['string', 'null'], enum: [...SIGIL_GLYPH_KEYS, null] },
           field: {
             type: ['string', 'null'],
             enum: [

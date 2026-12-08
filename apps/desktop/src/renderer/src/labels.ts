@@ -54,7 +54,3 @@ export const MAKER_COLOR: Record<string, string> = {
 
 export const plural = (n: number, one: string, many: string) =>
   `${n.toLocaleString('es')} ${n === 1 ? one : many}`
-
-/** Color de un sigil mezclado con la tinta del tema: legible en claro y en oscuro. */
-export const sigilColor = (color: string | null | undefined) =>
-  color ? `color-mix(in oklab, ${color} 62%, var(--grm-ink))` : 'var(--grm-accent)'

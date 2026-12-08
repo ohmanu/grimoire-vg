@@ -9,7 +9,6 @@ import {
   addMedia,
   bulkUpdate,
   createItem,
-  createSigil,
   deleteItems,
   deleteMedia,
   deleteSigil,
@@ -98,7 +97,6 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
     'items:bulk': (input) => bulkUpdate(db, input),
 
     'sigils:list': () => listSigils(db),
-    'sigils:create': (data) => createSigil(db, data),
     'sigils:update': ({ id, data }) => updateSigil(db, id, data),
     'sigils:delete': (id) => {
       deleteSigil(db, id)

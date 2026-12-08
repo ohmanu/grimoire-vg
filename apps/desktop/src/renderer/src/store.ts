@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Completeness, ItemSort, PlatformId, PlayStatus, Region } from '@grimoire/core'
+import type {
+  Completeness,
+  ItemQuery,
+  ItemSort,
+  PlatformId,
+  PlayStatus,
+  Region,
+} from '@grimoire/core'
 import type { Origin, Rect } from './showcase-math'
 
 export type View = 'shelf' | 'grid' | 'list'
@@ -27,6 +34,8 @@ export interface Filters {
   search: string
   platforms: PlatformId[]
   sigilIds: number[]
+  /** all: con todos los sigils marcados; any: con alguno. */
+  sigilMode: 'all' | 'any'
   statuses: PlayStatus[]
   completeness: Completeness[]
   sort: ItemSort
@@ -101,10 +110,24 @@ export const EMPTY_FILTERS: Filters = {
   search: '',
   platforms: [],
   sigilIds: [],
+  sigilMode: 'all',
   statuses: [],
   completeness: [],
   sort: 'platform',
   desc: false,
+}
+
+/** La consulta de la colección para unos filtros (la misma en las vistas y en los recuentos). */
+export function queryOf(f: Filters, search: string): ItemQuery {
+  return {
+    sort: f.sort,
+    desc: f.desc,
+    ...(search && { search }),
+    ...(f.platforms.length && { platforms: f.platforms }),
+    ...(f.sigilIds.length && { sigilIds: f.sigilIds, sigilMode: f.sigilMode }),
+    ...(f.statuses.length && { statuses: f.statuses }),
+    ...(f.completeness.length && { completeness: f.completeness }),
+  }
 }
 
 export const activeFilterCount = (f: Filters) =>
@@ -148,7 +171,14 @@ export const useUi = create<UiState>()(
           return { filters: { ...s.filters, [key]: next } }
         }),
       clearFilters: () =>
-        set((s) => ({ filters: { ...EMPTY_FILTERS, sort: s.filters.sort, desc: s.filters.desc } })),
+        set((s) => ({
+          filters: {
+            ...EMPTY_FILTERS,
+            sort: s.filters.sort,
+            desc: s.filters.desc,
+            sigilMode: s.filters.sigilMode,
+          },
+        })),
       setPanel: (panel) => set({ panel, dirty: false }),
       setDirty: (dirty) => set({ dirty }),
       setSigilsOpen: (sigilsOpen) => set({ sigilsOpen }),
@@ -167,7 +197,12 @@ export const useUi = create<UiState>()(
     }),
     {
       name: 'grimoire.ui',
-      version: 1,
+      version: 2,
+      // Los filtros guardados de antes no tenían modo de sigils.
+      migrate: (old) => {
+        const o = (old ?? {}) as { filters?: Partial<Filters> }
+        return { ...o, filters: { ...EMPTY_FILTERS, ...o.filters } } as never
+      },
       partialize: (s) => ({
         view: s.view,
         density: s.density,

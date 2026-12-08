@@ -35,3 +35,43 @@ body {
     transition-duration: 1ms !important;
   }
 }
+
+/* Sigil: chip con el rombo de lacre. */
+.sigil {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  border: var(--grm-hairline);
+  border-radius: 999px;
+  background: var(--grm-card);
+  color: var(--grm-muted);
+  white-space: nowrap;
+  font-family: var(--grm-mono);
+}
+.sigil-sm {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11.5px;
+}
+.sigil-md {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--grm-ink);
+}
+.sigil-mark {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  background: var(--grm-accent);
+  transform: rotate(45deg);
+}
+.sigil-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sigil-count {
+  color: var(--grm-muted);
+  font-variant-numeric: tabular-nums;
+}

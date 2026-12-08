@@ -58,6 +58,8 @@ describe('migraciones', () => {
   })
 })
 
+const sigil = (name: string) => listSigils(db).find((s) => s.name === name)!
+
 describe('colección de ejemplo', () => {
   beforeEach(() => {
     seedSample(db)
@@ -66,12 +68,13 @@ describe('colección de ejemplo', () => {
   it('siembra 50 ejemplares y no duplica al repetir', () => {
     expect(statsSummary(db)).toEqual({ items: 50, games: 50, platforms: 12 })
     expect(seedSample(db)).toBe(0)
+    // Los sigils se crean al usarlos y se listan por orden alfabético.
     expect(listSigils(db).map((s) => s.name)).toEqual([
-      'Joya',
-      'Noche',
       'Coleccionista',
-      'Pendiente',
+      'Joya',
       'Jugando',
+      'Noche',
+      'Pendiente',
     ])
   })
 
@@ -101,11 +104,15 @@ describe('colección de ejemplo', () => {
     })
   })
 
-  it('filtra por plataforma y por todos los sigils pedidos', () => {
+  it('filtra por plataforma y por sigils, con todos o con alguno', () => {
     expect(listItems(db, { platforms: ['gc'] })).toHaveLength(5)
-    const [joya, noche] = listSigils(db)
-    const both = listItems(db, { sigilIds: [joya!.id, noche!.id] }).map((i) => i.title)
+    const joya = sigil('Joya')
+    const coleccionista = sigil('Coleccionista')
+    const both = listItems(db, { sigilIds: [joya.id, sigil('Noche').id] }).map((i) => i.title)
     expect(both.sort()).toEqual(['Bloodborne', 'Silent Hill 2', 'Silent Hill 3'])
+    const any = listItems(db, { sigilIds: [joya.id, coleccionista.id], sigilMode: 'any' })
+    expect(any).toHaveLength(joya.count + coleccionista.count - 1) // Ocarina tiene los dos
+    expect(listItems(db, { sigilIds: [joya.id, joya.id] })).toHaveLength(joya.count)
   })
 
   it('busca por texto con prefijos', () => {
@@ -167,11 +174,16 @@ describe('alta, edición y borrado', () => {
     expect(listItems(db, { search: 'II' }).map((i) => i.id)).toEqual([a])
   })
 
-  it('valida la entrada y rechaza sigils que no existen', () => {
+  it('valida la entrada y crea los sigils que no existen', () => {
     expect(() => createItem(db, { ...base, title: '  ' })).toThrow()
     expect(() => createItem(db, { ...base, personalRating: 11 })).toThrow()
     expect(() => createItem(db, { ...base, releaseDate: '2001-13' })).toThrow()
-    expect(() => createItem(db, { ...base, sigilIds: [12345] })).toThrow(/sigil/)
+    const id = createItem(db, { ...base, sigils: ['Terror', 'terrór', 'Rareza'] })
+    expect(getItem(db, id)!.sigils).toEqual(['Terror', 'Rareza'])
+    // Al editar, el mismo sigil con otras mayúsculas no crea otro.
+    updateItem(db, id, { ...base, sigils: ['TERROR'] })
+    expect(getItem(db, id)!.sigils).toEqual(['Terror'])
+    expect(listSigils(db).map((s) => s.name)).toEqual(['Rareza', 'Terror'])
     expect(() => updateItem(db, 77, base)).toThrow(/ya no existe/)
   })
 
@@ -207,13 +219,14 @@ describe('filtros, facetas y bloque', () => {
   })
 
   it('añade y quita sigils y cambia el estado en bloque', () => {
-    const [joya] = listSigils(db)
     const list = listItems(db, { platforms: ['gc'] }).map((i) => i.id)
-    expect(bulkUpdate(db, { ids: list, addSigils: [joya!.id], status: 'playing' })).toBe(5)
+    expect(bulkUpdate(db, { ids: list, addSigils: ['joya', 'Cubo'], status: 'playing' })).toBe(5)
+    const joya = sigil('Joya')
     const after = listItems(db, { platforms: ['gc'] })
-    expect(after.every((i) => i.sigilIds.includes(joya!.id) && i.status === 'playing')).toBe(true)
-    bulkUpdate(db, { ids: list, removeSigils: [joya!.id] })
-    expect(listItems(db, { platforms: ['gc'], sigilIds: [joya!.id] })).toEqual([])
+    expect(after.every((i) => i.sigilIds.includes(joya.id) && i.status === 'playing')).toBe(true)
+    expect(sigil('Cubo').count).toBe(5)
+    bulkUpdate(db, { ids: list, removeSigils: [joya.id] })
+    expect(listItems(db, { platforms: ['gc'], sigilIds: [joya.id] })).toEqual([])
   })
 
   it('el trofeo platino solo cabe en PS3, PS4 y PS5', () => {
@@ -235,10 +248,10 @@ describe('filtros, facetas y bloque', () => {
       for (let n = 0; n < 1950; n++)
         createItem(db, { title: `Juego ${n} de prueba`, platform: plats[n % plats.length]! })
     })()
-    const [joya] = listSigils(db)
+    const joya = sigil('Joya')
     listItems(db) // calienta la caché de sentencias
     const t0 = performance.now()
-    listItems(db, { platforms: ['ps2', 'gc'], sigilIds: [joya!.id] })
+    listItems(db, { platforms: ['ps2', 'gc'], sigilIds: [joya.id] })
     listItems(db, { search: 'prueba 12', sort: 'title' })
     const all = listItems(db, { sort: 'year', desc: true })
     const ms = (performance.now() - t0) / 3
@@ -248,16 +261,25 @@ describe('filtros, facetas y bloque', () => {
 })
 
 describe('sigils', () => {
-  it('crea, renombra, cuenta y borra (quitándolo de los ejemplares)', () => {
-    const s = createSigil(db, { name: ' Platino ', glyph: 'crown', color: '#aa8800' })
-    expect(s).toMatchObject({ name: 'Platino', glyph: 'crown' })
-    expect(() => createSigil(db, { name: 'Platino', glyph: 'star' })).toThrow(/Ya hay/)
-    expect(() => createSigil(db, { name: 'X', glyph: 'nope' as 'star' })).toThrow()
-    const id = createItem(db, { title: 'ICO', platform: 'ps2', sigilIds: [s.id] })
-    expect(listSigils(db).find((x) => x.id === s.id)?.count).toBe(1)
-    expect(updateSigil(db, s.id, { name: 'Oro', glyph: 'crown' }).name).toBe('Oro')
-    deleteSigil(db, s.id)
-    expect(getItem(db, id)!.sigilIds).toEqual([])
+  it('se crean por nombre, se renombran, se funden y se borran', () => {
+    const s = createSigil(db, { name: ' Platino ' })
+    expect(s.name).toBe('Platino')
+    // El mismo nombre sin mirar mayúsculas ni acentos es el mismo sigil.
+    expect(createSigil(db, { name: 'PLATINO' }).id).toBe(s.id)
+    expect(() => createSigil(db, { name: '   ' })).toThrow()
+    const a = createItem(db, { title: 'ICO', platform: 'ps2', sigils: ['Platino', 'Joya'] })
+    const b = createItem(db, { title: 'Rez', platform: 'ps2', sigils: ['Oro'] })
+    expect(sigil('Platino').count).toBe(1)
+    expect(updateSigil(db, s.id, { name: 'Platino PAL' }).name).toBe('Platino PAL')
+    // Renombrar a uno que ya existe los funde.
+    const oro = sigil('Oro')
+    expect(updateSigil(db, s.id, { name: 'oro' })).toEqual({ id: oro.id, name: 'Oro' })
+    expect(getItem(db, a)!.sigils).toEqual(['Joya', 'Oro'])
+    expect(sigil('Oro').count).toBe(2)
+    expect(listSigils(db).some((x) => x.id === s.id)).toBe(false)
+    deleteSigil(db, oro.id)
+    expect(getItem(db, b)!.sigils).toEqual([])
+    expect(() => updateSigil(db, 9999, { name: 'X' })).toThrow(/ya no existe/)
   })
 })
 

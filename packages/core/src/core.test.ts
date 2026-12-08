@@ -4,7 +4,7 @@ import {
   IPC_CHANNELS,
   IPC_CHANNEL_NAMES,
   ItemInputSchema,
-  SIGIL_GLYPH_KEYS,
+  sigilKey,
   ItemQuerySchema,
   PLATFORMS,
   defaultBoxFormat,
@@ -61,7 +61,7 @@ describe('dominio', () => {
   })
 
   it('la consulta de ejemplares valida y pone orden por defecto', () => {
-    expect(ItemQuerySchema.parse({})).toEqual({ sort: 'platform', desc: false })
+    expect(ItemQuerySchema.parse({})).toEqual({ sort: 'platform', desc: false, sigilMode: 'all' })
     expect(() => ItemQuerySchema.parse({ platforms: ['atari-jaguar'] })).toThrow()
   })
 })
@@ -97,7 +97,12 @@ describe('esquema de ejemplar', () => {
     expect(ItemInputSchema.safeParse({ ...ok, personalRating: 0 }).success).toBe(false)
     expect(ItemInputSchema.safeParse({ ...ok, platform: 'amiga-cd64' }).success).toBe(false)
   })
-  it('hay glifos de sigil suficientes y sin repetir', () => {
-    expect(new Set(SIGIL_GLYPH_KEYS).size).toBe(SIGIL_GLYPH_KEYS.length)
+  it('los sigils se comparan sin mayúsculas ni acentos (la ñ sí cuenta) y no se repiten', () => {
+    const ok = { title: 'ICO', platform: 'ps2' }
+    expect(sigilKey('  Fantasía   Épica ')).toBe('fantasia epica')
+    expect(sigilKey('Año')).not.toBe(sigilKey('Ano'))
+    const d = ItemInputSchema.parse({ ...ok, sigils: ['Joya', ' joya ', 'Noche', 'JÓYA'] })
+    expect(d.sigils).toEqual(['Joya', 'Noche'])
+    expect(ItemInputSchema.safeParse({ ...ok, sigils: ['  '] }).success).toBe(false)
   })
 })

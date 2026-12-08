@@ -1,18 +1,9 @@
 import type { PlatformId, PlayStatus } from '@grimoire/core'
 import type { GrimoireDb } from './client'
 import { createItem, statsSummary } from './repo'
-import { sigils } from './schema'
 
-/** Sigils iniciales. glyph es la clave del glifo SVG en @grimoire/ui. */
-export const DEFAULT_SIGILS = [
-  { name: 'Joya', glyph: 'star', color: '#6B4A33' },
-  { name: 'Noche', glyph: 'moon', color: '#3D3A4A' },
-  { name: 'Coleccionista', glyph: 'diamond', color: '#8A6D3B' },
-  { name: 'Pendiente', glyph: 'eye', color: '#7F8C79' },
-  { name: 'Jugando', glyph: 'flame', color: '#B4532A' },
-] as const
-
-type SigilName = (typeof DEFAULT_SIGILS)[number]['name']
+/** Sigils de la colección de ejemplo. */
+type SigilName = 'Joya' | 'Noche' | 'Coleccionista' | 'Pendiente' | 'Jugando'
 type SampleRow = [
   title: string,
   platform: PlatformId,
@@ -75,24 +66,9 @@ export const SAMPLE_COLLECTION: SampleRow[] = [
   ['Lumines', 'psp', 2005],
 ]
 
-export function seedSigils(db: GrimoireDb): void {
-  db.insert(sigils)
-    .values([...DEFAULT_SIGILS])
-    .onConflictDoNothing()
-    .run()
-}
-
 /** Siembra la colección de ejemplo solo si la BBDD está vacía. Devuelve cuántos ejemplares creó. */
 export function seedSample(db: GrimoireDb): number {
-  seedSigils(db)
   if (statsSummary(db).items > 0) return 0
-  const ids = new Map(
-    db
-      .select({ id: sigils.id, name: sigils.name })
-      .from(sigils)
-      .all()
-      .map((s) => [s.name, s.id]),
-  )
   for (const [title, platform, year, sg = [], status] of SAMPLE_COLLECTION) {
     createItem(db, {
       title,
@@ -100,7 +76,7 @@ export function seedSample(db: GrimoireDb): number {
       platform,
       year,
       ...(status && { status }),
-      sigilIds: sg.map((n) => ids.get(n)!).filter(Boolean),
+      sigils: sg,
     })
   }
   return SAMPLE_COLLECTION.length

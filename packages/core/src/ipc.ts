@@ -78,7 +78,8 @@ export const ipcContract = {
   'items:bulk': {
     input: z.object({
       ids: Ids,
-      addSigils: z.array(Id).max(64).optional(),
+      /** Sigils por nombre: los que no existen se crean. */
+      addSigils: z.array(z.string().max(80)).max(32).optional(),
       removeSigils: z.array(Id).max(64).optional(),
       status: PlayStatusSchema.optional(),
     }),
@@ -86,7 +87,7 @@ export const ipcContract = {
   },
 
   'sigils:list': { input: z.void(), output: z.array(SigilWithCountSchema) },
-  'sigils:create': { input: SigilInputSchema, output: SigilSchema },
+  /** Renombra un sigil; si el nombre ya es de otro, los funde y devuelve el que queda. */
   'sigils:update': {
     input: z.object({ id: Id, data: SigilInputSchema }),
     output: SigilSchema,

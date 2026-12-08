@@ -20,7 +20,7 @@ import { listenCoverProgress } from './covers'
 import { listenOracleProgress } from './oracle'
 import { SORT_LABEL, plural } from './labels'
 import { useItems, useSigils, useStats } from './queries'
-import { activeFilterCount, requestPanel, useUi } from './store'
+import { activeFilterCount, queryOf, requestPanel, useUi } from './store'
 
 export function App() {
   const searchRef = useRef<HTMLInputElement>(null)
@@ -36,18 +36,7 @@ export function App() {
 
   // La búsqueda va un paso por detrás del teclado: escribir nunca se bloquea.
   const search = useDeferredValue(filters.search.trim())
-  const query = useMemo<ItemQuery>(
-    () => ({
-      sort: filters.sort,
-      desc: filters.desc,
-      ...(search && { search }),
-      ...(filters.platforms.length && { platforms: filters.platforms }),
-      ...(filters.sigilIds.length && { sigilIds: filters.sigilIds }),
-      ...(filters.statuses.length && { statuses: filters.statuses }),
-      ...(filters.completeness.length && { completeness: filters.completeness }),
-    }),
-    [filters, search],
-  )
+  const query = useMemo<ItemQuery>(() => queryOf(filters, search), [filters, search])
   const items = useItems(query)
   const sigils = useSigils().data ?? []
   const stats = useStats().data

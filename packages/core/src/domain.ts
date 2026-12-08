@@ -15,25 +15,6 @@ export const PLAY_STATUS = [
 ] as const
 export const CONDITIONS = ['mint', 'very-good', 'good', 'fair', 'poor'] as const
 export const MEDIA_KINDS = ['front', 'back', 'spine', 'disc', 'manual', 'photo'] as const
-/** Claves de los glifos de sigil. El dibujo de cada uno vive en @grimoire/ui (un test lo comprueba). */
-export const SIGIL_GLYPH_KEYS = [
-  'star',
-  'moon',
-  'diamond',
-  'eye',
-  'flame',
-  'triangle',
-  'circle',
-  'square',
-  'cross',
-  'heart',
-  'crown',
-  'skull',
-  'key',
-  'bolt',
-  'leaf',
-  'hourglass',
-] as const
 export const BOX_FORMAT_IDS = BOX_FORMATS.map((f) => f.id) as [BoxFormatId, ...BoxFormatId[]]
 
 export const PlatformIdSchema = z.enum(PLATFORM_IDS)
@@ -50,7 +31,6 @@ export const statusesFor = (platform: string | null | undefined) =>
   PLAY_STATUS.filter((s) => s !== 'platinum' || hasPlatinum(platform))
 export const ConditionSchema = z.enum(CONDITIONS)
 export const MediaKindSchema = z.enum(MEDIA_KINDS)
-export const SigilGlyphSchema = z.enum(SIGIL_GLYPH_KEYS)
 export const BoxFormatIdSchema = z.enum(BOX_FORMAT_IDS)
 
 export type Region = z.infer<typeof RegionSchema>
@@ -58,7 +38,6 @@ export type Completeness = z.infer<typeof CompletenessSchema>
 export type PlayStatus = z.infer<typeof PlayStatusSchema>
 export type Condition = z.infer<typeof ConditionSchema>
 export type MediaKind = z.infer<typeof MediaKindSchema>
-export type SigilGlyphKey = z.infer<typeof SigilGlyphSchema>
 
 /** Número de registro visible de cada ejemplar: GRM-0042. */
 export function formatRegistry(n: number): string {
@@ -75,7 +54,6 @@ export function sortTitle(title: string): string {
 }
 
 const Id = z.number().int().positive()
-const HexColor = z.string().regex(/^#[0-9a-f]{6}$/i)
 /** Fecha parcial: 2003, 2003-11 o 2003-11-21. */
 const PartialDate = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/)
 /** Texto opcional: recorta espacios y guarda null si queda vacío. */
@@ -92,22 +70,49 @@ const textList = z
   .transform((l) => [...new Set(l)])
 const mm = z.number().positive().max(500).nullish().default(null)
 
+/**
+ * Sigils: las etiquetas de la colección, como en Grimoire. Se escriben en la ficha y, si no existen,
+ * se crean. «Fantasía» y «fantasia» son el mismo sigil: se comparan por su clave normalizada.
+ */
+export function sigilKey(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLocaleLowerCase('es')
+      // La ñ es una letra propia: se aparta antes de quitar los acentos.
+      .replace(/ñ/g, '')
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .replace(//g, 'ñ')
+  )
+}
+
+const SigilName = z
+  .string()
+  .transform((s) => s.trim().replace(/\s+/g, ' '))
+  .pipe(z.string().min(1, 'El sigil necesita un nombre').max(40, 'Nombre de sigil demasiado largo'))
+
+/** Lista de sigils de un ejemplar, por nombre: sin repetir (según la clave) y en el orden escrito. */
+export const SigilNamesSchema = z
+  .array(SigilName)
+  .max(32)
+  .default([])
+  .transform((l) => {
+    const seen = new Set<string>()
+    return l.filter((n) => !seen.has(sigilKey(n)) && !!seen.add(sigilKey(n)))
+  })
+
 export const SigilSchema = z.object({
   id: Id,
   name: z.string().min(1).max(40),
-  glyph: z.string().min(1).max(32),
-  color: HexColor.nullable(),
 })
 export type Sigil = z.infer<typeof SigilSchema>
 
 export const SigilWithCountSchema = SigilSchema.extend({ count: z.number().int() })
 export type SigilWithCount = z.infer<typeof SigilWithCountSchema>
 
-export const SigilInputSchema = z.object({
-  name: z.string().trim().min(1, 'El sigil necesita un nombre').max(40),
-  glyph: SigilGlyphSchema,
-  color: HexColor.nullish().default(null),
-})
+export const SigilInputSchema = z.object({ name: SigilName })
 export type SigilInput = z.input<typeof SigilInputSchema>
 
 export const MediaSchema = z.object({
@@ -152,6 +157,8 @@ export const ItemQuerySchema = z.object({
   search: z.string().max(200).optional(),
   platforms: z.array(PlatformIdSchema).max(64).optional(),
   sigilIds: z.array(Id).max(64).optional(),
+  /** all: el ejemplar tiene todos los sigils elegidos; any: basta con uno. */
+  sigilMode: z.enum(['all', 'any']).default('all'),
   statuses: z.array(PlayStatusSchema).optional(),
   completeness: z.array(CompletenessSchema).optional(),
   sort: ItemSortSchema.default('platform'),
@@ -201,11 +208,8 @@ export const ItemInputSchema = z.object({
   playtimeH: z.number().min(0).max(100_000).nullish().default(null),
   personalRating: z.number().int().min(1).max(10).nullish().default(null),
   notes: optText(4000),
-  sigilIds: z
-    .array(Id)
-    .max(64)
-    .default([])
-    .transform((l) => [...new Set(l)]),
+  /** Sigils por nombre: los que no existen se crean al guardar. */
+  sigils: SigilNamesSchema,
 })
 export type ItemInput = z.input<typeof ItemInputSchema>
 export type ItemData = z.output<typeof ItemInputSchema>

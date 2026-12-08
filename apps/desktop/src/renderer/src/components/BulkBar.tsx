@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { PLAY_STATUS, type PlayStatus } from '@grimoire/core'
 import { STATUS_LABEL, plural } from '../labels'
 import { useBulk, useDeleteItems, useSigils } from '../queries'
@@ -12,6 +13,7 @@ export function BulkBar() {
   const sigils = useSigils().data ?? []
   const bulk = useBulk()
   const del = useDeleteItems()
+  const [adding, setAdding] = useState('')
   if (!selection.length) return null
   const n = selection.length
 
@@ -23,21 +25,26 @@ export function BulkBar() {
       <b>{plural(n, 'seleccionado', 'seleccionados')}</b>
       <label className="sel">
         <span>Añadir sigil</span>
-        <select
-          value=""
-          onChange={(e) => {
-            const s = sigils.find((x) => x.id === Number(e.target.value))
-            if (s)
-              apply({ addSigils: [s.id] }, `${s.name} en ${plural(n, 'ejemplar', 'ejemplares')}`)
+        <input
+          className="bulk-sigil"
+          list="bulk-sigils"
+          value={adding}
+          maxLength={40}
+          placeholder="Añadir sigil… (Intro)"
+          onChange={(e) => setAdding(e.target.value)}
+          onKeyDown={(e) => {
+            const name = adding.trim()
+            if (e.key !== 'Enter' || !name) return
+            e.preventDefault()
+            setAdding('')
+            apply({ addSigils: [name] }, `${name} en ${plural(n, 'ejemplar', 'ejemplares')}`)
           }}
-        >
-          <option value="">Añadir sigil…</option>
+        />
+        <datalist id="bulk-sigils">
           {sigils.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
+            <option key={s.id} value={s.name} />
           ))}
-        </select>
+        </datalist>
       </label>
       <label className="sel">
         <span>Quitar sigil</span>

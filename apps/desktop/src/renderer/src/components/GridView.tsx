@@ -2,9 +2,8 @@ import { useMemo, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ItemSummary, SigilWithCount } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
-import { SigilIcon } from '@grimoire/ui'
+import { SigilMark } from '@grimoire/ui'
 import { useWidth } from '../hooks'
-import { sigilColor } from '../labels'
 import { useUi } from '../store'
 import { Cover } from './Cover'
 import { clickItem } from './selection'
@@ -74,19 +73,19 @@ export function GridView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
                       {platform(it.platform).short}
                       {it.year ? ` · ${it.year}` : ''}
                     </span>
-                    <span className="tile-sigils">
-                      {it.sigilIds.slice(0, 4).map((id) => {
-                        const s = sigilById.get(id)
-                        return s ? (
-                          <SigilIcon
-                            key={id}
-                            glyph={s.glyph}
-                            size={13}
-                            style={{ color: sigilColor(s.color) }}
-                          />
-                        ) : null
-                      })}
-                    </span>
+                    {it.sigilIds.length > 0 && (
+                      <span
+                        className="tile-sigils"
+                        title={it.sigilIds
+                          .map((id) => sigilById.get(id)?.name)
+                          .filter(Boolean)
+                          .join(' · ')}
+                      >
+                        {it.sigilIds.slice(0, 4).map((id) => (
+                          <SigilMark key={id} />
+                        ))}
+                      </span>
+                    )}
                   </span>
                 </button>
               ))}

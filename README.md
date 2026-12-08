@@ -111,8 +111,14 @@ pnpm smoke 9222 smoke.png
   normalizadas a JPEG en `media/` con su miniatura; los archivos que nadie usa se borran solos.
 - Vistas **Cuadrícula** (portadas a escala real, tamaño ajustable) y **Lista** (ordenable, selección
   múltiple para editar en bloque). Comparten filtros y orden.
-- Filtros por sigils (todos a la vez), plataforma, partida y completitud; búsqueda de texto completo.
-- **Sigils**: crear, renombrar, elegir glifo y color, borrar.
+- Filtros por sigils, plataforma, partida y completitud; búsqueda de texto completo.
+- **Sigils**: las etiquetas de la colección, como en Grimoire. Se escriben en la ficha y se pulsa Intro
+  (o coma), con autocompletado; si no existen se crean. «Fantasía» y «fantasia» son el mismo sigil (la ñ
+  sí cuenta). Todos llevan el mismo rombo de lacre.
+- En la barra lateral se combinan en modo **Todos** o **Alguno**; cada sigil enseña cuántos juegos
+  quedarían al marcarlo y los que darían cero se atenúan.
+- **Gestionar sigils**: renombrar, fundir (renombrar a un nombre que ya existe une los dos) y borrar.
+  En la selección múltiple se añaden escribiendo el nombre.
 
 Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+1`/`2`/`3`
 estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `←` `→` voltear la caja · `Esc`

@@ -19,7 +19,6 @@ const change = (c: Partial<OracleChange>): OracleChange => ({
   action: 'set_field',
   itemIds: [],
   sigil: null,
-  glyph: null,
   field: null,
   value: null,
   ...c,
@@ -55,7 +54,6 @@ describe('cambios del Oráculo', () => {
       change({
         action: 'add_sigil',
         sigil: 'Favoritos del Oráculo',
-        glyph: 'eye',
         itemIds: [a!.id],
       }),
     ]
@@ -73,9 +71,9 @@ describe('cambios del Oráculo', () => {
 
     expect(applyChanges(db, changes)).toBe(steps[0]!.rows.length || 1)
     const s = listSigils(db).find((x) => x.name === 'Favoritos del Oráculo')!
-    expect(s).toMatchObject({ glyph: 'eye', count: 1 })
+    expect(s).toMatchObject({ count: 1 })
     expect(getItem(db, a!.id)).toMatchObject({ personalRating: 9 })
-    expect(getItem(db, a!.id)!.sigilIds).toContain(s.id)
+    expect(getItem(db, a!.id)!.sigils).toContain('Favoritos del Oráculo')
     // El resto de la ficha sigue igual.
     expect(getItem(db, a!.id)!.title).toBe(a!.title)
     // Aplicarlo otra vez no cambia nada.
@@ -125,7 +123,6 @@ describe('Oráculo', () => {
                 action: 'add_sigil',
                 itemIds: [items[0]!.id],
                 sigil: 'Zelda',
-                glyph: 'triangle',
                 field: null,
                 value: null,
               },
@@ -133,7 +130,6 @@ describe('Oráculo', () => {
                 action: 'set_field',
                 itemIds: [items[1]!.id],
                 sigil: null,
-                glyph: null,
                 field: 'condition',
                 value: 'roto',
               },
