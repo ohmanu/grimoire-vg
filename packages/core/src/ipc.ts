@@ -21,6 +21,7 @@ import {
   type ScribeProgress,
 } from './scribe'
 import { CoverRequestSchema, CoverResultSchema } from './covers'
+import { OracleApplySchema, OracleReplySchema, OracleRequestSchema } from './oracle'
 import {
   BoxFormatOverridesSchema,
   FacetsSchema,
@@ -131,6 +132,11 @@ export const ipcContract = {
   'scribe:cancel': { input: z.string().max(40), output: z.boolean() },
   'scribe:usage': { input: z.void(), output: ScribeTotalsSchema },
   'scribe:status': { input: z.void(), output: ScribeStatusSchema },
+
+  /** Oráculo: una pregunta sobre la colección (progreso por scribe:progress, cancelar con scribe:cancel). */
+  'oracle:ask': { input: OracleRequestSchema, output: OracleReplySchema },
+  /** Aplica los cambios que propuso el Oráculo y aceptaste. Devuelve los ejemplares tocados. */
+  'oracle:apply': { input: OracleApplySchema, output: z.number().int() },
 } as const
 
 export type IpcContract = typeof ipcContract

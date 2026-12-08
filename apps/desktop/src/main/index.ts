@@ -17,6 +17,8 @@ import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
 import { createCoverFinder } from './covers/finder'
+import { collectionSnapshot, itemRefs, previewChanges } from './oracle/changes'
+import { createOracle } from './oracle/oracle'
 import { createTempStore, type TempStore } from './metadata/http'
 import { createMetaService } from './metadata/service'
 import { createSecretStore } from './secrets'
@@ -201,9 +203,19 @@ if (!app.requestSingleInstanceLock()) {
           new Uint8Array(nativeImage.createFromBuffer(Buffer.from(b)).crop(r).toJPEG(92)),
       },
     })
+    // Oráculo: Claude lee una copia de la colección; los cambios vuelven como propuesta.
+    const library = db
+    const oracle = createOracle({
+      run: claude,
+      workDir: scribeDir,
+      snapshot: () => collectionSnapshot(library),
+      refs: (ids) => itemRefs(library, ids),
+      preview: (changes) => previewChanges(library, changes),
+    })
     const scribeJobs = createScribeJobs({
       scribe,
       covers,
+      oracle,
       log: createUsageLog(join(app.getPath('userData'), 'escriba-uso.jsonl')),
       send: (p) => win?.webContents.send('scribe:progress', p),
     })

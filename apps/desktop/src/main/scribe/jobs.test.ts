@@ -45,7 +45,7 @@ describe('trabajos del Escriba', () => {
         ms: 1,
       })),
     }
-    const jobs = createScribeJobs({ scribe, covers, log, send })
+    const jobs = createScribeJobs({ scribe, covers, oracle: { ask: vi.fn() }, log, send })
     await jobs.analyze({ jobId: 'j1', name: 'balda.jpg', jpeg, platform: null, region: null })
     expect(log.entries).toMatchObject([{ file: 'balda.jpg', ok: true, usage }])
     expect(send).toHaveBeenCalledWith({ jobId: 'j1', step: 'Mirando la foto' })

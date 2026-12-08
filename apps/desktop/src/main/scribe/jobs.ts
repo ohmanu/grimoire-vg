@@ -4,6 +4,8 @@ import {
   ScribeLogEntrySchema,
   type CoverRequest,
   type CoverResult,
+  type OracleReply,
+  type OracleRequest,
   totalTokens,
   type ScribeLogEntry,
   type ScribeProgress,
@@ -12,6 +14,7 @@ import {
   type ScribeTotals,
 } from '@grimoire/core'
 import type { CoverFinder } from '../covers/finder'
+import type { Oracle } from '../oracle/oracle'
 import type { Scribe } from './report'
 
 /** Registro de uso: una línea JSON por pregunta a Claude (fotos, carátulas y tokens), en la carpeta de usuario. */
@@ -66,6 +69,8 @@ export interface ScribeJobs {
   analyze(req: ScribeRequest & { jpeg: Uint8Array }): Promise<ScribeResult>
   /** Busca las carátulas de un juego con Claude en la web. */
   covers(req: CoverRequest): Promise<CoverResult>
+  /** Una pregunta al Oráculo sobre la colección. */
+  oracle(req: OracleRequest): Promise<OracleReply>
   cancel(jobId: string): boolean
   usage(): Promise<ScribeTotals>
 }
@@ -74,6 +79,7 @@ export interface ScribeJobs {
 export function createScribeJobs(deps: {
   scribe: Scribe
   covers: CoverFinder
+  oracle: Oracle
   log: UsageLog
   send(p: ScribeProgress): void
 }): ScribeJobs {
@@ -123,6 +129,23 @@ export function createScribeJobs(deps: {
         (r) => ({
           file: `Carátulas · ${req.title}`.slice(0, 300),
           detections: Object.values(r.images).filter(Boolean).length,
+        }),
+      ),
+    oracle: (req) =>
+      job(
+        req.jobId,
+        'Esa pregunta ya está en marcha',
+        (signal, onStep) =>
+          deps.oracle.ask({
+            jobId: req.jobId,
+            question: req.question,
+            history: req.history ?? [],
+            signal,
+            onStep,
+          }),
+        (r) => ({
+          file: `Oráculo · ${req.question}`.slice(0, 300),
+          detections: r.items.length,
         }),
       ),
     cancel(jobId) {

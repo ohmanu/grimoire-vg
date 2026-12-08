@@ -32,6 +32,20 @@ pnpm smoke 9222 smoke.png
 
 ## Qué hace ya
 
+### Fase 6: Oráculo
+
+- **Oráculo** (barra superior): pregúntale a tu colección en lenguaje natural («¿cuántos juegos de PS2
+  tengo sin empezar?», «¿qué juegos no tienen contraportada?») o pídele cambios («pon el sigil Favoritos a
+  los que tienen un 9 o más», «marca como terminados los Zelda»).
+- Claude Code (con tu suscripción) lee una copia de solo lectura de la colección en una carpeta vacía,
+  solo con las herramientas de leer y buscar archivos, y responde con los juegos de los que habla: cada uno
+  abre su ficha, y «Seleccionar» los deja listos para editarlos juntos.
+- Los cambios vuelven como **propuesta** con la diferencia ejemplar a ejemplar (antes → después). No se
+  toca nada hasta que pulsas **Aplicar**, y entonces se valida todo otra vez y se aplica en una sola
+  transacción. Puede poner y quitar sigils (y crearlos), y cambiar partida, completitud, estado, nota,
+  región, edición, horas, tienda y notas; no borra, no da de alta ni cambia títulos o plataformas.
+- La conversación se guarda entre sesiones; cada pregunta apunta sus tokens en `escriba-uso.jsonl`.
+
 ### Fase 5: Escriba
 
 - **Escriba** (barra superior): suelta fotos de tus estanterías (o elígelas). Cada foto se reduce en

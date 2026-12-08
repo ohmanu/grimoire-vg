@@ -27,6 +27,7 @@ import {
   type GrimoireDb,
 } from '@grimoire/db'
 import type { MediaStore } from './media'
+import { applyChanges } from './oracle/changes'
 import type { TempStore } from './metadata/http'
 import type { MetaService } from './metadata/service'
 import type { ScribeJobs } from './scribe/jobs'
@@ -137,5 +138,8 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
     'scribe:cancel': (jobId) => deps.scribe.cancel(jobId),
     'scribe:usage': () => deps.scribe.usage(),
     'scribe:status': () => deps.scribe.status(),
+
+    'oracle:ask': (req) => deps.scribe.oracle(req),
+    'oracle:apply': (changes) => applyChanges(db, changes),
   }
 }

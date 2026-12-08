@@ -223,6 +223,7 @@ export function stepOf(line: StreamLine, readStep = 'Mirando la foto'): string |
   for (const b of line.message?.content ?? []) {
     if (b.type !== 'tool_use') continue
     if (b.name === 'Read') return readStep
+    if (b.name === 'Grep' || b.name === 'Glob') return 'Buscando en tu colección'
     if (b.name === 'WebSearch' && typeof b.input?.['query'] === 'string')
       return `Buscando «${b.input['query']}» en la web`
     if (b.name === 'WebFetch') return 'Leyendo una página'
@@ -283,7 +284,7 @@ export async function askClaude(o: {
   prompt: string
   system: string
   schema: object
-  tools: readonly ('Read' | 'WebSearch' | 'WebFetch')[]
+  tools: readonly ('Read' | 'Grep' | 'Glob' | 'WebSearch' | 'WebFetch')[]
   effort: 'low' | 'medium' | 'high'
   timeoutMs: number
   signal?: AbortSignal | undefined

@@ -1784,3 +1784,147 @@ select,
   outline: 2px solid var(--grm-accent);
   outline-offset: 2px;
 }
+
+/* ─── Oráculo ────────────────────────────────────────────────────────────── */
+.oracle .panel-head .row {
+  gap: var(--grm-space-2);
+}
+.btn.small {
+  font-size: var(--grm-small);
+  padding: 3px 10px;
+}
+.oracle-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grm-space-3);
+}
+.oracle-empty {
+  display: grid;
+  gap: var(--grm-space-3);
+  margin-top: var(--grm-space-2);
+}
+.oracle-empty p {
+  margin: 0;
+}
+.oracle-suggest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.oracle-suggest .chip {
+  text-align: left;
+  padding: 5px 12px;
+}
+.oracle-msg p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.oracle-user {
+  align-self: flex-end;
+  max-width: 85%;
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: 10px 10px 2px 10px;
+  padding: 8px 12px;
+}
+.oracle-reply {
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+}
+.oracle-reply[data-error] .oracle-text {
+  color: var(--grm-signal-r);
+}
+.oracle-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.oracle-items .chip {
+  padding: 3px 10px;
+  max-width: 100%;
+}
+.oracle-items .chip .muted {
+  font-size: 11px;
+}
+.oracle-proposal {
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  background: var(--grm-card);
+  padding: 10px 12px;
+  display: grid;
+  gap: 10px;
+  font-size: var(--grm-small);
+}
+.oracle-step ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  display: grid;
+  gap: 2px;
+}
+.oracle-step li {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.oracle-step li .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.oracle-step .diff {
+  margin-left: auto;
+  white-space: nowrap;
+  padding-left: 8px;
+}
+.oracle-step .diff s {
+  color: var(--grm-muted);
+}
+.oracle-actions {
+  gap: var(--grm-space-2);
+  align-items: center;
+}
+.oracle-actions .ok {
+  color: var(--grm-calm);
+}
+.oracle-thinking {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--grm-small);
+}
+.oracle-thinking .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--grm-accent);
+  animation: oracle-pulse 1.2s ease-in-out infinite;
+}
+@keyframes oracle-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.oracle-input {
+  align-items: flex-end;
+}
+.oracle-input textarea {
+  flex: 1;
+  font: inherit;
+  color: var(--grm-ink);
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+  padding: 6px 8px;
+  resize: none;
+}
+.oracle-input textarea:focus-visible {
+  outline: 1px solid var(--grm-accent);
+}

@@ -35,6 +35,8 @@ export const IPC_CHANNEL_NAMES = [
   'scribe:cancel',
   'scribe:usage',
   'scribe:status',
+  'oracle:ask',
+  'oracle:apply',
 ] as const
 
 /** Eventos que el proceso principal empuja a la interfaz. */

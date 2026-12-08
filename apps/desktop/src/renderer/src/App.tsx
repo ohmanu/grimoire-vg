@@ -14,8 +14,10 @@ import { SigilManager } from './components/SigilManager'
 import { TopBar } from './components/TopBar'
 import { WallPanel } from './components/WallPanel'
 import { ScribePanel } from './components/ScribePanel'
+import { OraclePanel } from './components/OraclePanel'
 import { listenScribeProgress } from './scribe'
 import { listenCoverProgress } from './covers'
+import { listenOracleProgress } from './oracle'
 import { SORT_LABEL, plural } from './labels'
 import { useItems, useSigils, useStats } from './queries'
 import { activeFilterCount, requestPanel, useUi } from './store'
@@ -53,6 +55,7 @@ export function App() {
 
   useEffect(() => listenScribeProgress(), [])
   useEffect(() => listenCoverProgress(), [])
+  useEffect(() => listenOracleProgress(), [])
   const theme = useUi((s) => s.theme)
   useEffect(() => {
     if (theme) document.documentElement.dataset['theme'] = theme
@@ -182,7 +185,9 @@ export function App() {
           <div className="empty-state">
             <Mark size={72} />
             <h2>Tu grimorio está vacío</h2>
-            <p className="muted">Registra tu primer juego. Las fotos con IA llegan en la fase 5.</p>
+            <p className="muted">
+              Registra tu primer juego a mano, o suelta fotos de tus estanterías en el Escriba.
+            </p>
             <button
               type="button"
               className="btn primary"
@@ -210,6 +215,7 @@ export function App() {
       <ItemPanel />
       <WallPanel />
       <ScribePanel />
+      <OraclePanel />
       <SigilManager />
       <SettingsDialog />
       <ConfirmDialog />

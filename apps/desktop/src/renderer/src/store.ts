@@ -10,6 +10,7 @@ export type Panel =
   | { mode: 'new'; draft?: Draft }
   | { mode: 'wall' }
   | { mode: 'scribe' }
+  | { mode: 'oracle' }
 
 /** Alta que llega rellena desde fuera (la bandeja del Escriba). */
 export interface Draft {

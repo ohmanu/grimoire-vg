@@ -64,6 +64,14 @@ export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searc
       >
         Escriba
       </button>
+      <button
+        type="button"
+        className="btn ghost"
+        title="Pregúntale a tu colección o pídele cambios"
+        onClick={() => requestPanel({ mode: 'oracle' })}
+      >
+        Oráculo
+      </button>
       <button type="button" className="btn primary" onClick={() => requestPanel({ mode: 'new' })}>
         + Añadir
       </button>
