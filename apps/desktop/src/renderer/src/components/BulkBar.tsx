@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { PLAY_STATUS, type PlayStatus } from '@grimoire/core'
+import { coversInBackground } from '../covers'
 import { STATUS_LABEL, plural } from '../labels'
-import { useBulk, useDeleteItems, useSigils } from '../queries'
+import { useBulk, useDeleteItems, useScribeStatus, useSigils } from '../queries'
 import { useUi } from '../store'
 
-/** Acciones sobre la selección: sigils, estado de partida y borrado. */
+/** Acciones sobre la selección: sigils, estado de partida, completar con Claude y borrado. */
 export function BulkBar() {
   const selection = useUi((s) => s.selection)
   const setSelection = useUi((s) => s.setSelection)
@@ -13,6 +14,7 @@ export function BulkBar() {
   const sigils = useSigils().data ?? []
   const bulk = useBulk()
   const del = useDeleteItems()
+  const claude = useScribeStatus().data
   const [adding, setAdding] = useState('')
   if (!selection.length) return null
   const n = selection.length
@@ -80,6 +82,27 @@ export function BulkBar() {
           ))}
         </select>
       </label>
+      {claude?.loggedIn && (
+        <button
+          type="button"
+          className="btn"
+          title="Claude busca las carátulas que faltan y completa sigils y ficha, de uno en uno"
+          onClick={() =>
+            ask({
+              title: `¿Completar ${plural(n, 'ejemplar', 'ejemplares')} con Claude?`,
+              message:
+                'Claude busca, de uno en uno, las carátulas que faltan y rellena sigils y datos vacíos. No cambia lo que ya tienen. Gasta tokens de tu plan.',
+              confirmLabel: 'Completar',
+              onConfirm: () => {
+                for (const id of selection) coversInBackground(id)
+                notify(`Claude completará ${plural(n, 'ejemplar', 'ejemplares')}`)
+              },
+            })
+          }
+        >
+          Completar con Claude
+        </button>
+      )}
       <button
         type="button"
         className="btn danger"

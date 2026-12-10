@@ -5,6 +5,12 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio. App de escritorio (
 - Propuesta de diseño, arquitectura, stack y plan: [docs/PROPUESTA.md](docs/PROPUESTA.md)
 - Propuesta de marca interactiva: [docs/design/grimoire-vg-propuesta.html](docs/design/grimoire-vg-propuesta.html)
 
+## Instalar
+
+Descarga `Grimoire.vg-1.0.0-setup.exe` de la versión publicada y ejecútalo. El instalador no está
+firmado, así que Windows puede avisar con SmartScreen («Más información» › «Ejecutar de todas formas»).
+Los datos se guardan en `%APPDATA%/Grimoire.vg`. Novedades de cada versión: [CHANGELOG.md](CHANGELOG.md).
+
 ## Requisitos
 
 - Node 24 o superior

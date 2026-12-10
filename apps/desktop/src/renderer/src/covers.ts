@@ -12,6 +12,7 @@ import {
 } from '@grimoire/core'
 import { call } from './api'
 import { importTempImages, queryClient } from './queries'
+import { looksEnglish } from './lang'
 import { useUi } from './store'
 
 /**
@@ -110,7 +111,8 @@ const FIELD_LABEL = {
 
 /**
  * Lo que trae Claude para la ficha, sobre la ficha actual: solo rellena lo que está vacío (nunca
- * pisa lo que ya escribiste) y añade los sigils que faltan. Devuelve null si no cambia nada.
+ * pisa lo que ya escribiste) y añade los sigils que faltan. La excepción es el resumen en inglés
+ * (el de IGDB), que se cambia por el de Claude en español. Devuelve null si no cambia nada.
  */
 export function mergeDetails(
   item: ItemDetail,
@@ -123,7 +125,13 @@ export function mergeDetails(
     const next = d[k]
     const empty = cur == null || cur === '' || (Array.isArray(cur) && !cur.length)
     const has = next != null && next !== '' && !(Array.isArray(next) && !next.length)
-    if (empty && has) {
+    const english =
+      k === 'summary' &&
+      typeof cur === 'string' &&
+      typeof next === 'string' &&
+      looksEnglish(cur) &&
+      !looksEnglish(next)
+    if ((empty || english) && has) {
       Object.assign(input, { [k]: next })
       filled.push(FIELD_LABEL[k])
     }

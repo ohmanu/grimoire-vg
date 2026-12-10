@@ -1,7 +1,7 @@
 {
   "name": "@grimoire/desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Grimoire.vg — tu biblioteca de videojuegos registrada en tiempo y espacio.",
   "author": "ohmanu",
   "type": "module",

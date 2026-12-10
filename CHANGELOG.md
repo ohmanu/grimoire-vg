@@ -1,0 +1,45 @@
+# Cambios
+
+## 1.0.0 — primera versión
+
+Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escritorio para Windows.
+
+**Colección**
+
+- Alta, edición y borrado de juegos, con portada, contraportada y lomo.
+- Vistas **Estantería**, **Cuadrícula** y **Lista**, con los mismos filtros, orden y búsqueda.
+- **Sigils**: las etiquetas de la colección, combinables en modo Todos o Alguno.
+- Edición en bloque: sigils, partida, borrado y **Completar con Claude**.
+- Partida con **Trofeo platino** para PS3, PS4 y PS5.
+
+**Estantería String® Pocket**
+
+- Módulos a escala real, con ganchos y travesaños, que se recolocan según el ancho de la ventana.
+- Baldas automáticas módulo a módulo y colores de rack, balda y pared.
+- Lomos por defecto con los colores reales de cada plataforma y sombras del sol.
+- La caja sale de la balda y gira en 3D; «Ver ficha» abre el detalle.
+
+**Claude** (con tu suscripción, a través de Claude Code)
+
+- **Escriba**: reconoce los juegos de una foto de tu estantería y los deja en una bandeja de revisión.
+- **Carátulas**: busca en internet la portada, la contraportada y el lomo de tu edición y región, y
+  completa sigils, resumen en español y ficha.
+- **Oráculo**: pregúntale a tu colección o pídele cambios, que se aplican solo si los apruebas.
+
+**Portabilidad**
+
+- Copias `.grimoire`, copia automática diaria, exportar, importar y restaurar.
+- Doble clic en un `.grimoire` para abrirlo con la app.
+
+**Novedades de última hora**
+
+- La ficha ya no pierde lo que estás escribiendo cuando Claude la completa por detrás.
+- En un alta, el resumen en inglés de IGDB se sustituye por el de Claude en español.
+- Logo nuevo: 3 × 3 bloques de guardado en rojo.
+
+**Notas**
+
+- El instalador no está firmado: Windows puede avisar con SmartScreen («Más información» › «Ejecutar
+  de todas formas»).
+- La versión instalada empieza vacía. Para llevarte una colección, usa **Configuración › Colección ›
+  Exportar** donde la tengas y **Importar** en la instalada (o doble clic en el `.grimoire`).

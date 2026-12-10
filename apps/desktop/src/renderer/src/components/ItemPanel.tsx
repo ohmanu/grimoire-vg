@@ -209,11 +209,11 @@ export function ItemPanel() {
       </aside>
     )
   const detail = q.data ?? null
-  // La clave reinicia el formulario al cambiar de ejemplar o al guardarse fuera (p. ej. en bloque).
+  // La clave reinicia el formulario al cambiar de ejemplar; los cambios de fuera se mezclan dentro.
   const draft = panel.mode === 'new' ? (panel.draft ?? null) : null
   return (
     <ItemForm
-      key={detail ? `${detail.id}:${detail.updatedAt}` : `new:${JSON.stringify(draft)}`}
+      key={detail ? `item:${detail.id}` : `new:${JSON.stringify(draft)}`}
       detail={detail}
       draft={draft}
     />
@@ -222,19 +222,35 @@ export function ItemPanel() {
 
 let lastPlatform: PlatformId = 'ps2'
 
+/** Mezcla lo que llega de fuera con lo que se está editando: gana lo tocado a mano. */
+function mergeForm(was: Form, cur: Form, next: Form): Form {
+  const out = { ...next }
+  for (const k of Object.keys(next) as (keyof Form)[]) {
+    if (JSON.stringify(cur[k]) !== JSON.stringify(was[k]))
+      (out as Record<keyof Form, unknown>)[k] = cur[k]
+  }
+  return out
+}
+
 function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft | null }) {
   const initial = useMemo(
     () => (draft && !detail ? draftForm(draft, null) : toForm(detail, lastPlatform)),
     [detail, draft],
   )
   const [f, setF] = useState<Form>(initial)
-  // Si la ficha cambia por fuera (p. ej. la rellena Claude) y no habías tocado nada, se recarga.
+  // Si la ficha cambia por fuera (la rellena Claude, se edita en bloque…), cada campo que no
+  // habías tocado toma el valor nuevo y los que estabas editando se quedan como los dejaste.
   const shown = useRef(initial)
+  // Tras guardar, la ficha que vuelve de la BBDD es la buena (normalizada): se toma entera.
+  const adopt = useRef(false)
   useEffect(() => {
     const was = shown.current
     shown.current = initial
-    if (was !== initial)
-      setF((cur) => (JSON.stringify(cur) === JSON.stringify(was) ? initial : cur))
+    if (was === initial) return
+    if (adopt.current) {
+      adopt.current = false
+      setF(initial)
+    } else setF((cur) => mergeForm(was, cur, initial))
   }, [initial])
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const setDirty = useUi((s) => s.setDirty)
@@ -320,6 +336,7 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
       { id: detail?.id ?? null, data: input },
       {
         onSuccess: async (item) => {
+          if (detail) adopt.current = true
           notify(detail ? 'Guardado' : `${item.registry} · ${item.title} añadido`)
           setDirty(false)
           if (!detail && Object.keys(pending).length)
