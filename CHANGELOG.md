@@ -38,6 +38,10 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Logo nuevo: 3 × 3 bloques de guardado en rojo.
 - PS1: la caja doble lleva la franja negra de 7 mm en el lomo, y la caja (doble o normal) la decide el
   lomo, no el número de discos.
+- La ficha se abre para leer, con la portada grande, y se edita con «Editar»; al editar, las carátulas
+  van al final y el lomo tiene la altura de las carátulas.
+- Filtros en el orden plataforma, partida, completitud y sigils.
+- En la cuadrícula, un clic abre la ficha directamente.
 
 **Notas**
 

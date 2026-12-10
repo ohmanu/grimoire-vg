@@ -62,8 +62,6 @@ export function Sidebar() {
         )}
       </div>
 
-      <SigilFilter filters={filters} onManage={() => openSigils(true)} />
-
       <section>
         <h2>Plataformas</h2>
         <ul>
@@ -115,6 +113,8 @@ export function Sidebar() {
           </ul>
         </section>
       )}
+
+      <SigilFilter filters={filters} onManage={() => openSigils(true)} />
     </aside>
   )
 }

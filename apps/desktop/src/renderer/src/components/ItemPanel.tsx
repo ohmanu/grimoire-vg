@@ -5,6 +5,7 @@ import {
   CONDITIONS,
   ItemInputSchema,
   PLATFORMS,
+  boxFormat as boxFormatById,
   hasPlatinum,
   statusesFor,
   REGIONS,
@@ -32,6 +33,9 @@ import { call } from '../api'
 import { requestPanel, useUi, type Draft } from '../store'
 import { useScribe } from '../scribe'
 import { cancelCovers, coversInBackground, faceList, useCovers } from '../covers'
+import { platform as platformOf } from '@grimoire/core/platforms'
+import { SigilMark } from '@grimoire/ui'
+import { Cover } from './Cover'
 import { SigilInput } from './SigilInput'
 import { MetaSearch } from './MetaSearch'
 import { showBox } from './selection'
@@ -238,6 +242,8 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
     [detail, draft],
   )
   const [f, setF] = useState<Form>(initial)
+  // Un ejemplar guardado se abre para leer; el alta, directamente para editar.
+  const [editing, setEditing] = useState(!detail)
   // Si la ficha cambia por fuera (la rellena Claude, se edita en bloque…), cada campo que no
   // habías tocado toma el valor nuevo y los que estabas editando se quedan como los dejaste.
   const shown = useRef(initial)
@@ -336,7 +342,10 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
       { id: detail?.id ?? null, data: input },
       {
         onSuccess: async (item) => {
-          if (detail) adopt.current = true
+          if (detail) {
+            adopt.current = true
+            setEditing(false)
+          }
           notify(detail ? 'Guardado' : `${item.registry} · ${item.title} añadido`)
           setDirty(false)
           if (!detail && Object.keys(pending).length)
@@ -397,6 +406,9 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
       </select>
     </Field>
   )
+
+  if (detail && !editing)
+    return <ItemRead detail={detail} onEdit={() => setEditing(true)} onRemove={remove} />
 
   return (
     <aside className="panel" aria-label={detail ? `Ficha de ${detail.title}` : 'Nuevo ejemplar'}>
@@ -463,23 +475,16 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
             </p>
           )}
 
-          {detail ? (
-            <>
-              <Images detail={detail} />
-              <CoverSearch detail={detail} />
-            </>
-          ) : (
-            Object.keys(pending).length > 0 && (
-              <PendingImages
-                pending={pending}
-                onRemove={(k) =>
-                  setPending((p) => {
-                    const { [k]: _gone, ...rest } = p
-                    return rest
-                  })
-                }
-              />
-            )
+          {!detail && Object.keys(pending).length > 0 && (
+            <PendingImages
+              pending={pending}
+              onRemove={(k) =>
+                setPending((p) => {
+                  const { [k]: _gone, ...rest } = p
+                  return rest
+                })
+              }
+            />
           )}
 
           <Group title="Ejemplar">
@@ -607,6 +612,14 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
           </Group>
 
           {detail && (
+            <fieldset className="group">
+              <legend>Carátulas</legend>
+              <Images detail={detail} />
+              <CoverSearch detail={detail} />
+            </fieldset>
+          )}
+
+          {detail && (
             <p className="stamp">
               Registrado el {new Date(detail.createdAt).toLocaleDateString('es')} · modificado el{' '}
               {new Date(detail.updatedAt).toLocaleDateString('es')}
@@ -621,6 +634,19 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
             </button>
           )}
           <span className="grow" />
+          {detail && (
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setF(initial)
+                setErrors({})
+                setEditing(false)
+              }}
+            >
+              {dirty ? 'Descartar' : 'Volver'}
+            </button>
+          )}
           <span className="kbd">Ctrl+S</span>
           <button
             type="submit"
@@ -631,6 +657,189 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
           </button>
         </footer>
       </form>
+    </aside>
+  )
+}
+
+/** La ficha para leer: la portada, el título y lo que se sabe del ejemplar, sin campos. */
+function ItemRead({
+  detail: d,
+  onEdit,
+  onRemove,
+}: {
+  detail: ItemDetail
+  onEdit: () => void
+  onRemove: () => void
+}) {
+  const fmt = (d.boxFormatId && boxFormatById(d.boxFormatId)) || defaultBoxFormat(d.platform)
+  const w = d.widthMm ?? fmt?.widthMm ?? 135
+  const h = d.heightMm ?? fmt?.heightMm ?? 190
+  const front = d.media.find((m) => m.kind === 'front')?.file ?? null
+  const p = platformOf(d.platform)
+  const price =
+    d.acquiredPriceCents != null
+      ? (d.acquiredPriceCents / 100).toLocaleString('es', {
+          style: 'currency',
+          currency: d.acquiredCurrency ?? 'EUR',
+        })
+      : null
+  const date = (s: string | null) => {
+    if (!s) return null
+    const [y, m, day] = s.split('-').map(Number)
+    if (!m) return String(y)
+    return new Date(y!, m - 1, day ?? 1).toLocaleDateString('es', {
+      year: 'numeric',
+      month: 'long',
+      ...(day && { day: 'numeric' }),
+    })
+  }
+  const rows = (list: [string, ReactNode][]) => list.filter(([, v]) => v != null && v !== '')
+  const sections: [string, [string, ReactNode][]][] = [
+    [
+      'Ejemplar',
+      rows([
+        ['Completitud', d.completeness && COMPLETENESS_LABEL[d.completeness]],
+        ['Estado', d.condition && CONDITION_LABEL[d.condition]],
+        ['Caja', fmt?.name],
+        ['Esta edición', date(d.releaseDate)],
+        ['Código', d.productCode],
+        ['Código de barras', d.barcode],
+      ]),
+    ],
+    [
+      'Obra',
+      rows([
+        ['Título original', d.originalTitle !== d.title ? d.originalTitle : null],
+        ['Desarrolla', d.developers.join(', ')],
+        ['Edita', d.publishers.join(', ')],
+        ['Géneros', d.genres.join(', ')],
+      ]),
+    ],
+    [
+      'Adquisición',
+      rows([
+        ['Fecha', date(d.acquiredAt)],
+        ['Precio', price],
+        ['Dónde', d.acquiredFrom],
+      ]),
+    ],
+  ]
+  const facts = [p.name, d.region && REGION_LABEL[d.region], d.edition, d.year].filter(Boolean)
+
+  return (
+    <aside className="panel read" aria-label={`Ficha de ${d.title}`}>
+      <header className="panel-head">
+        <span className="eyebrow">{d.registry}</span>
+        <button
+          type="button"
+          className="btn ghost panel-box"
+          title="Ver la caja en 3D"
+          onClick={() => showBox(d.id)}
+        >
+          Ver caja
+        </button>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Cerrar ficha"
+          onClick={() => requestPanel({ mode: 'closed' })}
+        >
+          ×
+        </button>
+      </header>
+
+      <div className="panel-body">
+        <div className="read-hero">
+          <button
+            type="button"
+            className="read-cover"
+            title="Ver la caja en 3D"
+            onClick={() => showBox(d.id)}
+          >
+            <Cover
+              item={{
+                title: d.title,
+                platform: d.platform,
+                cover: front,
+                widthMm: w,
+                heightMm: h,
+                registry: d.registry,
+                boxFormat: fmt?.id ?? null,
+              }}
+              scale={Math.min(240 / w, 300 / h)}
+            />
+          </button>
+          <h1 className="read-title">{d.title}</h1>
+          <p className="read-facts">{facts.join(' · ')}</p>
+          <div className="read-play">
+            <span className="read-status" data-status={d.status}>
+              {STATUS_LABEL[d.status]}
+            </span>
+            {d.playtimeH != null && <span>{d.playtimeH} h</span>}
+            {d.personalRating != null && (
+              <span className="read-rating" title="Tu valoración">
+                {d.personalRating}
+                <small>/10</small>
+              </span>
+            )}
+          </div>
+          {d.sigils.length > 0 && (
+            <ul className="read-sigils">
+              {d.sigils.map((s) => (
+                <li key={s}>
+                  <SigilMark />
+                  {s}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {d.summary && <p className="read-summary">{d.summary}</p>}
+        {d.notes && (
+          <blockquote className="read-notes">
+            <span className="lbl">Tus notas</span>
+            {d.notes}
+          </blockquote>
+        )}
+
+        {sections.map(
+          ([title, list]) =>
+            list.length > 0 && (
+              <section key={title} className="read-section">
+                <h2 className="lbl">{title}</h2>
+                <dl>
+                  {list.map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ),
+        )}
+
+        {d.siblings > 0 && (
+          <p className="hint">
+            Comparte la obra con {plural(d.siblings, 'ejemplar más', 'ejemplares más')}.
+          </p>
+        )}
+        <p className="stamp">
+          Registrado el {new Date(d.createdAt).toLocaleDateString('es')} · modificado el{' '}
+          {new Date(d.updatedAt).toLocaleDateString('es')}
+        </p>
+      </div>
+
+      <footer className="panel-foot">
+        <button type="button" className="btn ghost danger" onClick={onRemove}>
+          Borrar
+        </button>
+        <span className="grow" />
+        <button type="button" className="btn primary" onClick={onEdit}>
+          Editar
+        </button>
+      </footer>
     </aside>
   )
 }

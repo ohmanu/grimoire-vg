@@ -61,7 +61,7 @@ export function GridView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
                   data-open={openId === it.id || undefined}
                   data-lifted={liftedId === it.id || undefined}
                   data-box={it.id}
-                  onClick={(e) => clickItem(e, it.id, order, 'front')}
+                  onClick={(e) => clickItem(e, it.id, order)}
                   title={`${it.title} · ${platform(it.platform).name}`}
                 >
                   <span className="tile-cover" style={{ height: coverH }}>
