@@ -138,23 +138,6 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
           </Group>
 
           <Group title="Baldas">
-            <div className="field wide">
-              <span className="lbl">Baldas por módulo</span>
-              <div className="seg small" role="radiogroup" aria-label="Baldas por módulo">
-                {[2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    role="radio"
-                    aria-checked={wall.shelvesPerModule === n}
-                    aria-selected={wall.shelvesPerModule === n}
-                    onClick={() => set({ shelvesPerModule: n, shelfPositionsMm: [] })}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
             <label className="check wide">
               <input
                 type="checkbox"
@@ -166,8 +149,28 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
                   })
                 }
               />
-              Altura automática: cada balda baja hasta el travesaño que deja pasar su caja más alta
+              Altura automática: cada módulo lleva las baldas que necesita, cada una en el travesaño
+              que deja pasar su caja más alta
             </label>
+            {!wall.autoHeight && (
+              <div className="field wide">
+                <span className="lbl">Baldas por módulo</span>
+                <div className="seg small" role="radiogroup" aria-label="Baldas por módulo">
+                  {[2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={wall.shelvesPerModule === n}
+                      aria-selected={wall.shelvesPerModule === n}
+                      onClick={() => set({ shelvesPerModule: n, shelfPositionsMm: [] })}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {!wall.autoHeight &&
               positions.map((p, j) => (
                 <label key={j} className="field">

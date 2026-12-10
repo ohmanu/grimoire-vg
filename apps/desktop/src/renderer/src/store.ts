@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type {
+  ArchiveInfo,
   Completeness,
   ItemQuery,
   ItemSort,
@@ -84,6 +85,8 @@ interface UiState {
   confirm: Confirm | null
   toast: Toast | null
   showcase: Showcase | null
+  /** Copia elegida para restaurar, a la espera de que se confirme. */
+  archive: ArchiveInfo | null
 
   setView(view: View): void
   setDensity(px: number): void
@@ -104,6 +107,7 @@ interface UiState {
   /** Pide que la caja vuelva a su sitio; la animación avisa con `endShowcase` al terminar. */
   closeShowcase(): void
   endShowcase(): void
+  setArchive(archive: ArchiveInfo | null): void
 }
 
 export const EMPTY_FILTERS: Filters = {
@@ -153,6 +157,7 @@ export const useUi = create<UiState>()(
       dirty: false,
       sigilsOpen: false,
       settingsOpen: false,
+      archive: null,
       theme: null,
       selection: [],
       confirm: null,
@@ -194,6 +199,7 @@ export const useUi = create<UiState>()(
           s.showcase && !s.showcase.closing ? { showcase: { ...s.showcase, closing: true } } : s,
         ),
       endShowcase: () => set({ showcase: null }),
+      setArchive: (archive) => set({ archive }),
     }),
     {
       name: 'grimoire.ui',

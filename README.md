@@ -30,7 +30,28 @@ GRIMOIRE_DEBUG_PORT=9222 pnpm dev   # en otra terminal:
 pnpm smoke 9222 smoke.png
 ```
 
+Instalador de Windows (sin firmar) en `apps/desktop/release`:
+
+```sh
+pnpm --filter @grimoire/desktop dist
+```
+
 ## Qué hace ya
+
+### Fase 7: Portabilidad
+
+- **Copias de la colección** (Configuración › Colección): un archivo `.grimoire` lleva la colección
+  entera (la BBDD y las carátulas que usa, con su manifiesto). Es un ZIP normal: se puede abrir con
+  cualquier programa de ZIP. Las claves de las conexiones no van dentro.
+- **Copia automática** una vez al día (un minuto después de abrir la app y cada pocas horas mientras
+  está abierta), en `%APPDATA%/Grimoire.vg/copias`, fuera de la carpeta de datos. Se guardan las
+  últimas 7 (se puede cambiar) y se puede hacer una en cualquier momento.
+- **Exportar** guarda un `.grimoire` donde elijas; **Importar** (o Restaurar una copia de la lista)
+  enseña qué trae, comprueba que no está dañado y, si confirmas, hace antes una copia de lo que hay,
+  deja la carpeta de antes al lado (`data-antes-…`, las dos últimas) y reinicia con la colección nueva.
+- Con la app instalada, **doble clic en un `.grimoire`** la abre (o la trae al frente si ya estaba
+  abierta) con esa misma confirmación.
+- Texto secundario y verde de estado con contraste AA en el modo claro.
 
 ### Fase 6: Oráculo
 
@@ -99,7 +120,7 @@ pnpm smoke 9222 smoke.png
 - Las cajas siguen el orden y los filtros de la colección: si una no cabe, se deja el hueco y pasa
   a la siguiente balda (por filas, como se lee, o módulo a módulo). Algoritmo puro en
   `packages/core/src/shelf.ts`.
-- Altura automática de balda (el travesaño más bajo que deja pasar la caja más alta) o baldas fijas.
+- Altura automática: cada módulo lleva las baldas que necesita, cada una justo por debajo de su caja más alta (dos módulos de la misma pared pueden tener distinto número de baldas), o baldas fijas.
 - Colores de rack, balda y pared, para todo el mueble o por módulo.
 - Medidas del mueble configurables (paso de travesaños, grosor de balda, holgura) y calibración de
   cada formato de caja con tus medidas reales.

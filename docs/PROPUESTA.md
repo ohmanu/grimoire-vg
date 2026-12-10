@@ -2,7 +2,7 @@
 
 > Tu biblioteca de videojuegos registrada en **tiempo** (cuándo salió, cuándo lo compraste, cuándo lo jugaste) y en **espacio** (en qué balda, de qué estantería, ocupando cuántos milímetros).
 
-Fecha: 2026-12-04 · Estado: borrador para revisión
+Fecha: 2026-12-04 · Revisión 2: 2026-12-09 · Estado: v2, con todas las decisiones tomadas durante el desarrollo (fases 0 a 7). El registro completo está en la [sección 8](#8-decisiones-tomadas).
 
 ---
 
@@ -13,14 +13,19 @@ Fecha: 2026-12-04 · Estado: borrador para revisión
 | Elemento | Medida / dato |
 |---|---|
 | Unidad completa | 2 paneles de pared + 3 baldas. **An 60 × Al 50 × Pr 15 cm** |
-| Panel lateral (rack) | 50 cm de alto × 15 cm de fondo. Acero lacado, textura fina |
+| Panel lateral (rack) | 50 cm de alto × 15 cm de fondo. Escalera de alambre de acero lacado: varilla de atrás contra la pared, varilla de delante y travesaños entre ellas |
+| Ganchos y travesaños | Un **gancho** (el círculo) arriba y otro abajo, que son los que se cuelgan de la pared. Entre ellos, **9 travesaños cada 50 mm**, que son las posiciones donde se puede colgar una balda |
 | Balda | 60 cm de ancho × 15 cm de fondo. MDF lacado (brillo 30) o chapa de madera. En la versión *Metal*, acero perforado |
 | Carga | 25 kg por balda, repartidos |
 | Peso | 4,9 kg (Original) · 4,7 kg (Metal) |
 | Combinación | Se pueden unir 2 o 3 Pocket para formar una estantería más grande |
 | Norma | EN 16121 |
 
-**Pendiente de medir en casa** (la web no lo da): separación entre los travesaños del panel (posiciones donde se puede colgar una balda), grosor de la balda y altura del canto. En la app serán parámetros configurables con un valor por defecto.
+El paso de los travesaños, el grosor de la balda y la holgura entre cajas son parámetros configurables (por defecto 50 mm de paso).
+
+**Cómo se unen los módulos** (decidido al ver el mueble real):
+- **En vertical**, las filas se cuelgan unas de otras **por el gancho**: el gancho de abajo de un panel es el de arriba del siguiente. No queda pared libre entre filas.
+- **En horizontal**, dos módulos vecinos comparten el panel cuando hay sitio a lo ancho.
 
 **Combinaciones de color a la venta** (rack / balda) y códigos de color oficiales:
 
@@ -39,13 +44,13 @@ Fecha: 2026-12-04 · Estado: borrador para revisión
 | Metal Azul (online) | Azul | Acero perforado azul | NCS S 3060-R80B |
 | Metal Poppy (online) | Poppy | Acero perforado poppy | RAL 3020 |
 
-En la app, rack y balda se eligen **por separado** y se pueden mezclar libremente, incluso con colores distintos por módulo.
+En la app, rack y balda se eligen **por separado** y se pueden mezclar libremente, incluso con colores distintos por módulo. La **pared** también tiene color: según el tema, papel, yeso, blanco, salvia, arcilla, tinta o grafito.
 
 **Rasgos de diseño de la marca**: fondo blanco, texto negro, titulares enormes en *Akzidenz Grotesk* de peso fino (300), muchísimo aire, fotografía de interiorismo con luz natural y el producto como protagonista, y una retícula estricta. La línea fina del rack de String se traduce bien en una interfaz de **líneas de 1 px y ritmo modular**.
 
 ### 1.2 Medidas de cajas (valores por defecto, en mm: ancho × alto × lomo)
 
-Son valores aproximados de referencia. Cada juego puede sobrescribirlos, y la idea es calibrarlos midiendo tus cajas reales (fase 2).
+Son valores aproximados de referencia. Cada juego puede sobrescribirlos, y cada formato se puede **calibrar** con tus medidas reales (Estantería › Medidas).
 
 | Formato | An × Al × Lomo | Plataformas |
 |---|---|---|
@@ -54,7 +59,7 @@ Son valores aproximados de referencia. Cada juego puede sobrescribirlos, y la id
 | Blu-ray estándar | 135 × 170 × 14 | PS4, Xbox One, PS3, Wii U |
 | DVD *keepcase* | 135 × 190 × 14 | PS2, Xbox, Xbox 360, Wii, GameCube, PC DVD |
 | CD *jewel* | 142 × 125 × 10 | PS1, Saturn (PAL), Dreamcast (PAL), PC |
-| CD *jewel* doble | 142 × 125 × 24 | PS1 multidisco |
+| CD *jewel* doble | 142 × 125 × 24 | PS1 multidisco (Metal Gear Solid, Final Fantasy VII) |
 | Caja DS / 3DS | 125 × 137 × 14 | DS, 3DS |
 | UMD | 104 × 180 × 14 | PSP |
 | PS Vita | 105 × 135 × 11 | Vita |
@@ -65,34 +70,56 @@ Son valores aproximados de referencia. Cada juego puede sobrescribirlos, y la id
 
 **Comprobación rápida de encaje**: con 15 cm de fondo, cualquier caja colocada de lomo cabe (la más ancha, el CD *jewel*, mide 142 mm). Lo que limita es la **altura libre entre baldas**: las cajas DVD (190 mm) piden más separación que las de Switch o PS5 (170 mm). Por eso es clave poder ajustar la distancia entre baldas.
 
-### 1.3 Fuentes de metadatos
+### 1.3 Fuentes de metadatos (decisión final)
 
 | Fuente | Qué aporta | Condiciones |
 |---|---|---|
-| **IGDB** (Twitch) | Ficha canónica: plataformas, fechas por región, compañías, franquicias, clasificación por edades, portada (también por región) | Gratis para uso no comercial; 4 peticiones por segundo |
-| **ScreenScraper** | Arte de caja 2D y 3D por región (eu/us/jp…), probablemente con contraportada | Requiere registro; licencia CC BY-NC-SA |
-| **TheGamesDB** | Arte de caja, entradas por región | Requiere API key |
-| **Búsqueda web (IA)** | Contraportadas, ediciones, códigos de producto, EAN, medidas | Lo que no cubran las anteriores |
+| **IGDB** (Twitch) | La ficha: título, título original, fechas por plataforma y región, compañías, géneros, resumen y una portada provisional | Gratis para uso no comercial; claves cifradas por Windows |
+| **Claude con búsqueda web** | Carátulas (portada, contraportada y lomo de la región y la edición), sigils, resumen en español y el resto de datos de la ficha | Con tu suscripción de Claude, sin API |
+| **UPCitemdb** | Traduce un código de barras (EAN/UPC) a nombre y plataforma | Sin clave |
 
-Ninguna fuente garantiza la contraportada de cada región, así que la IA se usa para **rellenar huecos**, no como fuente principal. Todas las imágenes se guardan en local para uso personal.
+**Descartadas**: ScreenScraper, TheGamesDB y GameTDB. Las APIs de carátulas no daban lomos ni contraportadas fiables, así que todo lo que es imagen lo busca Claude en internet. Todas las imágenes se guardan en local para uso personal.
 
 ---
 
 ## 2. Concepto de diseño: «el mueble es la interfaz»
 
-- **Tipografía**: IBM Plex Mono (OFL) en toda la app, autoalojada (sin CDN). Titulares en 300 y grandes, a lo String; datos en 400 y 500, tabulares. El monoespaciado da un aire de **ficha de catálogo** o inventario técnico, que encaja con lo de grimorio.
-- **Paleta**: papel cálido `#F4F1EA` sobre negro rack `#111` (RAL 9005); nogal `#6B4A33` como acento cálido; sage `#9AA595` como acento secundario. Habrá modo oscuro con la «pared» en grafito. La pared de la vista Estantería se puede configurar (blanco, yeso, verde salvia…) para ver tu salón.
-- **Retícula**: módulo base de 8 px y líneas de 1 px como los travesaños del rack. Sin sombras gratuitas; la profundidad solo aparece en la estantería y en la animación.
-- **Sigils**: etiquetas con un glifo monoespaciado (◆ ✶ ☽ △ …) y color, que se pueden combinar y usar como filtro. Ejemplos: `✶ joya`, `☽ pendiente`, `◆ edición coleccionista`.
+- **Tipografía**: IBM Plex Mono (OFL) en toda la app, autoalojada (sin CDN). Titulares en 300 y grandes, a lo String; datos en 400 y 500, tabulares. El monoespaciado da un aire de **ficha de catálogo** o inventario técnico, que encaja con lo de grimorio. Escala de 4 tamaños: 52 / 36 / 15 / 13 px.
+- **Paleta**: papel cálido `#F3F0E9` y tinta `#141312` (RAL 9005); nogal `#6B4A33` como acento (`#BD8A5E` en oscuro); salvia para los estados tranquilos (`#5F6B5A` en claro, `#A3B09C` en oscuro); niebla `#D8D2C8` y grafito `#12110F`. La señal RGB (rojo `#FF2E4D`, cian `#22E6CC`) solo aparece mientras una caja gira… y en el símbolo.
+- **Modo claro y oscuro**: el del sistema por defecto, o fijo desde **Configuración**. El texto secundario usa tinta al 64 % en el claro para cumplir el contraste AA (4,5:1) sobre el papel y sobre la pared.
+- **Retícula**: módulo base de 8 px, líneas de 1 px como los travesaños del rack y esquinas de 2 px. Sin sombras gratuitas: la profundidad solo aparece en la estantería (las sombras del sol) y en la caja 3D.
+- **Símbolo**: los **bloques de guardado de una tarjeta de memoria**: **9 bloques iguales (3 × 3) en rojo señal, sobre fondo transparente** y con esquinas rectas. Es lo más simple posible, se reconoce a 16 px y queda bien cuadrado en la barra de tareas. Sustituye al símbolo de la v1 (la balda con cuatro cajas), que tenía demasiadas piezas y no parecía de videojuegos.
+- **Logotipo**: `grimoire` en Plex Mono 300 y `.vg` en 500 y nogal, a la derecha del símbolo.
+- **Sigils**: son **las etiquetas de la colección**, con el mismo concepto que los *tags* de Grimoire. Se escriben en la ficha (Intro o coma, con autocompletado) y, si no existen, se crean. Todos llevan **la misma marca, un rombo de lacre**; no hay glifos ni colores por sigil. «Fantasía» y «fantasia» son el mismo sigil. Sirven de filtro en modo **Todos** o **Alguno**, con recuentos.
 - **Lenguaje**: catálogo, no tienda. Cada juego es una entrada del grimorio, con número de registro (`GRM-0042`).
 
 ### Las 3 vistas
 
-1. **Estantería**: pared con módulos Pocket a escala real (mm → px). Los juegos se ven de lomo, con la imagen o el color y el título del lomo. Se puede hacer zoom y desplazar la vista.
-2. **Cuadrícula**: portadas en mosaico virtualizado, con densidad ajustable.
-3. **Lista**: tabla densa con columnas configurables y ordenables. Ideal para editar en bloque.
+1. **Estantería**: pared con módulos Pocket a escala real (mm → px). Los juegos se ven de lomo, con la foto del lomo o un lomo generado con el estilo real de su plataforma. Se puede hacer zoom y desplazar la vista.
+2. **Cuadrícula**: portadas a escala real en mosaico virtualizado, con tamaño ajustable.
+3. **Lista**: tabla densa, ordenable y con selección múltiple para editar en bloque.
 
 Los tres comparten **el mismo estado de filtros y orden**: cambiar de vista no altera la selección.
+
+### Lomos generados: solo colores, como los reales
+
+Cuando no hay foto del lomo, la app lo dibuja con los colores de la caja real de su plataforma (PAL). Se decidió **no usar logotipos** de las marcas, solo color, bandas y tipografía. El texto va en el sentido de las cajas originales. Algunos ejemplos:
+
+| Plataforma | Lomo por defecto |
+|---|---|
+| PS1 | Negro, con el logotipo de PlayStation arriba y la etiqueta PAL gris; título **siempre en mayúsculas y centrado**. *Platinum*: plateado con letras negras. Multidisco: caja gruesa de 24 mm |
+| PS2 | **Blanco con la parte de arriba negra** (como el Silent Hill 3 original). *Platinum*: plateado arriba, letras plateadas y el resto negro |
+| PS3 | Negro con la cabecera de plástico transparente arriba (15 mm) y la línea roja fina. La carátula **no ocupa toda la caja**: deja libre ese hueco de arriba en la portada y en la contraportada |
+| PS4 / PS5 | Banda azul PlayStation / banda blanca sobre negro. *PlayStation Hits* en PS4 |
+| Switch | Lomo **completamente rojo** y caja de plástico transparente |
+| Switch 2 | Lomo rojo y **caja también roja** |
+| Xbox, 360, One, Series | Verde de cada generación en la banda |
+
+Esta tabla vive en el código como única fuente (`packages/core/src/box-styles.ts`). De ella salen los lomos de la estantería y las normas que leen los agentes de Claude cuando miran fotos o buscan carátulas.
+
+### La luz: el sol entra por la derecha
+
+La vista es frontal, así que el String se dibuja como líneas. Pero el mueble tiene fondo, y cuando entra el sol por la derecha proyecta sobre la pared las sombras de lo que está a la profundidad: la varilla de delante y los travesaños de cada panel, la balda y las cajas. Con el acimut (40°) y la altura (25°) del sol, cada punto a *z* mm de la pared deja su sombra desplazada a la izquierda y hacia abajo. Se calcula en mm, con las medidas reales del Pocket, sin tocar el diseño de la estantería.
 
 ### Animación al pulsar un juego
 
@@ -100,9 +127,10 @@ Referencia acordada: la caja sale de la estantería y **gira sobre su eje vertic
 1. La caja **se desliza hacia fuera** de la balda (eje Z), con las vecinas inmóviles.
 2. Viaja al centro y crece; el resto de la app se desvanece en una niebla cálida.
 3. **Gira en bucle lento** sobre el eje Y (portada → lomo → contraportada → lomo). Arrastrar con el ratón la controla y la suelta con inercia; ← → la voltea.
-4. Al cerrar, vuelve a su hueco con el movimiento inverso.
+4. **Solo sale la caja.** La ficha no se abre a la vez: debajo hay un botón **Ver ficha**.
+5. Al cerrar (Esc o clic en la niebla), vuelve a su hueco con el movimiento inverso.
 
-La caja es un prisma con CSS 3D (6 caras con texturas reales y el grosor del lomo a escala). Va a 60 fps sin WebGL. El desdoblamiento RGB se consigue con dos copias de color desplazadas con `mix-blend-mode`, solo durante el giro, y se desactiva con `prefers-reduced-motion`.
+La caja es un prisma con CSS 3D (6 caras con texturas reales y el grosor del lomo a escala). Va a 60 fps sin WebGL. El desdoblamiento RGB se consigue con dos copias de color desplazadas, solo mientras gira deprisa, y se desactiva con `prefers-reduced-motion`.
 
 ---
 
@@ -111,28 +139,23 @@ La caja es un prisma con CSS 3D (6 caras con texturas reales y el grosor del lom
 Hay que distinguir el **juego** (la obra) del **ejemplar** que tienes (una copia física concreta). Un mismo juego puede estar en varias plataformas o ediciones.
 
 ```
-Game (obra)            id, title, sortTitle, originalTitle, igdbId, summary, storyline,
-                       genres[], themes[], modes[], perspectives[], franchise, series,
-                       developers[], publishers[], firstReleaseDate, rating
-
+Game (obra)            id, title, sortTitle, originalTitle, igdbId, summary, genres[], developers[],
+                       publishers[], firstReleaseDate
 Item (ejemplar)        id, gameId, registry ("GRM-0042"), platform, region (PAL|NTSC-U|NTSC-J|…),
-                       edition, releaseDateRegion, barcode (EAN/UPC), productCode (SLES-…, HAC-P-…),
-                       ageRating (PEGI/ESRB/CERO), languages[], boxFormatId, widthMm/heightMm/spineMm
-                       (override), completeness (CIB|caja+juego|suelto|precintado), condition,
-                       acquiredAt, acquiredPrice, acquiredFrom, status (pendiente|jugando|
-                       completado|100%|abandonado), playtimeH, personalRating, notes
-
-Media                  id, itemId|gameId, kind (front|back|spine|disc|manual|photo), path, w, h,
-                       source, sourceUrl, region
-BoxFormat              id, name, widthMm, heightMm, spineMm, platforms[]
-Sigil                  id, name, glyph, color   ·  ItemSigil (itemId, sigilId)
-PlayLog                id, itemId, startedAt, finishedAt, note          ← «tiempo»
-Shelf config           Wall → Module[] (rackColor, shelfMaterial) → ShelfSlot[] (rung, heightMm)
-Placement (cache)      itemId, moduleId, shelfIndex, xMm                ← «espacio»
-AiJob / AiProposal     trabajos de IA y propuestas pendientes de revisión
+                       edition, releaseDateRegion, barcode (EAN/UPC), productCode, discs,
+                       boxFormatId, widthMm/heightMm/spineMm (override), completeness
+                       (precintado|completo|caja y juego|solo juego|código digital), condition,
+                       acquiredAt, acquiredPrice, acquiredFrom, status, playtimeH,
+                       personalRating, notes
+Partida (status)       pendiente · jugando · terminado · completado · trofeo platino
+                       (solo PS3, PS4 y PS5) · abandonado · aparcado
+Media                  itemId, kind (front|back|spine|…), archivo JPEG + miniatura
+BoxFormat              id, name, widthMm, heightMm, spineMm, platforms[]  (calibrable)
+Sigil                  id, name (sin distinguir tildes salvo la ñ)  ·  ItemSigil (itemId, sigilId)
+Settings               pared, módulos, colores por pieza, recorrido, medidas
 ```
 
-Búsqueda de texto completo con **SQLite FTS5** (título, título original, compañías, notas, sigils).
+Búsqueda de texto completo con **SQLite FTS5** (título, título original, compañías, notas, sigils). La base de datos es un único archivo, `grimoire.db`, junto a la carpeta `media/`.
 
 ---
 
@@ -149,105 +172,141 @@ para cada caja en orden:
         siguiente caja
     si no cabe por ancho  → se deja el hueco y se pasa a la siguiente balda (se respeta el orden, sin rellenar huecos)
     si no cabe por altura → se marca «no cabe en esta balda» y se pasa a la siguiente
-  si se acaban las baldas → añadir un módulo Pocket más en horizontal
+  si se acaban las baldas → añadir un módulo Pocket más
 ```
 
 - **Orden de recorrido**: por filas a lo largo de todos los módulos, como se lee un libro (por defecto), o por columnas de módulo en módulo. Configurable.
-- **La app decide el montaje** según el ancho de la ventana: calcula cuántos módulos Pocket caben de lado a lado a la escala elegida y añade filas de módulos hacia abajo si la colección no cabe. Al redimensionar, se recoloca con una transición suave.
-- **Altura de balda automática**: cada balda se cuelga en el travesaño más bajo que deja pasar la caja más alta de esa fila (por ejemplo, 190 mm para DVD y 170 mm para Switch o PS5), así que no se desperdicia espacio. Se puede fijar a mano si se quiere.
+- **La app decide el montaje** según el ancho de la ventana y el zoom: calcula cuántos módulos Pocket caben de lado a lado y añade filas de módulos hacia abajo si la colección no cabe. Al redimensionar, se recoloca con una transición suave.
+- **Altura de balda automática, módulo a módulo**: cada balda se cuelga en el travesaño más bajo que deja pasar la caja más alta de esa balda, con el mínimo necesario. **Cada módulo lleva las baldas que necesita**: si hay tres módulos en vertical, uno puede tener 3 baldas y otro 2, porque no todos guardan cajas del mismo alto. También se pueden fijar las baldas a mano.
+- **Filas enganchadas**: como las filas se cuelgan por los ganchos, la balda de arriba de una fila inferior solo cuenta con el hueco que deja libre la balda más baja del módulo de encima.
 - Los colores se eligen para todo el mueble (por defecto, nogal con rack negro) y se pueden cambiar por módulo.
-- **Rendimiento**: es una función pura, O(n), en el paquete `core` con tests unitarios. Con 2.000 juegos tarda menos de 5 ms. Se recalcula con *memo* al cambiar filtros y solo se pintan los módulos visibles.
-- **Huecos**: se dibujan como espacio vacío (sin marcar, o como contorno punteado si se activa la depuración).
+- **Rendimiento**: es una función pura, O(n), en el paquete `core` con tests unitarios. Con 2.000 juegos tarda menos de 5 ms.
+- **Huecos**: se dibujan como espacio vacío.
 
 ---
 
 ## 5. Arquitectura y stack
 
-**App de escritorio local-first** hecha con **Electron**: tus datos viven en tu máquina, en un archivo SQLite y una carpeta de imágenes. Las fotos del móvil se **arrastran a la ventana** (una o muchas a la vez) y se procesan. El proceso principal (Node) guarda la BBDD, las imágenes y la clave de la IA; la interfaz (React) solo habla con él por IPC tipado, así que la clave nunca llega a la interfaz.
-
-¿Por qué Electron y no Tauri? Porque mantiene TypeScript en todo y permite usar el SDK oficial de Anthropic, better-sqlite3 y sharp sin puentes. Tauri pesa menos, pero obligaría a escribir el núcleo en Rust y a llamar a la API sin SDK oficial.
+**App de escritorio local-first** hecha con **Electron**: tus datos viven en tu máquina, en un archivo SQLite y una carpeta de imágenes. Las fotos del móvil se **arrastran a la ventana** (una o muchas a la vez) y se procesan. El proceso principal (Node) guarda la BBDD, las imágenes y las claves; la interfaz (React) solo habla con él por IPC tipado, así que las claves nunca llegan a la interfaz y la interfaz nunca manda rutas de archivos.
 
 ```
 grimoire-vg/                    (monorepo, pnpm workspaces, TypeScript estricto)
 ├─ apps/
-│  └─ desktop/    Electron (electron-vite)
-│     ├─ main/      Node · Drizzle ORM · better-sqlite3 · sharp · SDK de Anthropic · IPC tipado
-│     └─ renderer/  React 19 · TanStack Router/Query/Virtual · Zustand · Motion · CSS Modules
+│  └─ desktop/    Electron (electron-vite + electron-builder)
+│     ├─ main/      Node · Drizzle ORM · better-sqlite3 · IPC tipado · Escriba, carátulas y
+│     │             Oráculo (Claude Code) · copias .grimoire
+│     ├─ preload/   puente con lista blanca de canales
+│     └─ renderer/  React 19 · TanStack Query/Virtual · Zustand
 ├─ packages/
-│  ├─ core/       tipos de dominio, esquemas Zod, algoritmo de estantería, formatos de caja, filtros
-│  ├─ ui/         design tokens + componentes (Plex Mono, botones, sigils, caja 3D)
-│  └─ ai/         prompts, esquemas de salida, pipeline (detección → enriquecimiento → revisión)
-├─ data/          grimoire.db + media/ (fuera de git)  ← la «BBDD portátil»
+│  ├─ core/       dominio, esquemas Zod, plataformas, formatos y estilos de caja, estantería,
+│  │              sombras, contrato IPC
+│  ├─ db/         esquema SQLite, migraciones, repositorio y datos de ejemplo
+│  └─ ui/         design tokens, Plex Mono autoalojada, símbolo y sigils
 └─ docs/
 ```
 
 | Decisión | Elección | Por qué |
 |---|---|---|
 | Lenguaje | TypeScript en todo | Tipos compartidos de punta a punta (`core`) |
-| UI | React 19 + Vite | Ecosistema, Motion para la animación y compilación muy rápida |
-| Estado | TanStack Query (servidor) + Zustand (UI y filtros) | Caché, invalidación y un estado de filtros único para las 3 vistas |
+| UI | React 19 + Vite | Ecosistema y compilación muy rápida |
+| Estado | TanStack Query (datos) + Zustand (UI y filtros) | Caché, invalidación y un estado de filtros único para las 3 vistas |
 | Listas | TanStack Virtual | Cuadrícula y lista fluidas con miles de juegos |
 | Estantería | DOM + CSS 3D, escala mm→px | Nítido a cualquier zoom, accesible, sin coste de WebGL |
-| Escritorio | Electron + electron-vite + electron-builder | Instalador de Windows, actualizaciones y arrastrar y soltar nativo |
-| Comunicación | IPC tipado (contrato en `core` con Zod) | Seguro (contextIsolation, sin Node en la interfaz) y con tipos de punta a punta |
-| BBDD | SQLite + Drizzle + FTS5 | Un único archivo portable, transacciones y migraciones versionadas |
-| Imágenes | sharp → WebP en 3 tamaños (lomo, miniatura, completa) | Carga instantánea en la estantería |
-| Calidad | Vitest, Playwright, ESLint, Prettier y CI en GitHub Actions | Robustez |
+| Escritorio | Electron + electron-vite + electron-builder | Instalador de Windows, asociación de archivos y arrastrar y soltar nativo |
+| Comunicación | IPC tipado (contrato en `core` con Zod) | Seguro (contextIsolation, sandbox, CSP, sin Node en la interfaz) |
+| BBDD | SQLite + Drizzle + FTS5 | Un único archivo, transacciones y migraciones versionadas |
+| Imágenes | JPEG normalizado + miniatura de 480 px, servidos por `grimoire-media://` | Carga instantánea en la estantería |
+| IA | Claude Code con la suscripción de Claude | Sin API ni claves; solo se cuentan tokens |
+| Calidad | Vitest, ESLint, Prettier, prueba de humo por CDP y CI en GitHub Actions | Robustez |
 
-**Portabilidad**: copiar `data/` es una copia completa de la biblioteca. Además habrá *Exportar/Importar* `.grimoire` (zip con la base de datos y las imágenes) y exportación a CSV/JSON. Copias automáticas con rotación.
+**Portabilidad** (fase 7):
+- Un archivo **`.grimoire`** lleva la colección entera: la BBDD, solo las carátulas que usa y un manifiesto. Es un ZIP normal, sin comprimir, que se abre con cualquier programa de ZIP. Las claves de las conexiones no van dentro.
+- **Copia automática diaria** en `%APPDATA%/Grimoire.vg/copias`, fuera de la carpeta de datos. Se guardan las últimas 7 (configurable).
+- **Restaurar** enseña qué trae la copia y comprueba que no está dañada. Antes de reiniciar con la colección nueva, hace una copia de lo que hay y deja la carpeta anterior al lado (`data-antes-…`, las dos últimas).
+- Con la app instalada, **doble clic en un `.grimoire`** la abre (o la trae al frente) con la misma confirmación.
 
-**Distribución**: instalador de Windows (`.exe`) generado con electron-builder. En desarrollo, `pnpm dev`. La carpeta de datos se puede mover (por ejemplo, a OneDrive) y se elige en Ajustes.
+**Distribución**: instalador de Windows (`.exe`, sin firmar) generado con electron-builder, con el icono del símbolo. En desarrollo, `pnpm dev`.
 
-**Objetivos de rendimiento**: arranque en frío en menos de 2 s, la ventana usable en menos de 1 s (el chat y las vistas pesadas se cargan de forma diferida), 60 fps al desplazarse por la estantería y filtros con respuesta en menos de 50 ms.
+**Objetivos de rendimiento**: arranque en frío en menos de 2 s, 60 fps en la estantería y en la caja, y filtros con respuesta en menos de 50 ms (medido: la lista tarda de 1 a 3 ms).
 
 ---
 
-## 6. IA: «el Escriba» (registro) y «el Oráculo» (consultas)
+## 6. IA: «el Escriba» (registro), las carátulas y «el Oráculo» (consultas)
 
-**Modelo: Claude Opus 5.5** (`claude-opus-5-5`, el más reciente de la gama Opus: visión excelente, búsqueda web nativa y 4 $/20 $ por millón de tokens). El nivel de razonamiento se ajusta por tarea con `effort`:
+**Motor: Claude Code con la sesión de tu suscripción de Claude** (`claude auth login`), igual que en LIFE. Usa el modelo **Claude Opus 5.5** con búsqueda web (WebSearch y WebFetch de Claude Code). Se decidió **quitar todo lo de la API**: no hay claves de Anthropic, no se habla de dinero y solo se cuentan **tokens**, que se apuntan en `escriba-uso.jsonl`. En Configuración › Conexiones solo hay instrucciones para instalar Claude Code e iniciar sesión.
 
-| Tarea | Modelo / effort | Herramientas |
-|---|---|---|
-| **1. Detección en foto**: identificar cada caja (título, plataforma, región por el logo PEGI/ESRB, edición), con la zona de la imagen y su confianza | Opus 5.5 · `medium` | Visión + salida estructurada (Zod) |
-| **2. Enriquecimiento** por juego: primero IGDB (determinista); después la IA completa lo que falte y busca portada y contraportada de la región correcta, EAN, código de producto y formato de caja | Opus 5.5 · `high` | `web_search` + `web_fetch` (variantes 2026), herramientas propias `igdb_search`, `screenscraper_media` |
-| **3. Oráculo** (chat): «¿cuántos juegos de PS2 tengo sin empezar?», «pon el sigil ✶ a todos los Zelda», «mueve los JRPG a la balda de arriba» | Opus 5.5 · `medium` | Herramientas propias sobre la BBDD: `search_items`, `get_item`, `update_items`, `add_sigil`, `enrich_item`, `shelf_layout` |
-| Importaciones masivas | Opus 5.5 vía **Batch API** | −50 % de coste |
+Cada agente se ejecuta en una **carpeta vacía**, solo con las herramientas de leer archivos y buscar en la web, y devuelve una **salida estructurada** que la app valida con Zod.
 
-Opus 5.5 es el modelo por defecto recomendado. Si el coste llegara a importar, el siguiente paso sería medir Sonnet 5.5 para la detección.
+| Agente | Qué hace |
+|---|---|
+| **Escriba** | Mira una foto de la estantería (reducida a 2576 px y girada según el EXIF), lee lomos y portadas, confirma cada juego en IGDB y devuelve plataforma, región, edición, dónde está en la foto y una confianza: Seguro, Probable o Dudoso. Solo acepta ids de IGDB que la búsqueda le devolvió de verdad |
+| **Carátulas y ficha** | Se lanza solo al dar de alta un juego, o desde «Buscar carátulas con Claude». Busca escaneos de la caja, la app los descarga de forma segura (solo https, solo imágenes, nunca de la red local) y Claude elige portada, contraportada y lomo. También rellena sigils, resumen y datos de la ficha |
+| **Oráculo** | Responde preguntas sobre la colección sobre una copia de solo lectura. Los cambios vuelven como **propuesta** con la diferencia antes → después, y solo se aplican al pulsar **Aplicar**, en una única transacción |
 
-**Pautas del Escriba** (irán en el *system prompt*, que queda en caché):
-- Identificar por evidencia: logo de plataforma, franja de color del lomo, clasificación por edades, idioma del texto. Si duda entre ediciones, **dar varias candidatas con su confianza** en vez de inventar.
-- Preferir fuentes oficiales y bases de datos (IGDB, ScreenScraper, MobyGames, PlayStation Store/eShop) frente a tiendas de segunda mano. **Citar la URL** de cada dato y de cada imagen.
-- La imagen de portada debe coincidir con región y edición (PAL ≠ NTSC). Rechazar fotos de usuario, montajes o imágenes con marca de agua; la resolución mínima es de 600 px de alto.
-- **Nunca se escribe directamente en la BBDD**: todo genera una `AiProposal` que tú apruebas en una **bandeja de revisión** (aceptar, editar o descartar, campo a campo).
-- Los cambios masivos del Oráculo muestran una vista previa con la diferencia antes de aplicarse.
+**Normas de las carátulas** (decididas tras revisar casos reales):
+- La **edición importa**: se buscan las imágenes de esa edición (por ejemplo, *Persona 5 Royal Launch Edition* o *Elden Ring Launch Edition*). Si no aparecen la portada o la contraportada de la edición, se usan las de la edición normal, **pero la ficha conserva la edición**. Si no aparece su lomo, se pone el lomo por defecto, nunca el de otra edición.
+- **Resolución mínima de 600 px** de alto, tanto para portadas como para contraportadas.
+- **Carátulas limpias**: la de la venta normal, sin pegatinas añadidas, etiquetas de tienda ni avisos de «prohibida su venta por separado» cuando la edición no es limitada.
+- Si el lomo viene **dentro de la carátula completa** (como en Metal Gear Solid), se detecta, se corta y se coloca. Si solo hay carátula completa, se corta por donde Claude ve el lomo o con las medidas de la caja.
+- Se respeta la **forma real de cada caja**: la banda negra de la bandeja en PS1, el hueco transparente de arriba en PS3 (la portada no va centrada en vertical, sino que deja ese hueco igual que el lomo) y la banda superior de PS5.
 
-**Detalles técnicos**: *streaming*, *prompt caching* del system prompt y de las herramientas, *fallbacks* del lado del servidor ante rechazos, límite de búsquedas por juego (`max_uses`) y registro de coste por trabajo. Credenciales: `ant auth login` o `ANTHROPIC_API_KEY` en el `.env` del servidor. Para IGDB hace falta una app de Twitch (ID de cliente y secreto).
+**Normas de los sigils**: entre 3 y 6 por juego, que digan lo que **es** el juego (subgénero, ambientación, tono, saga o edición especial). Antes de crear uno nuevo se busca si ya existe uno parecido en el que encaje. Nunca sigils sobre si se ha jugado.
 
-El bucle de herramientas del Oráculo se ejecuta en el proceso principal de la app (Messages API + *tool runner*), porque las herramientas trabajan sobre tu SQLite local. Una alternativa sería *Managed Agents*, en la que Anthropic aloja el bucle, pero aquí añade complejidad sin aportar nada.
+Todas estas normas viven en el código, junto a los estilos de caja de `core`, para que el Escriba, el buscador de carátulas y el Oráculo apliquen las mismas.
 
 ---
 
 ## 7. Plan de implementación (iterativo, cada fase deja algo usable)
 
-| Fase | Entrega | Hecho cuando… |
+| Fase | Entrega | Estado |
 |---|---|---|
-| **0. Cimientos** | Monorepo, app Electron vacía con IPC tipado, TS estricto, lint, tests, CI, design tokens, Plex Mono autoalojada, esquema de BBDD y migraciones, datos de prueba | `pnpm dev` abre la ventana y los tests pasan en CI |
-| **1. Colección** | CRUD de juegos y ejemplares, subida de imágenes, vistas **Lista** y **Cuadrícula**, filtros, orden, búsqueda FTS y **Sigils** | Alta manual de 50 juegos; filtros con respuesta en menos de 50 ms |
-| **2. Estantería** | Modelo String Pocket (paneles, travesaños, baldas), configurador de pared (módulos, posición de baldas, colores por pieza), algoritmo de colocación con tests, render a escala, montaje automático según el ancho, calibración de medidas | La estantería se recoloca al redimensionar y las cajas encajan al milímetro |
-| **3. Animación** | Caja 3D (portada, contraportada y lomo) y transición deslizar → girar → voltear → volver | 60 fps en la ventana a pantalla completa |
-| **4. Metadatos** | Integración con IGDB (búsqueda, ficha, portadas por región), ScreenScraper para contraportadas, alta por código de barras | Alta de un juego en menos de 10 s buscándolo por nombre |
-| **5. Escriba (IA)** | Arrastrar fotos → detección → enriquecimiento → bandeja de revisión, con registro de coste | Una foto de una balda con 15 juegos da ≥ 90 % de aciertos tras la revisión |
-| **6. Oráculo** | Chat con consultas y cambios con vista previa | Consultas y ediciones masivas con confirmación |
-| **7. Portabilidad y pulido** | Exportar/importar `.grimoire`, copias automáticas, instalador de Windows, accesibilidad y presupuesto de rendimiento | Restaurar la biblioteca en otro PC en menos de 1 minuto |
-| 8. (Opcional) | Historial de partidas, estadísticas («tiempo»), sincronización entre equipos | — |
+| **0. Cimientos** | Monorepo, app Electron con IPC tipado, TS estricto, lint, tests, CI, design tokens, Plex Mono autoalojada, esquema de BBDD, migraciones y datos de prueba | Hecha |
+| **1. Colección** | Alta y edición de juegos y ejemplares, imágenes, vistas **Lista** y **Cuadrícula**, filtros, orden, búsqueda FTS y **Sigils** | Hecha |
+| **2. Estantería** | String Pocket con ganchos y travesaños reales, configurador de pared y colores, algoritmo de colocación, montaje automático y calibración de medidas | Hecha |
+| **3. Animación** | Caja 3D y transición deslizar → girar → voltear → volver | Hecha |
+| **4. Metadatos** | IGDB para la ficha, carátulas con Claude, alta por código de barras y Configuración con modo claro u oscuro | Hecha |
+| **5. Escriba** | Arrastrar fotos → detección → bandeja de revisión, con recuento de tokens | Hecha |
+| **6. Oráculo** | Chat con consultas y cambios con vista previa | Hecha |
+| **7. Portabilidad y pulido** | `.grimoire`, copias automáticas, instalador de Windows con asociación de archivos, accesibilidad y rendimiento | Hecha (falta probar la asociación con el instalador instalado) |
+| 8. (Opcional) | Historial de partidas, estadísticas («tiempo»), sincronización entre equipos | Pendiente |
 
 ---
 
 ## 8. Decisiones tomadas
 
-1. **Animación**: giro 3D sobre el eje vertical con portada, lomo y contraportada (ver sección 2).
-2. **Estantería**: el montaje lo decide la app según el ancho de la ventana.
-3. **Fotos**: se hacen con el móvil y se arrastran a la app de escritorio.
-4. **Git**: commits a nombre de `ohmanu`.
-5. **Antes de programar**: propuesta de diseño e imagen de marca interactiva en `docs/design/`.
+### Producto
+1. **Escritorio**: app de Windows local-first. Las fotos se hacen con el móvil y se arrastran a la ventana.
+2. **Antes de programar**: propuesta de diseño e imagen de marca interactiva en `docs/design/`.
+3. **Git**: todos los commits solo a nombre de `ohmanu`. Se hace commit y push cuando se pide.
+
+### Marca
+4. **Símbolo**: bloques de guardado de una tarjeta de memoria, **9 bloques iguales (3 × 3) en rojo sobre fondo transparente**, con esquinas **rectas**. Antes se probaron y se descartaron: la tarjeta de 3 × 3 bloques sobre un cuadrado de tinta (con las esquinas redondeadas, con solo el bloque de abajo a la derecha en rojo y con todos en rojo), la versión de 2 × 2 bloques, el símbolo de la balda con cajas y otras propuestas con demasiadas piezas que no parecían de videojuegos.
+5. **Icono de la app**: el mismo símbolo, transparente, en la barra de tareas, el instalador y los archivos `.grimoire`. En los tamaños pequeños los bloques se ajustan a píxeles enteros para que se vean nítidos.
+6. **Tipografía, paleta y retícula**: Plex Mono, papel, tinta y nogal, líneas de 1 px. La señal RGB se reserva para el giro de la caja y para los bloques del símbolo.
+7. **Modo claro y oscuro** en Configuración. El texto secundario y la salvia se oscurecieron en el modo claro para cumplir AA.
+
+### Estantería
+8. **Montaje automático** según el ancho de la ventana y el zoom.
+9. **String fiel al real**: 9 travesaños cada 50 mm entre los dos ganchos; las filas se enganchan por el gancho, sin separación, y los módulos vecinos se unen en horizontal cuando hay espacio.
+10. **Baldas automáticas módulo a módulo**: el mínimo necesario para la caja más alta, y cada módulo con su propio número de baldas.
+11. **Sombras del sol** entrando por la derecha, calculadas en mm a partir de la profundidad real del mueble (varillas, travesaños, baldas y cajas), sin cambiar el dibujo frontal.
+12. **Lomos por defecto solo con colores**, sin logotipos, fieles a las cajas PAL de cada plataforma y a sus variantes (Platinum, PlayStation Hits, multidisco). El texto va en el sentido de las cajas reales.
+
+### Caja 3D
+13. **Giro 3D** sobre el eje vertical con portada, lomo y contraportada, en una niebla cálida.
+14. **Solo sale la caja**: la ficha se abre aparte con **Ver ficha**.
+
+### Colección
+15. **Sigils = etiquetas**, como los *tags* de Grimoire: se escriben, se crean al vuelo, se renombran, se funden y se borran. Todos con el mismo rombo de lacre.
+16. **Partida** con la opción **Trofeo platino**, solo para PS3, PS4 y PS5.
+
+### IA y fuentes
+17. **Solo la suscripción de Claude** a través de Claude Code: nada de API, de claves de Anthropic ni de dinero; solo tokens.
+18. **Carátulas buscadas por Claude en internet**: fuera ScreenScraper, TheGamesDB y GameTDB. IGDB se queda para la ficha.
+19. **Normas de carátulas**: la edición correcta (con la normal como reserva sin cambiar la ficha), un mínimo de 600 px, carátulas limpias, lomos cortados de la carátula completa y la forma real de PS1, PS3 y PS5.
+20. **Claude rellena también** los sigils (reutilizando los que ya existen), el resumen y los datos de la ficha.
+21. **Las mismas normas para todos los agentes**: viven en el código como única fuente.
+22. **Nada se escribe sin tu visto bueno**: el Escriba deja propuestas en una bandeja de revisión y el Oráculo, una diferencia que hay que aplicar.
+
+### Portabilidad
+23. **Formato `.grimoire`** (ZIP con la BBDD, las carátulas y un manifiesto), copias automáticas diarias, restauración con copia previa y doble clic para abrir.

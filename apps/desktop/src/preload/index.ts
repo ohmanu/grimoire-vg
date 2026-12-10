@@ -17,6 +17,11 @@ const bridge: GrimoireBridge = {
     ipcRenderer.on('scribe:progress', listener)
     return () => void ipcRenderer.off('scribe:progress', listener)
   },
+  onLibraryIncoming: (cb) => {
+    const listener = () => cb()
+    ipcRenderer.on('library:incoming', listener)
+    return () => void ipcRenderer.off('library:incoming', listener)
+  },
 }
 
 contextBridge.exposeInMainWorld('grimoire', bridge)

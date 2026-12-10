@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MetaCredentials, MetaSource } from '@grimoire/core'
 import { useMetaStatus, useMetaTest, useSaveCredentials, useScribeStatus } from '../queries'
 import { useUi } from '../store'
+import { LibraryBackup } from './LibraryBackup'
 
 /**
- * Configuración: apariencia y conexiones. Claves de las fuentes de metadatos: Solo viajan hacia el proceso principal, que las guarda
+ * Configuración: apariencia, copias de la colección y conexiones. Claves de las fuentes de metadatos: Solo viajan hacia el proceso principal, que las guarda
  * cifradas; la interfaz nunca las vuelve a ver (los campos guardados aparecen vacíos).
  */
 export function SettingsDialog() {
@@ -36,6 +37,8 @@ export function SettingsDialog() {
         <div className="conn-body">
           <h3 className="settings-section">Apariencia</h3>
           <ThemeSwitch />
+          <h3 className="settings-section">Colección</h3>
+          <LibraryBackup />
           <h3 className="settings-section">Conexiones</h3>
           <Source
             source="igdb"

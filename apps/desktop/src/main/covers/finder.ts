@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import {
   DomainError,
+  PLATFORM_BOXES,
+  boxGuide,
   defaultBoxFormat,
+  sigilKey,
+  similarSigil,
+  splitEdition,
+  type CoverDetails,
   type CoverRequest,
   type CoverResult,
   type MetaImage,
@@ -27,8 +33,22 @@ import { addUsage, askClaude, type Runner } from '../scribe/claude-code'
 const KINDS = ['front', 'back', 'spine', 'full'] as const
 const MAX_CANDIDATES = 10
 const MAX_BYTES = 15 * 1024 * 1024
-/** Lado mayor mínimo: hay cajas de las que solo circulan escaneos de unos 250 px. */
-const MIN_EDGE = 200
+/** Lado mayor mínimo para aceptar una imagen: por debajo se ve borrosa en cualquier vista. */
+const MIN_EDGE = 300
+/** Lado mayor de una portada que se ve bien en la vitrina; si no se llega, Claude busca otra vez. */
+const GOOD_EDGE = 600
+
+const RESOLUTION_RULES = `Resolución (importa mucho: las carátulas se ven grandes en la vitrina 3D):
+- Busca escaneos GRANDES: la portada y la contraportada, de ${GOOD_EDGE} px de alto como mínimo (si las hay más grandes, mejor). Una de
+  menos de ${GOOD_EDGE} px es una miniatura: no la des si existe otra más grande de la misma caja.
+- Saca el ORIGINAL, no la miniatura: en Amazon quita el sufijo de tamaño (…/I/xxxx._AC_SX300_.jpg →
+  …/I/xxxx.jpg); en eBay usa s-l1600.jpg; en Wikipedia/Wikimedia, el archivo original (sin /thumb/ ni
+  «NNNpx-»); en WordPress quita «-300x380» del nombre; en LaunchBox, la imagen de images.launchbox-app.com;
+  en GameTDB, la carpeta HQ (coverHQ, coverfullHQ).
+- Buenas fuentes de escaneos grandes: thecoverproject.net (carátulas completas a 300 ppp), LaunchBox,
+  GameTDB, MobyGames (sección Covers), covers.box, fotos de anuncios de coleccionistas (Wallapop, eBay,
+  Todocolección) si la foto es de frente y nítida.
+- Si de la misma imagen hay varios tamaños, da solo el mayor.`
 
 // ─── Paso 1: buscar ──────────────────────────────────────────────────────────
 
@@ -48,9 +68,54 @@ Cómo trabajar:
   renders 3D en perspectiva, montajes, miniaturas pequeñas, carátulas hechas por fans.
 - La región manda: PAL → sellos PEGI y textos europeos (si hay versión española, mejor); NTSC-U → ESRB;
   NTSC-J → CERO. Si no encuentras la región exacta, da la más cercana y dilo en "note".
-- Prefiere las imágenes más grandes (500 px de alto o más); si solo las hay pequeñas, dalas igualmente.
+- Carátulas limpias: busca la de la venta normal, sin pegatinas añadidas. Evita las de packs y
+  consolas («Not to be sold separately», «Bundle copy», «Solo con la consola»), las de demo o
+  promoción, las de alquiler y las que llevan etiquetas de tienda, precios o pegatinas de regalo
+  («Incluye demo de…», «Gratis…»). Solo valen si la edición pedida es justo esa. Si solo hay una
+  con pegatinas, dala y dilo en "note", pero sigue buscando una limpia.
 - Busca las tres caras. El lomo suelto es raro: la carátula completa (full) sirve para sacarlo.
-- Como mucho ${MAX_CANDIDATES} imágenes, las mejores primero. Si no encuentras nada fiable, devuelve la lista vacía.`
+- Como mucho ${MAX_CANDIDATES} imágenes, las mejores primero. Si no encuentras nada fiable, devuelve la lista vacía.
+- Escribe "notes" y cada "note" en español, breves.
+
+Ediciones especiales (Launch Edition, Day One, Coleccionista, Steelbook, Greatest Hits, Platinum…):
+- La edición puede venir aparte o dentro del título. Busca las imágenes de ESA edición: la portada y,
+  sobre todo, el lomo suelen cambiar (otro color, otro logotipo, una banda distinta).
+- Si de esa edición no encuentras el lomo, no des el de la edición normal: la app pondrá uno genérico.
+- La portada y la contraportada, en cambio, NUNCA se quedan vacías por la edición: si no encuentras las
+  de esa edición, da las de la edición normal del mismo juego, plataforma y región, y dilo en "note".
+  Incluye siempre entre los candidatos alguna portada de la edición normal por si la especial no aparece.
+- La ficha sigue siendo de la edición pedida: en "details", "edition" es la que te dieron, aunque las
+  imágenes sean de la normal.
+
+${RESOLUTION_RULES}
+
+La ficha ("details"): mientras buscas, reúne los datos del juego en esa plataforma y región, de fuentes
+fiables (IGDB, MobyGames, Wikipedia, PSX Datacenter, GameTDB, tiendas). Lo que no sepas con seguridad,
+déjalo en null o en lista vacía: mejor vacío que inventado.
+- edition: la edición de la caja si no es la normal (Platinum, PlayStation Hits, Essentials, Launch Edition,
+  Coleccionista…), o null. Si te dieron una edición, repítela tal cual. Si no, mira también la portada:
+  una pegatina o un texto impreso («Limited edition», «Platinum»…) indica la edición.
+- discs: cuántos discos hay en la caja de esa edición y región, contando los de regalo (Final Fantasy VII
+  de PS1 lleva 3; Castlevania: Symphony of the Night PAL lleva 2, el juego y un CD de música), o null.
+  Fíjate en los escaneos: el icono «2 DISCS» de la contraportada o una caja doble lo delatan.
+- summary: 2 a 4 frases en español, redactadas con tus palabras (no copies textos), sin destripes.
+- genres en español (Acción, Rol, Aventura, Plataformas, Survival horror, Carreras…).
+- releaseDate: la de salida en esa región, AAAA-MM-DD (o AAAA-MM, o AAAA si no hay más).
+- productCode: el código impreso en la caja de esa región (SLES-50382, SLUS-…, BLES-…, CUSA-…, PPSA-…).
+- barcode: el EAN/UPC de la caja de esa edición, solo si lo ves en una fuente fiable.
+- sigils: entre 3 y 6 etiquetas que describan lo que ES el juego, para agruparlo con otros: subgénero
+  o mecánica que lo define (Survival horror, Metroidvania, Sigilo, Soulslike, Mundo abierto), temática
+  y ambientación (Postapocalíptico, Ciencia ficción, Fantasía oscura, Mitología), tono (Terror,
+  Humor), saga (Metal Gear, Final Fantasy) y edición especial (Coleccionista). Primero mira los
+  sigils de la colección que te dan: si alguno dice lo mismo, aunque sea con otras palabras, en
+  inglés, en plural o más general («Terror» para «Horror», «Ciencia ficción» para «Sci-fi»), usa ese,
+  con su nombre exacto. Solo crea uno nuevo si no hay ninguno parecido: como mucho 3 nuevos, en
+  español, de 1 a 3 palabras, con mayúscula inicial y lo bastante generales para que encajen en
+  otros juegos (nada que valga solo para este). No repitas los géneros de "genres" tal cual
+  (Acción, Aventura, Rol) salvo que ya existan como sigil. Nunca etiquetas sobre si se ha jugado,
+  se tiene pendiente, se está jugando o si es una joya: eso solo lo sabe el dueño.
+
+${boxGuide()}`
 
 const SEARCH_SCHEMA = {
   type: 'object',
@@ -72,9 +137,99 @@ const SEARCH_SCHEMA = {
         },
       },
     },
+    details: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'originalTitle',
+        'year',
+        'edition',
+        'discs',
+        'releaseDate',
+        'developers',
+        'publishers',
+        'genres',
+        'summary',
+        'productCode',
+        'barcode',
+        'sigils',
+      ],
+      properties: {
+        originalTitle: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        year: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        edition: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        discs: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        releaseDate: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        developers: { type: 'array', items: { type: 'string' } },
+        publishers: { type: 'array', items: { type: 'string' } },
+        genres: { type: 'array', items: { type: 'string' } },
+        summary: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        productCode: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        barcode: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        sigils: { type: 'array', items: { type: 'string' } },
+      },
+    },
     notes: { type: 'string' },
   },
 }
+
+const text = (max: number) =>
+  z
+    .string()
+    .nullish()
+    .transform((v) => v?.trim().slice(0, max) || null)
+const list = (max: number) =>
+  z
+    .array(z.string())
+    .nullish()
+    .transform((v) =>
+      [...new Set((v ?? []).map((x) => x.trim().slice(0, max)).filter(Boolean))].slice(0, 8),
+    )
+const RawDetails = z.object({
+  originalTitle: text(200),
+  year: z.number().int().min(1950).max(2100).nullish().catch(null),
+  edition: text(120),
+  discs: z.number().int().min(1).max(12).nullish().catch(null),
+  releaseDate: text(10).transform((v) =>
+    v && /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(v) ? v : null,
+  ),
+  developers: list(120),
+  publishers: list(120),
+  genres: list(60),
+  summary: text(4000),
+  productCode: text(32),
+  barcode: text(32).transform((v) =>
+    v && /^\d{8,14}$/.test(v.replace(/\s/g, '')) ? v.replace(/\s/g, '') : null,
+  ),
+  sigils: list(40),
+})
+
+/**
+ * Los datos que trae Claude, limpios. Cada sigil va al de la colección en que encaje (aunque esté
+ * dicho de otra forma); los nuevos, como mucho tres y sin repetirse entre ellos.
+ */
+export function cleanDetails(raw: unknown, existing: readonly string[]): CoverDetails | null {
+  const r = RawDetails.safeParse(raw)
+  if (!r.success) return null
+  const fresh: string[] = []
+  const sigils = r.data.sigils.flatMap((raw) => {
+    const n = raw.trim().replace(/\s+/g, ' ')
+    if (!n) return []
+    const hit = similarSigil(n, existing) ?? similarSigil(n, fresh)
+    if (hit) return [hit]
+    if (fresh.length >= MAX_NEW_SIGILS) return []
+    fresh.push(n)
+    return [n]
+  })
+  return {
+    ...r.data,
+    year: r.data.year ?? null,
+    discs: r.data.discs ?? null,
+    sigils: [...new Map(sigils.map((n) => [sigilKey(n), n])).values()],
+  }
+}
+
+const MAX_NEW_SIGILS = 3
 
 const SearchOutput = z.object({
   candidates: z
@@ -88,6 +243,7 @@ const SearchOutput = z.object({
       }),
     )
     .max(30),
+  details: z.unknown().optional(),
   notes: z.string().max(2000),
 })
 
@@ -101,23 +257,58 @@ completa desplegada (full: contraportada + lomo + portada en una sola imagen), s
 Reglas:
 - Solo valen imágenes de ESE juego, ESA plataforma y, si se puede, ESA región y edición (mira los sellos:
   PEGI = PAL, ESRB = NTSC-U, CERO = NTSC-J, y el idioma de los textos). Descarta otras plataformas,
-  remasterizaciones, otras ediciones si hay alternativa, arte sin caja, renders 3D, imágenes borrosas.
+  remasterizaciones, arte sin caja, renders 3D, imágenes borrosas. De otras ediciones, mira abajo.
 - La portada debe ser la de la caja, con su banda o logotipo de plataforma si la caja lo lleva.
+- Prefiere SIEMPRE la carátula limpia de la venta normal a una con pegatinas añadidas: «Not to be
+  sold separately» o «Bundle copy» (copias de packs con consola), demos o regalos anunciados en una
+  pegatina, etiquetas de tienda o de precio, alquiler, promoción. Aunque sea algo más pequeña, si
+  llega al mínimo de resolución. Solo si la edición pedida es justo esa (o no hay otra) vale la que
+  lleva pegatinas, y dilo en la nota.
 - El lomo suelto debe ser una tira vertical (más alta que ancha).
 - Para la carátula completa da dónde empieza y acaba el lomo, en fracción del ancho de la imagen
   (de 0 a 1, medido desde la izquierda), y si la contraportada está a la izquierda (lo normal).
-- Si ninguna imagen vale para una cara, deja esa cara en null. Mejor nada que una carátula equivocada.
-- "region" en minúsculas como la reconozcas (eu, es, us, jp…). Las notas, en español y breves.`
+- Portada y contraportada sueltas: muchos escaneos llevan pegadas a los lados las tiras del lomo (las
+  cajas de PS1 de varios discos, como Metal Gear Solid, llevan una a cada lado; otras, solo una). Da en
+  "artFrom" y "artTo" dónde empieza y acaba la cara de verdad, en fracción del ancho de la imagen (de 0
+  a 1 desde la izquierda): la app recortará las tiras y sacará de ellas el lomo si no hay otro. Si no
+  hay nada pegado, 0 y 1. Mira bien el borde: la tira suele ser negra, con el título en vertical.
+- Si ninguna imagen vale para una cara, deja esa cara en null. Mejor nada que una carátula de otro
+  juego o de otra plataforma (otra edición u otra región sí valen como último recurso: mira abajo).
+- "exactEdition": true si la imagen es de la edición pedida (o si no se pidió ninguna); false si es de
+  otra edición del mismo juego (p. ej. la normal en vez de la Launch Edition). El lomo de otra edición
+  no se usará, así que no lo elijas si hay uno de la edición buena.
+- Edición pedida: prefiere siempre sus imágenes. Si no hay portada o contraportada de esa edición, elige
+  la de la edición normal (con "exactEdition": false) antes que dejar la cara vacía.
+- Región pedida: lo mismo. Si no hay portada o contraportada de esa región, elige la de otra región
+  (p. ej. la norteamericana en vez de la PAL) antes que dejar la cara vacía, y dilo en la nota. Solo
+  se deja vacía si la imagen es de otro juego, otra plataforma o no es un escaneo de la caja.
+- Resolución: junto a cada imagen va su tamaño en píxeles. Entre imágenes válidas de la misma cara y
+  edición, elige SIEMPRE la más grande. Si la portada suelta es mucho más pequeña que la carátula
+  completa (full), deja la portada en null y da la completa: la app recortará la portada de ella.
+- "region" en minúsculas como la reconozcas (eu, es, us, jp…). Las notas, en español y breves.
+- Compara cada imagen con cómo es la caja de esa plataforma y edición (abajo): una portada de
+  Platinum lleva su banda plateada; un lomo de Switch es rojo entero; si no cuadra, no es esa edición.
+
+${boxGuide()}`
 
 const face = {
   anyOf: [
     {
       type: 'object',
       additionalProperties: false,
-      required: ['file', 'region'],
+      required: ['file', 'region', 'exactEdition', 'artFrom', 'artTo'],
       properties: {
         file: { type: 'string' },
         region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        exactEdition: { type: 'boolean' },
+        artFrom: {
+          type: 'number',
+          description: 'Dónde empieza la cara (0 si no hay tira a la izquierda).',
+        },
+        artTo: {
+          type: 'number',
+          description: 'Dónde acaba la cara (1 si no hay tira a la derecha).',
+        },
       },
     },
     { type: 'null' },
@@ -137,10 +328,11 @@ const PICK_SCHEMA = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['file', 'region', 'spineFrom', 'spineTo', 'backOnLeft'],
+          required: ['file', 'region', 'exactEdition', 'spineFrom', 'spineTo', 'backOnLeft'],
           properties: {
             file: { type: 'string' },
             region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+            exactEdition: { type: 'boolean' },
             spineFrom: { type: 'number' },
             spineTo: { type: 'number' },
             backOnLeft: { type: 'boolean' },
@@ -154,7 +346,13 @@ const PICK_SCHEMA = {
 }
 
 const Face = z
-  .object({ file: z.string().max(40), region: z.string().max(20).nullable() })
+  .object({
+    file: z.string().max(40),
+    region: z.string().max(20).nullable(),
+    exactEdition: z.boolean().default(true),
+    artFrom: z.number().default(0),
+    artTo: z.number().default(1),
+  })
   .nullable()
 const PickOutput = z.object({
   front: Face,
@@ -164,6 +362,7 @@ const PickOutput = z.object({
     .object({
       file: z.string().max(40),
       region: z.string().max(20).nullable(),
+      exactEdition: z.boolean().default(true),
       spineFrom: z.number(),
       spineTo: z.number(),
       backOnLeft: z.boolean(),
@@ -316,7 +515,60 @@ export function splitCover(
   }
 }
 
+/** Portada de caja de CD doble: unos 142 × 125 mm frente a los 123 × 120 de la normal. */
+export function isDoubleJewelFront(width: number, height: number): boolean {
+  return height > 0 && width / height >= 1.1
+}
+
+/**
+ * Quita a una portada o contraportada las tiras del lomo que trae pegadas a los lados (las cajas de
+ * PS1 de varios discos llevan una a cada lado). Las fracciones las da Claude; si no son razonables,
+ * la imagen se deja entera. Devuelve también la tira más ancha, que sirve de lomo.
+ */
+export function trimFace(
+  width: number,
+  height: number,
+  artFrom: number,
+  artTo: number,
+): { face: Rect; strip: Rect | null } | null {
+  const min = 0.012
+  const from = artFrom >= min && artFrom <= 0.25 ? Math.round(artFrom * width) : 0
+  const to = artTo <= 1 - min && artTo >= 0.75 ? Math.round(artTo * width) : width
+  if (from === 0 && to === width) return null
+  const left = from > 0 ? { x: 0, y: 0, width: from, height } : null
+  const right = to < width ? { x: to, y: 0, width: width - to, height } : null
+  const strip = [left, right]
+    .filter((r): r is Rect => r != null && r.height > r.width * 8)
+    .sort((a, b) => b.width - a.width)[0]
+  return { face: { x: from, y: 0, width: to - from, height }, strip: strip ?? null }
+}
+
 // ─── El buscador ────────────────────────────────────────────────────────────
+
+interface Downloaded {
+  file: string
+  bytes: Uint8Array
+  kind: string
+  url: string
+  width: number
+  height: number
+}
+
+/**
+ * Alto de la mejor portada (o contraportada) posible: la suelta, o la que saldría al cortar una
+ * carátula completa.
+ */
+export function faceEdge(
+  files: readonly Pick<Downloaded, 'kind' | 'width' | 'height'>[],
+  kind: 'front' | 'back',
+): number {
+  return Math.max(
+    0,
+    ...files.map((f) =>
+      f.kind === kind ? Math.max(f.width, f.height) : f.kind === 'full' ? f.height : 0,
+    ),
+  )
+}
 
 export interface CoverInput extends CoverRequest {
   signal?: AbortSignal | undefined
@@ -334,10 +586,14 @@ export function createCoverFinder(deps: {
   temp: TempStore
   images: ImageTool
   resolve?: Lookup
+  /** Nombres de los sigils de la colección, para que Claude elija entre ellos. */
+  sigils?: () => readonly string[]
 }): CoverFinder {
   const resolve = deps.resolve ?? dnsLookup
   return {
-    async find({ jobId, title, platform, region, edition, signal, onStep }) {
+    async find({ jobId, title, platform, region, edition: given, signal, onStep }) {
+      // La edición puede venir pegada al título («Persona 5 Royal: Launch Edition»).
+      const edition = given || splitEdition(title).edition
       const started = Date.now()
       const dir = join(deps.workDir, jobId)
       await mkdir(dir, { recursive: true })
@@ -353,10 +609,12 @@ export function createCoverFinder(deps: {
         ]
           .filter(Boolean)
           .join('\n')
+        const existing = deps.sigils?.() ?? []
+        const sigilList = existing.length ? existing.join(', ') : '(todavía no hay ninguno)'
         const searched = await askClaude({
           run: deps.run,
           cwd: dir,
-          prompt: `Busca las carátulas de este juego.\n${what}`,
+          prompt: `Busca las carátulas y la ficha de este juego.\n${what}\n\nSigils de la colección: ${sigilList}`,
           system: SEARCH_SYSTEM,
           schema: SEARCH_SCHEMA,
           tools: ['WebSearch', 'WebFetch'],
@@ -373,6 +631,7 @@ export function createCoverFinder(deps: {
             'Claude no devolvió las carátulas en el formato pedido.',
           )
         if (search.data.notes) notes.push(search.data.notes)
+        const details = cleanDetails(search.data.details, existing)
         const urls = [...new Map(search.data.candidates.map((c) => [c.url, c])).values()].slice(
           0,
           MAX_CANDIDATES,
@@ -382,33 +641,93 @@ export function createCoverFinder(deps: {
         onStep?.(
           urls.length ? `Descargando ${urls.length} imágenes` : 'No hay imágenes que descargar',
         )
-        const files: { file: string; bytes: Uint8Array; kind: string; url: string }[] = []
-        await Promise.all(
-          urls.map(async (c) => {
-            const img = await downloadWebImage(deps.fetch, c.url, resolve, signal)
-            const size = img && deps.images.size(img.bytes)
-            if (!img || !size || Math.max(size.width, size.height) < MIN_EDGE) {
-              console.warn(
-                '[carátulas] descartada',
-                c.url,
-                img ? (size ?? 'ilegible') : 'no descarga',
-              )
-              return
+        const files: Downloaded[] = []
+        const tried: string[] = []
+        const download = (list: readonly { url: string; kind: string }[]) =>
+          Promise.all(
+            list.map(async (c) => {
+              const img = await downloadWebImage(deps.fetch, c.url, resolve, signal)
+              const size = img && deps.images.size(img.bytes)
+              if (size) tried.push(`- ${c.kind} · ${size.width}×${size.height} px · ${c.url}`)
+              if (!img || !size || Math.max(size.width, size.height) < MIN_EDGE) {
+                console.warn(
+                  '[carátulas] descartada',
+                  c.url,
+                  img ? (size ?? 'ilegible') : 'no descarga',
+                )
+                return
+              }
+              const file = `c${files.length + 1}.${img.ext}`
+              files.push({ file, bytes: img.bytes, kind: c.kind, url: c.url, ...size })
+              await writeFile(join(dir, file), img.bytes)
+            }),
+          )
+        await download(urls)
+
+        // 2b. Si ninguna portada llega a verse bien, una segunda búsqueda solo de tamaños grandes.
+        const small = (['front', 'back'] as const).filter((k) => {
+          const edge = faceEdge(files, k)
+          // La contraportada solo cuenta si se encontró alguna (pequeña); la portada, siempre.
+          return edge < GOOD_EDGE && (k === 'front' || edge > 0)
+        })
+        if (urls.length && small.length) {
+          onStep?.('Buscando versiones más grandes')
+          const again = await askClaude({
+            run: deps.run,
+            cwd: dir,
+            prompt: [
+              `Busca versiones MÁS GRANDES de la ${small.map((k) => (k === 'front' ? 'portada (front)' : 'contraportada (back)')).join(' y la ')} de esta caja, o la carátula completa (full).`,
+              what,
+              '',
+              tried.length
+                ? `Lo que ya tengo es demasiado pequeño (quiero ${GOOD_EDGE} px de alto o más):\n${tried.join('\n')}`
+                : 'No tengo ninguna imagen todavía.',
+              '',
+              'Esta vez no hace falta la ficha ("details"): solo imágenes nuevas, más grandes que esas.',
+            ].join('\n'),
+            system: SEARCH_SYSTEM,
+            schema: SEARCH_SCHEMA,
+            tools: ['WebSearch', 'WebFetch'],
+            effort: 'medium',
+            timeoutMs: 5 * 60_000,
+            signal,
+            onStep,
+          }).catch((err: unknown) => {
+            if (signal?.aborted) throw err
+            console.warn('[carátulas] segunda búsqueda', err)
+            return null
+          })
+          const more = again && SearchOutput.safeParse(again.output)
+          if (again) usage = addUsage(usage, again.usage)
+          if (more?.success) {
+            const seen = new Set(urls.map((u) => u.url))
+            const fresh = more.data.candidates
+              .filter((c) => !seen.has(c.url))
+              .slice(0, MAX_CANDIDATES)
+            if (fresh.length) {
+              onStep?.(`Descargando ${fresh.length} imágenes más`)
+              await download(fresh)
             }
-            const file = `c${files.length + 1}.${img.ext}`
-            files.push({ file, bytes: img.bytes, kind: c.kind, url: c.url })
-            await writeFile(join(dir, file), img.bytes)
-          }),
-        )
+          }
+        }
         const empty = { front: null, back: null, spine: null }
         if (!files.length) {
           notes.push('Claude no encontró escaneos de esta caja que se puedan descargar.')
-          return { jobId, images: empty, notes: notes.join(' '), usage, ms: Date.now() - started }
+          return {
+            jobId,
+            images: empty,
+            details,
+            notes: notes.join(' '),
+            usage,
+            ms: Date.now() - started,
+          }
         }
 
         // 3. Comprobar y elegir.
         onStep?.('Comprobando las imágenes')
-        const list = files.map((x) => `- ${x.file}: ${x.kind} · ${x.url}`).join('\n')
+        const list = files
+          .map((x) => `- ${x.file}: ${x.kind} · ${x.width}×${x.height} px · ${x.url}`)
+          .join('\n')
         const picked = await askClaude({
           run: deps.run,
           cwd: dir,
@@ -438,30 +757,85 @@ export function createCoverFinder(deps: {
             source: 'web',
             region: reg?.toLowerCase().slice(0, 12) ?? null,
           }) satisfies MetaImage
-        const direct = async (k: 'front' | 'back' | 'spine') => {
-          const p = pick.data[k]
-          const f = p && byName.get(p.file)
-          return f ? save(f.bytes, f.file.split('.').pop() as 'jpg', p.region) : null
-        }
-        const images = {
-          front: await direct('front'),
-          back: await direct('back'),
-          spine: await direct('spine'),
-        }
+        // Un lomo de otra edición no vale: mejor el genérico de la app.
+        const strict = (exact: boolean, k: 'front' | 'back' | 'spine') =>
+          k !== 'spine' || !edition || exact
         const full = pick.data.full
         const sheet = full && byName.get(full.file)
-        if (sheet && (!images.front || !images.back || !images.spine)) {
-          const size = deps.images.size(sheet.bytes)
-          if (size) {
-            const parts = splitCover(size.width, size.height, platform, full)
-            for (const k of ['front', 'back', 'spine'] as const)
-              if (!images[k])
-                images[k] = await save(deps.images.crop(sheet.bytes, parts[k]), 'jpg', full.region)
+        const chosen = (['front', 'back', 'spine'] as const).map((k) => {
+          const p = pick.data[k]
+          const f = p && strict(p.exactEdition, k) ? byName.get(p.file) : undefined
+          return { k, f, p }
+        })
+        const images: Record<'front' | 'back' | 'spine', MetaImage | null> = {
+          front: null,
+          back: null,
+          spine: null,
+        }
+        const height = { front: 0, back: 0 }
+        let frontExact = true
+        let frontSize: { width: number; height: number } | null = null
+        // Tira de lomo que venía pegada a una portada o contraportada.
+        let strip: { bytes: Uint8Array; exact: boolean; region: string | null } | null = null
+        for (const { k, f, p } of chosen) {
+          const exact = p?.exactEdition ?? true
+          // Si la carátula completa es bastante más grande, la cara se recorta de ella (salvo que
+          // la suelta sea de la edición pedida y la completa no).
+          const fromSheet =
+            sheet &&
+            full &&
+            strict(full.exactEdition, k) &&
+            (!f || (sheet.height > f.height * 1.25 && (full.exactEdition || !exact)))
+          if (fromSheet) {
+            const parts = splitCover(sheet.width, sheet.height, platform, full)
+            const crop = deps.images.crop(sheet.bytes, parts[k])
+            images[k] = await save(crop, 'jpg', full.region)
+            if (k !== 'spine') height[k] = sheet.height
+            if (k === 'front') {
+              frontExact = full.exactEdition
+              frontSize = parts.front
+            }
+          } else if (f && p) {
+            const trim = k === 'spine' ? null : trimFace(f.width, f.height, p.artFrom, p.artTo)
+            if (trim) {
+              images[k] = await save(deps.images.crop(f.bytes, trim.face), 'jpg', p.region)
+              if (trim.strip && (!strip || (exact && !strip.exact)))
+                strip = { bytes: deps.images.crop(f.bytes, trim.strip), exact, region: p.region }
+            } else images[k] = await save(f.bytes, f.file.split('.').pop() as 'jpg', p.region)
+            if (k !== 'spine') height[k] = Math.max(f.width, f.height)
+            if (k === 'front') {
+              frontExact = exact
+              frontSize = trim?.face ?? f
+            }
+          } else if (k === 'spine' && strip && strict(strip.exact, 'spine')) {
+            images.spine = await save(strip.bytes, 'jpg', strip.region)
           }
         }
+        // La portada de una caja de CD doble es bastante más ancha que alta (la normal, casi cuadrada):
+        // si lo es, el juego va en caja doble aunque en internet digan que es de un disco.
+        if (
+          details &&
+          frontSize &&
+          PLATFORM_BOXES[platform].multiDisc &&
+          isDoubleJewelFront(frontSize.width, frontSize.height) &&
+          (details.discs ?? 1) < 2
+        ) {
+          details.discs = 2
+          notes.push('La portada es de caja doble: va en la caja de varios discos.')
+        }
+        if (edition && images.front && !frontExact)
+          notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
         if (!images.front && !images.back && !images.spine)
           notes.push('Ninguna imagen encontrada era de esta caja.')
-        return { jobId, images, notes: notes.join(' '), usage, ms: Date.now() - started }
+        for (const [k, name] of [
+          ['front', 'portada'],
+          ['back', 'contraportada'],
+        ] as const)
+          if (images[k] && height[k] < GOOD_EDGE)
+            notes.push(
+              `La mejor ${name} que hay en internet mide ${height[k]} px de alto: se verá algo borrosa.`,
+            )
+        return { jobId, images, details, notes: notes.join(' '), usage, ms: Date.now() - started }
       } finally {
         await rm(dir, { recursive: true, force: true }).catch(() => undefined)
       }

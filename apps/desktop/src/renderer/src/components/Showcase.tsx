@@ -1,8 +1,9 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { ItemSummary } from '@grimoire/core'
+import { spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
-import { mediaUrl } from '../media'
+import { CoverArt } from './Cover'
+import { SpineArt } from './SpineArt'
 import { useItem } from '../queries'
 import {
   SPINE_ANGLE,
@@ -24,7 +25,6 @@ import {
   type Rect,
 } from '../showcase-math'
 import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
-import { SPINE } from '../wall-styles'
 
 const AUTO_SPIN = 36 // °/s
 const HOLD_MS = 2600 // pausa tras voltear con ← →
@@ -362,7 +362,7 @@ const Prism = memo(function Prism({
   const W = box.widthMm * k
   const H = box.heightMm * k
   const D = Math.max(2, box.spineMm * k)
-  const [body, band, ink] = SPINE[item.platform]
+  const { body } = spineStyle(item.platform, item.edition, item.title)
   const face = (
     key: string,
     w: number,
@@ -401,16 +401,7 @@ const Prism = memo(function Prism({
         D,
         H,
         `rotateY(${-SPINE_ANGLE}deg) translateZ(${W / 2}px)`,
-        item.spine ? (
-          <img src={mediaUrl(item.spine)} alt="" draggable={false} />
-        ) : (
-          <>
-            <i style={{ height: Math.max(4, 18 * k), background: band }} />
-            <span className="spine-title" style={{ color: ink, fontSize: Math.min(15, D * 0.58) }}>
-              {item.title}
-            </span>
-          </>
-        ),
+        <SpineArt item={item} k={k} fontSize={Math.min(15, D * 0.58)} min={4} />,
       )}
       {face('edge', D, H, `rotateY(${SPINE_ANGLE}deg) translateZ(${W / 2}px)`, null, edge)}
       {face('top', W, D, `rotateX(90deg) translateZ(${H / 2}px)`, null, edge)}
@@ -420,7 +411,8 @@ const Prism = memo(function Prism({
 })
 
 function Front({ item, w, h }: { item: ItemSummary; w: number; h: number }) {
-  if (item.cover) return <img src={mediaUrl(item.cover)} alt="" draggable={false} />
+  if (item.cover)
+    return <CoverArt file={item.cover} platform={item.platform} format={item.boxFormat} />
   const p = platform(item.platform)
   const style: CSSProperties = { fontSize: Math.max(10, w * 0.035) }
   return (
@@ -442,7 +434,8 @@ function Front({ item, w, h }: { item: ItemSummary; w: number; h: number }) {
 }
 
 function Back({ item, w, file }: { item: ItemSummary; w: number; file: string | null }) {
-  if (file) return <img src={mediaUrl(file)} alt="" draggable={false} />
+  if (file)
+    return <CoverArt file={file} platform={item.platform} format={item.boxFormat} side="back" />
   const p = platform(item.platform)
   const lines = (n: number, seed: number) =>
     Array.from({ length: n }, (_, i) => (

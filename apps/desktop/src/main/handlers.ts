@@ -25,6 +25,7 @@ import {
   updateSigil,
   type GrimoireDb,
 } from '@grimoire/db'
+import type { LibraryService } from './backup/service'
 import type { MediaStore } from './media'
 import { applyChanges } from './oracle/changes'
 import type { TempStore } from './metadata/http'
@@ -47,6 +48,7 @@ export interface HandlerDeps {
   meta: MetaService
   temp: Pick<TempStore, 'resolve' | 'remove'>
   scribe: ScribeJobs & { status(): Promise<ScribeStatus> }
+  library: LibraryService
 }
 
 export type Handlers = {
@@ -139,5 +141,14 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
 
     'oracle:ask': (req) => deps.scribe.oracle(req),
     'oracle:apply': (changes) => applyChanges(db, changes),
+
+    'library:status': () => deps.library.status(),
+    'library:config': (c) => deps.library.config(c),
+    'library:backupNow': () => deps.library.backupNow(),
+    'library:export': () => deps.library.exportTo(),
+    'library:open': ({ file }) => deps.library.open(file),
+    'library:restore': (token) => deps.library.restore(token),
+    'library:reveal': () => deps.library.reveal(),
+    'library:incoming': () => deps.library.incoming(),
   }
 }

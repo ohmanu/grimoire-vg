@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLATFORM_IDS } from './platforms'
-import { IGDB_PLATFORM, parseProductTitle, platformFromIgdb } from './metadata'
+import { IGDB_PLATFORM, parseProductTitle, platformFromIgdb, splitEdition } from './metadata'
 
 describe('metadatos', () => {
   it('cada plataforma tiene su id de IGDB y se puede volver de él', () => {
@@ -21,5 +21,18 @@ describe('metadatos', () => {
     ['Okami', 'Okami', null],
   ])('«%s» → %s', (product, query, platform) => {
     expect(parseProductTitle(product)).toEqual({ query, platform })
+  })
+})
+
+describe('splitEdition', () => {
+  it.each([
+    ['Persona 5 Royal: Launch Edition', 'Persona 5 Royal', 'Launch Edition'],
+    ['Elden Ring - Launch Edition', 'Elden Ring', 'Launch Edition'],
+    ['Silent Hill: Townfall (Day One Edition)', 'Silent Hill: Townfall', 'Day One Edition'],
+    ['Metal Gear Solid: Snake Eater', 'Metal Gear Solid: Snake Eater', null],
+    ['Final Fantasy VII', 'Final Fantasy VII', null],
+    ['Uncharted: The Nathan Drake Collection', 'Uncharted: The Nathan Drake Collection', null],
+  ])('«%s»', (input, title, edition) => {
+    expect(splitEdition(input)).toEqual({ title, edition })
   })
 })

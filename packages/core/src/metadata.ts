@@ -117,6 +117,8 @@ export const MetaGameQuerySchema = z.object({
 export const MetaGameSchema = z.object({
   igdbId: z.number().int().positive(),
   title: z.string(),
+  /** La edición, si la ficha de IGDB es de una edición concreta («Launch Edition»). */
+  edition: z.string().nullable(),
   originalTitle: z.string().nullable(),
   year: z.number().int().nullable(),
   /** Fecha de salida en esa plataforma y región (o la primera conocida). */
@@ -212,4 +214,19 @@ export function parseProductTitle(product: string): { query: string; platform: P
     .filter(Boolean)
   const query = parts.reduce((a, b) => (b.length > a.length ? b : a), '')
   return { query, platform }
+}
+
+const EDITION_END =
+  /\b(edition|edici[oó]n|steelbook|bundle|goty|game of the year|platinum|essentials|greatest hits|playstation hits|classics|day one)$/i
+
+/**
+ * Separa la edición del título cuando viene pegada («Persona 5 Royal: Launch Edition» →
+ * «Persona 5 Royal» + «Launch Edition»). Corta por un paréntesis final, o por el último «:» o
+ * « - », y solo si ese tramo acaba en una palabra de edición; si no, devuelve el título tal cual.
+ */
+export function splitEdition(title: string): { title: string; edition: string | null } {
+  const t = title.trim()
+  const m = /^(.+?)\s*\(([^()]+)\)$/.exec(t) ?? /^(.+?)\s*(?::|\s[-–—]\s)\s*([^:]+)$/.exec(t)
+  if (m && EDITION_END.test(m[2]!.trim())) return { title: m[1]!.trim(), edition: m[2]!.trim() }
+  return { title: t, edition: null }
 }

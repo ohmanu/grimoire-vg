@@ -3,9 +3,9 @@ import { readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 import { nativeImage } from 'electron'
 import { DomainError } from '@grimoire/core'
+import { MEDIA_FILE, thumbName } from './media-names'
 
-/** Nombre de archivo en la carpeta media: hash del original + sufijo de miniatura. */
-export const MEDIA_FILE = /^[a-f0-9]{24}(-t)?\.jpg$/
+export { MEDIA_FILE, thumbName }
 export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']
 const MAX_BYTES = 40 * 1024 * 1024
 const MAX_SIDE = 2400
@@ -26,8 +26,6 @@ export interface MediaStore {
   /** Borra los archivos que la BBDD ya no conoce. */
   sweep(known: ReadonlySet<string>): Promise<number>
 }
-
-export const thumbName = (file: string) => file.replace(/\.jpg$/, '-t.jpg')
 
 export function createMediaStore(dir: string): MediaStore {
   const resolve = (name: string) => (MEDIA_FILE.test(name) ? join(dir, name) : undefined)

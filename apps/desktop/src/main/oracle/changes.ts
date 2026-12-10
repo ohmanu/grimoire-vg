@@ -3,6 +3,7 @@ import {
   ItemInputSchema,
   hasPlatinum,
   sigilKey,
+  similarSigil,
   type ItemDetail,
   type OracleChange,
   type OracleItemRef,
@@ -117,7 +118,8 @@ function sigilName(c: OracleChange): string {
 
 /** La diferencia que causaría cada cambio, sin tocar nada. */
 export function previewChanges(db: GrimoireDb, changes: readonly OracleChange[]): OracleStep[] {
-  return changes.map((c) => {
+  return changes.map((asked) => {
+    let c = asked
     const ids = [...new Set(c.itemIds)]
     const details = ids.flatMap((id) => {
       const d = getItem(db, id)
@@ -134,7 +136,16 @@ export function previewChanges(db: GrimoireDb, changes: readonly OracleChange[])
         if (before !== value) rows.push({ ...ref(d), before, after: value })
       }
     } else {
-      const name = sigilName(c)
+      // Al añadir, si ya hay un sigil que dice lo mismo («Horror» y «Terror»), se usa ese.
+      const asked = sigilName(c)
+      const name =
+        c.action === 'add_sigil'
+          ? (similarSigil(
+              asked,
+              listSigils(db).map((x) => x.name),
+            ) ?? asked)
+          : asked
+      c = { ...c, sigil: name }
       const s = findSigil(db, name)
       newSigil = c.action === 'add_sigil' && !s
       for (const d of details) {

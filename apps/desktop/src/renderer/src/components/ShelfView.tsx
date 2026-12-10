@@ -13,12 +13,13 @@ import {
   rungPositions,
   type ShelfLayout,
 } from '@grimoire/core/shelf'
+import { wallShadows, type Point } from '@grimoire/core/shadows'
 import { useWidth } from '../hooks'
 import { plural } from '../labels'
-import { mediaUrl } from '../media'
 import { useSettings } from '../queries'
 import { requestPanel, useUi } from '../store'
-import { SHELF_BG, SPINE, isDarkWall, rackColor, wallColor } from '../wall-styles'
+import { SHELF_BG, isDarkWall, rackColor, wallColor } from '../wall-styles'
+import { SpineArt } from './SpineArt'
 import { clickItem } from './selection'
 
 const PAD = 40
@@ -107,6 +108,7 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
           className="wall-inner"
           style={{ width: innerW, height: wallHeightMm(wall, layout.rows) * k }}
         >
+          <Shadows layout={layout} wall={wall} k={k} byId={byId} dark={dark === true} />
           <Furniture layout={layout} wall={wall} k={k} rowH={rowH} showGaps={showGaps} />
           {layout.placements.map((p) => {
             const it = byId.get(p.id)
@@ -160,6 +162,41 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
     </div>
   )
 }
+
+/**
+ * Lo que el sol, entrando por la derecha, proyecta en la pared: la escalera de cada panel (que de
+ * frente es una línea, pero tiene 150 mm de fondo), las baldas y las cajas. Va detrás de todo.
+ */
+const Shadows = memo(function Shadows({
+  layout,
+  wall,
+  k,
+  byId,
+  dark,
+}: {
+  layout: ShelfLayout
+  wall: WallConfig
+  k: number
+  byId: ReadonlyMap<number, ItemSummary>
+  dark: boolean
+}) {
+  const { wires, shapes } = useMemo(
+    () => wallShadows(layout, wall, (id) => byId.get(id)?.widthMm ?? DEFAULT_SIZE.widthMm),
+    [layout, wall, byId],
+  )
+  const pt = (p: Point) => `${(p[0] * k).toFixed(1)},${(p[1] * k).toFixed(1)}`
+  return (
+    <svg className="wall-shadows" data-dark={dark || undefined} aria-hidden="true">
+      {shapes.map((s, i) => (
+        <polygon key={i} points={s.map(pt).join(' ')} />
+      ))}
+      <path
+        d={wires.map((w) => `M${pt(w.from)}L${pt(w.to)}`).join('')}
+        strokeWidth={Math.max(1, 3.5 * k)}
+      />
+    </svg>
+  )
+})
 
 /** Paneles, travesaños y baldas de cada fila de módulos. */
 const Furniture = memo(function Furniture({
@@ -284,7 +321,6 @@ const Spine = memo(function Spine({
   lifted: boolean
   order: readonly number[]
 }) {
-  const [body, band, ink] = SPINE[item.platform]
   const p = platform(item.platform)
   const style: CSSProperties = { transform: `translate3d(${x}px, ${y}px, 0)`, width: w, height: h }
   const fs = Math.min(11, w * 0.62)
@@ -302,18 +338,9 @@ const Spine = memo(function Spine({
       aria-label={`${item.title}, ${p.name}`}
       onClick={(e) => clickItem(e, item.id, order, 'spine')}
     >
-      {item.spine ? (
-        <img className="spine-face" src={mediaUrl(item.spine)} alt="" draggable={false} />
-      ) : (
-        <span className="spine-face" style={{ background: body, color: ink }}>
-          <i style={{ height: Math.max(3, 18 * k), background: band }} />
-          {w >= 8 && (
-            <span className="spine-title" style={{ fontSize: fs }}>
-              {item.title}
-            </span>
-          )}
-        </span>
-      )}
+      <span className="spine-face">
+        <SpineArt item={item} k={k} fontSize={fs} />
+      </span>
     </button>
   )
 })

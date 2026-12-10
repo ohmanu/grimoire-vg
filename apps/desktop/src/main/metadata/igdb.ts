@@ -31,6 +31,9 @@ export interface IgdbGame {
   alternative_names?: { name: string; comment?: string }[]
   game_localizations?: { name?: string; region?: number; cover?: { image_id: string } }[]
   release_dates?: { platform?: number; date?: number; region?: number; release_region?: number }[]
+  /** En las ediciones (Launch, Deluxe…): el juego base y el nombre de la edición. */
+  version_parent?: number
+  version_title?: string
 }
 
 const SEARCH_FIELDS = 'name,first_release_date,cover.image_id,platforms'
@@ -53,6 +56,8 @@ const GAME_FIELDS = [
   'release_dates.date',
   'release_dates.region',
   'release_dates.release_region',
+  'version_parent',
+  'version_title',
 ].join(',')
 
 const quote = (s: string) => `"${s.replace(/["\\]/g, (c) => `\\${c}`)}"`

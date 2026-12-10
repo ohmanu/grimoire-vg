@@ -137,6 +137,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       widthMm: size?.widthMm ?? null,
       heightMm: size?.heightMm ?? null,
       spineMm: size?.spineMm ?? null,
+      boxFormat: boxFormatId ?? defaultBoxFormat(r.platform)?.id ?? null,
       sigilIds: sigilIds ? sigilIds.split(',').map(Number) : [],
     }
   })

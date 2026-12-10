@@ -93,6 +93,12 @@ describe('cambios del Oráculo', () => {
     expect(() =>
       previewChanges(db, [change({ action: 'remove_sigil', itemIds: [ps2.id] })]),
     ).toThrow(/sigil/)
+    // Un sigil que ya existe dicho de otra forma no se crea otra vez: se usa el que hay.
+    const known = listSigils(db)[0]!.name
+    const steps = previewChanges(db, [
+      change({ action: 'add_sigil', sigil: `${known.toUpperCase()}S`, itemIds: [ps2.id] }),
+    ])
+    expect(steps[0]!).toMatchObject({ newSigil: false, change: { sigil: known } })
     expect(itemRefs(db, [ps2.id, ps2.id, 99999])).toEqual([
       { id: ps2.id, registry: ps2.registry, title: ps2.title, platform: 'ps2' },
     ])

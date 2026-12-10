@@ -330,6 +330,26 @@ select,
   justify-content: center;
   width: 100%;
 }
+.cover-art {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+.cover-art img {
+  position: absolute;
+  display: block;
+  object-fit: contain;
+  object-position: center top;
+  user-select: none;
+}
+.sc-face .cover-art {
+  width: 100%;
+  height: 100%;
+}
+.sc-face .cover-art img {
+  object-fit: contain;
+  object-position: center top;
+}
 .cover {
   display: block;
   max-width: 100%;
@@ -956,7 +976,7 @@ select,
 }
 .wall[data-tone='light'] {
   --grm-ink: #141312;
-  --grm-muted: rgb(20 19 18 / 0.56);
+  --grm-muted: rgb(20 19 18 / 0.64);
   color: var(--grm-ink);
 }
 .wall-bar {
@@ -1003,6 +1023,30 @@ select,
 .wall-inner {
   position: relative;
   margin: var(--grm-space-3) auto 0;
+}
+/* Sombras del sol por la derecha: detrás del rack, algo difuminadas (penumbra). El color es
+   opaco y la transparencia va en la capa entera, para que dos sombras que se pisan no oscurezcan. */
+.wall-shadows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  filter: blur(1.2px);
+  opacity: 0.22;
+  --shadow: rgb(52 40 28);
+}
+.wall-shadows[data-dark] {
+  opacity: 0.4;
+  --shadow: #000;
+}
+.wall-shadows polygon {
+  fill: var(--shadow);
+}
+.wall-shadows path {
+  fill: none;
+  stroke: var(--shadow);
 }
 .rail {
   position: absolute;
@@ -1054,13 +1098,44 @@ select,
     transform 0.18s ease,
     filter 0.18s;
 }
-.spine-face i {
+.spine-face i,
+.spine-strip i {
   width: 100%;
   flex: none;
 }
+.spine-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+}
+.spine-double {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  gap: 1px;
+  background: rgb(0 0 0 / 0.6);
+}
+.spine-double > img,
+.spine-face > img,
+.sc-face > img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: cover;
+}
+/* La cabecera de plástico transparente de la caja (PS3). */
+.spine-cap {
+  background: rgb(214 219 224 / 0.55);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15);
+}
+/* Como en las cajas PAL y americanas: se lee de arriba abajo, con la cabeza girada a la derecha. */
 .spine-title {
   writing-mode: vertical-rl;
-  transform: rotate(180deg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1992,4 +2067,46 @@ select,
 }
 .oracle-input textarea:focus-visible {
   outline: 1px solid var(--grm-accent);
+}
+/* En la caja doble cada tira es algo más ancha que el lomo escaneado: se estira, sin recortar. */
+.spine-double > img {
+  object-fit: fill;
+  min-width: 0;
+}
+
+/* ─── Copias de la colección ─────────────────────────────────────────────── */
+.backups-auto {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--grm-space-4);
+}
+.backups-keep {
+  display: flex;
+  align-items: center;
+  gap: var(--grm-space-2);
+  font-size: var(--grm-small);
+}
+.backups-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  font-size: var(--grm-small);
+}
+.backups-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: var(--grm-space-3);
+  align-items: center;
+  padding: 4px 0;
+  border-top: var(--grm-hairline);
+}
+.backups-confirm {
+  border: 1px solid var(--grm-accent);
+  padding: var(--grm-space-3);
+  display: grid;
+  gap: var(--grm-space-2);
+}
+.backups-confirm p {
+  margin: 0;
 }

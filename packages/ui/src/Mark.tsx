@@ -1,38 +1,34 @@
 import type { SVGProps } from 'react'
 
 /**
- * Símbolo de Grimoire.vg: un String Pocket de frente con una balda de nogal y cuatro cajas;
- * la última está girando, a medio sacar. `cutout` es el color del sigil recortado (el del fondo).
+ * Símbolo de Grimoire.vg: bloques de guardado de una tarjeta de memoria, 3 × 3 bloques iguales
+ * en rojo sobre fondo transparente.
  */
-export function Mark({
-  size = 32,
-  cutout = 'var(--grm-bg)',
-  ...rest
-}: SVGProps<SVGSVGElement> & { size?: number; cutout?: string }) {
+export const MARK_BLOCKS = [0, 36, 72]
+export const MARK_BLOCK = 28
+
+export function Mark({ size = 32, ...rest }: SVGProps<SVGSVGElement> & { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 64 64"
+      viewBox="0 0 100 100"
       role="img"
       aria-label="Grimoire.vg"
       {...rest}
     >
-      <rect x="7" y="8" width="2.4" height="50" rx="1.2" fill="currentColor" />
-      <rect x="54.6" y="8" width="2.4" height="50" rx="1.2" fill="currentColor" />
-      <rect x="13" y="22" width="6" height="28" fill="currentColor" />
-      <rect x="20.5" y="27" width="5" height="23" fill="currentColor" />
-      <rect x="27" y="17" width="7.5" height="33" fill="currentColor" />
-      <path d="M30.75 26.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill={cutout} />
-      <path
-        d="M38.5 21l9-4.5v33.5h-9z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path d="M38.5 21v29" stroke="currentColor" strokeWidth="1.8" />
-      <rect x="5" y="50" width="54" height="4.5" rx="1" fill="#8A5E3F" />
+      {MARK_BLOCKS.flatMap((y) =>
+        MARK_BLOCKS.map((x) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x}
+            y={y}
+            width={MARK_BLOCK}
+            height={MARK_BLOCK}
+            fill="var(--grm-signal-r)"
+          />
+        )),
+      )}
     </svg>
   )
 }
@@ -49,7 +45,7 @@ export function Wordmark({ size = 20 }: { size?: number }) {
         letterSpacing: '-0.01em',
       }}
     >
-      <Mark size={size * 1.6} />
+      <Mark size={size * 1.2} />
       <span>
         grimoire<b style={{ fontWeight: 500, color: 'var(--grm-accent)' }}>.vg</b>
       </span>

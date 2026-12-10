@@ -40,6 +40,7 @@ describe('trabajos del Escriba', () => {
           back: { tmp: 'a'.repeat(24) + '.jpg', source: 'web' as const, region: 'es' },
           spine: null,
         },
+        details: null,
         notes: '',
         usage,
         ms: 1,

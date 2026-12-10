@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -12,7 +12,10 @@ import {
   safeStorage,
   shell,
 } from 'electron'
-import { allMediaFiles, openDatabase, seedSample, type GrimoireDb } from '@grimoire/db'
+import { allMediaFiles, listSigils, openDatabase, seedSample, type GrimoireDb } from '@grimoire/db'
+import { createBackups } from './backup/backups'
+import { exportLibrary, extractArchive, swapDataDir } from './backup/library'
+import { createLibraryService } from './backup/service'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
@@ -23,6 +26,7 @@ import { createTempStore, type TempStore } from './metadata/http'
 import { createMetaService } from './metadata/service'
 import { createSecretStore } from './secrets'
 import { DomainError } from '@grimoire/core'
+import icon from '../../resources/icon.png?asset'
 import { createScribeJobs, createUsageLog } from './scribe/jobs'
 import {
   claudeCodeStatus,
@@ -51,6 +55,12 @@ protocol.registerSchemesAsPrivileged([
 let db: GrimoireDb | undefined
 let win: BrowserWindow | undefined
 
+/** Un .grimoire entre los argumentos: Windows lo pasa así al abrirlo con doble clic. */
+const archiveArg = (argv: readonly string[]) =>
+  argv.slice(1).find((a) => /\.grimoire$/i.test(a) && existsSync(a))
+// El que llega al arrancar (o con la app ya abierta) espera a que la interfaz lo pida.
+let incoming = archiveArg(process.argv)
+
 /** Carpeta de datos portátil: grimoire.db + media/. Se puede mover con GRIMOIRE_DATA_DIR. */
 function resolveDataDir(): string {
   const dir =
@@ -68,6 +78,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#12110F' : '#F3F0E9',
     title: 'Grimoire.vg',
+    icon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -138,9 +149,14 @@ async function pickImage(): Promise<string | undefined> {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_e, argv) => {
     if (win?.isMinimized()) win.restore()
     win?.focus()
+    const path = archiveArg(argv)
+    if (path) {
+      incoming = path
+      win?.webContents.send('library:incoming')
+    }
   })
 
   void app.whenReady().then(async () => {
@@ -188,6 +204,7 @@ if (!app.requestSingleInstanceLock()) {
     })
     // Carátulas: Claude busca escaneos en la web, la app los descarga y Claude elige; se cortan
     // con nativeImage cuando lo que hay es la carátula completa.
+    const library = db
     const covers = createCoverFinder({
       run: claude,
       workDir: scribeDir,
@@ -201,15 +218,79 @@ if (!app.requestSingleInstanceLock()) {
         crop: (b, r) =>
           new Uint8Array(nativeImage.createFromBuffer(Buffer.from(b)).crop(r).toJPEG(92)),
       },
+      sigils: () => listSigils(library).map((x) => x.name),
     })
     // Oráculo: Claude lee una copia de la colección; los cambios vuelven como propuesta.
-    const library = db
     const oracle = createOracle({
       run: claude,
       workDir: scribeDir,
       snapshot: () => collectionSnapshot(library),
       refs: (ids) => itemRefs(library, ids),
       preview: (changes) => previewChanges(library, changes),
+    })
+    // Copias: .grimoire con la BBDD y las imágenes, fuera de la carpeta de datos.
+    const writeLibrary = (out: string) =>
+      exportLibrary({
+        db: library,
+        mediaDir: join(dataDir, 'media'),
+        out,
+        appVersion: app.getVersion(),
+        tmpDir: tempDir,
+      })
+    const backups = createBackups({
+      dir: join(app.getPath('userData'), isDev ? 'copias-dev' : 'copias'),
+      configFile: join(app.getPath('userData'), isDev ? 'copias-dev.json' : 'copias.json'),
+      write: writeLibrary,
+    })
+    const libraryService = createLibraryService({
+      backups,
+      write: writeLibrary,
+      saveDialog: async (defaultName) => {
+        const opts: Electron.SaveDialogOptions = {
+          title: 'Exportar la colección',
+          defaultPath: join(app.getPath('documents'), defaultName),
+          filters: [{ name: 'Colección de Grimoire.vg', extensions: ['grimoire'] }],
+        }
+        const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+        return r.canceled ? undefined : r.filePath
+      },
+      openDialog: async () => {
+        const opts: Electron.OpenDialogOptions = {
+          title: 'Importar una colección',
+          properties: ['openFile'],
+          filters: [{ name: 'Colección de Grimoire.vg', extensions: ['grimoire'] }],
+        }
+        const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+        return r.canceled ? undefined : r.filePaths[0]
+      },
+      reveal: (dir) => {
+        mkdirSync(dir, { recursive: true })
+        void shell.openPath(dir)
+      },
+      takeIncoming: () => {
+        const p = incoming
+        incoming = undefined
+        return p
+      },
+      restore: async (path) => {
+        // Antes de nada, una copia de lo que hay ahora; luego se saca la copia aparte y se comprueba.
+        await backups.run()
+        const staged = `${dataDir}-importando`
+        await extractArchive(path, staged)
+        // Se contesta a la interfaz y, enseguida, se cierra la BBDD, se cambia la carpeta y se reinicia.
+        setTimeout(() => {
+          void (async () => {
+            try {
+              db?.$client.close()
+              db = undefined
+              await swapDataDir(dataDir, staged)
+            } finally {
+              app.relaunch()
+              app.exit(0)
+            }
+          })()
+        }, 300)
+      },
     })
     const scribeJobs = createScribeJobs({
       scribe,
@@ -238,10 +319,17 @@ if (!app.requestSingleInstanceLock()) {
           meta,
           temp,
           scribe: { ...scribeJobs, status: () => claudeCodeStatus(run(), scribeDir) },
+          library: libraryService,
         },
       ),
     )
     createWindow()
+    // Copia automática: un minuto después de abrir (para no frenar el arranque) y, con la app
+    // abierta, cada pocas horas se mira si ya toca.
+    const autoBackup = () =>
+      void backups.runIfDue().catch((err: unknown) => console.error('[copias]', err))
+    setTimeout(autoBackup, 60_000)
+    setInterval(autoBackup, 3 * 60 * 60 * 1000).unref()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })

@@ -67,7 +67,10 @@ Cómo trabajar:
 4. Si te pide cambiar algo, prepara los cambios en "changes" y en "answer" explica lo que propones: la app le
    enseñará la diferencia y solo se aplicará si la acepta. Nunca digas que ya está hecho.
    - add_sigil / remove_sigil: "sigil" con el nombre (los sigils son etiquetas libres; si no existe,
-     add_sigil lo crea). Usa el nombre exacto de un sigil que ya exista si encaja.
+     add_sigil lo crea). Antes de crear uno, mira sigils.json: si alguno dice lo mismo aunque sea con
+     otras palabras, en inglés, en plural o más general («Terror» para «Horror»), usa ese con su nombre
+     exacto. Los nuevos, en español, de 1 a 3 palabras, con mayúscula inicial y que sirvan para agrupar
+     varios juegos.
    - set_field: "field" y "value" con uno de los valores de arriba (personalRating y playtimeH, números;
      notes, edition y acquiredFrom, texto; null para vaciar).
    Rellena siempre todas las claves de cada cambio, con null las que no apliquen.

@@ -1,5 +1,15 @@
 import { create } from 'zustand'
-import type { CoverResult, PlatformId, Region } from '@grimoire/core'
+import {
+  PLATFORM_BOXES,
+  defaultBoxFormat,
+  sigilKey,
+  type CoverDetails,
+  type CoverResult,
+  type ItemDetail,
+  type ItemInput,
+  type PlatformId,
+  type Region,
+} from '@grimoire/core'
 import { call } from './api'
 import { importTempImages, queryClient } from './queries'
 import { useUi } from './store'
@@ -85,6 +95,52 @@ export const faceList = (faces: readonly ('front' | 'back' | 'spine')[]) =>
 
 type Face = 'front' | 'back' | 'spine'
 
+const FIELD_LABEL = {
+  summary: 'resumen',
+  originalTitle: 'título original',
+  edition: 'edición',
+  year: 'año',
+  releaseDate: 'fecha',
+  developers: 'estudio',
+  publishers: 'editora',
+  genres: 'géneros',
+  productCode: 'código',
+  barcode: 'código de barras',
+} as const
+
+/**
+ * Lo que trae Claude para la ficha, sobre la ficha actual: solo rellena lo que está vacío (nunca
+ * pisa lo que ya escribiste) y añade los sigils que faltan. Devuelve null si no cambia nada.
+ */
+export function mergeDetails(
+  item: ItemDetail,
+  d: CoverDetails,
+): { input: ItemInput; filled: string[]; sigils: string[] } | null {
+  const input: ItemInput = { ...item }
+  const filled: string[] = []
+  for (const k of Object.keys(FIELD_LABEL) as (keyof typeof FIELD_LABEL)[]) {
+    const cur = item[k]
+    const next = d[k]
+    const empty = cur == null || cur === '' || (Array.isArray(cur) && !cur.length)
+    const has = next != null && next !== '' && !(Array.isArray(next) && !next.length)
+    if (empty && has) {
+      Object.assign(input, { [k]: next })
+      filled.push(FIELD_LABEL[k])
+    }
+  }
+  // Varios discos: caja doble, si la plataforma la tiene y el ejemplar lleva la normal (o ninguna).
+  const multi = PLATFORM_BOXES[item.platform].multiDisc
+  const normal = !item.boxFormatId || item.boxFormatId === defaultBoxFormat(item.platform)?.id
+  if (multi && (d.discs ?? 1) > 1 && normal && item.boxFormatId !== multi.boxFormatId) {
+    input.boxFormatId = multi.boxFormatId
+    filled.push(`caja de ${d.discs} discos`)
+  }
+  const have = new Set(item.sigils.map(sigilKey))
+  const sigils = d.sigils.filter((n) => !have.has(sigilKey(n))).slice(0, 32 - item.sigils.length)
+  if (sigils.length) input.sigils = [...item.sigils, ...sigils]
+  return filled.length || sigils.length ? { input, filled, sigils } : null
+}
+
 /**
  * Busca y guarda las carátulas de un ejemplar guardado. Rellena las caras que le faltan y sustituye
  * las indicadas en `replace` (todas, o p. ej. solo la portada provisional de IGDB).
@@ -114,13 +170,24 @@ export async function coversForItem(
   }
   const faces = Object.keys(got) as ('front' | 'back' | 'spine')[]
   if (faces.length) await importTempImages(itemId, got)
+  const merged = r.details && mergeDetails(now, r.details)
+  if (merged) {
+    await call('items:update', { id: itemId, data: merged.input })
+    void queryClient.invalidateQueries()
+  }
+  const parts = [
+    faces.length && faceList(faces),
+    merged?.filled.length && merged.filled.join(', '),
+    merged?.sigils.length &&
+      `sigil${merged.sigils.length > 1 ? 's' : ''} ${merged.sigils.join(', ')}`,
+  ].filter(Boolean)
   useUi
     .getState()
     .notify(
-      faces.length
-        ? `${item.title}: ${faceList(faces)} con Claude`
-        : `${item.title}: Claude no encontró carátulas nuevas`,
-      faces.length ? 'ok' : 'error',
+      parts.length
+        ? `${item.title}: ${parts.join(' · ')} con Claude`
+        : `${item.title}: Claude no encontró nada nuevo`,
+      parts.length ? 'ok' : 'error',
     )
 }
 

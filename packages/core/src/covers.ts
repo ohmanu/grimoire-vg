@@ -6,7 +6,8 @@ import { ScribeUsageSchema } from './scribe'
 /**
  * Carátulas con Claude: Claude Code busca en la web escaneos de la caja de verdad (portada,
  * contraportada, lomo o la carátula completa), la app los descarga y Claude los mira para
- * quedarse con los de ese juego, esa plataforma y esa región.
+ * quedarse con los de ese juego, esa plataforma, esa región y esa edición. De paso trae los datos
+ * de la ficha (resumen, estudio, fecha, código…) y los sigils que le encajan.
  */
 export const CoverRequestSchema = z.object({
   jobId: z.string().regex(/^[a-z0-9-]{4,40}$/),
@@ -17,6 +18,29 @@ export const CoverRequestSchema = z.object({
 })
 export type CoverRequest = z.infer<typeof CoverRequestSchema>
 
+/** Datos de la ficha que encontró Claude; la app solo rellena los que estén vacíos. */
+export const CoverDetailsSchema = z.object({
+  originalTitle: z.string().nullable(),
+  year: z.number().int().nullable(),
+  /** Fecha de salida en esa región: AAAA, AAAA-MM o AAAA-MM-DD. */
+  releaseDate: z.string().nullable(),
+  developers: z.array(z.string()),
+  publishers: z.array(z.string()),
+  genres: z.array(z.string()),
+  /** Resumen en español, redactado por Claude. */
+  summary: z.string().nullable(),
+  /** Edición que se ve en la caja (Platinum, PlayStation Hits, Launch Edition…). */
+  edition: z.string().nullable(),
+  /** Número de discos (los de 2 o más van en caja doble). */
+  discs: z.number().int().nullable(),
+  /** Código de la caja (SLES-50382, BLES-01234, CUSA-…). */
+  productCode: z.string().nullable(),
+  barcode: z.string().nullable(),
+  /** Sigils que le corresponden: de los que ya hay en la colección y, como mucho, dos nuevos. */
+  sigils: z.array(z.string()),
+})
+export type CoverDetails = z.infer<typeof CoverDetailsSchema>
+
 export const CoverResultSchema = z.object({
   jobId: z.string(),
   images: z.object({
@@ -24,6 +48,7 @@ export const CoverResultSchema = z.object({
     back: MetaImageSchema.nullable(),
     spine: MetaImageSchema.nullable(),
   }),
+  details: CoverDetailsSchema.nullable(),
   notes: z.string(),
   usage: ScribeUsageSchema,
   ms: z.number(),

@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest'
 import type { Runner } from '../scribe/claude-code'
 import type { Fetch, TempStore } from '../metadata/http'
 import {
+  cleanDetails,
   createCoverFinder,
   downloadWebImage,
+  isDoubleJewelFront,
   isPrivateAddress,
   isPublicHttps,
   splitCover,
+  trimFace,
   type ImageTool,
   type Lookup,
 } from './finder'
@@ -91,6 +94,36 @@ describe('splitCover', () => {
   })
 })
 
+describe('trimFace', () => {
+  it('quita las dos tiras de lomo de una portada de PS1 de varios discos y da la más ancha', () => {
+    // Metal Gear Solid: 1783 × 1394 con una tira de ~85 px a cada lado.
+    const r = trimFace(1783, 1394, 0.048, 0.953)!
+    expect(r.face).toEqual({ x: 86, y: 0, width: 1613, height: 1394 })
+    expect(r.strip).toEqual({ x: 0, y: 0, width: 86, height: 1394 })
+  })
+
+  it('deja la imagen entera si no hay tiras o las fracciones no tienen sentido', () => {
+    expect(trimFace(1000, 1000, 0, 1)).toBeNull()
+    expect(trimFace(1000, 1000, 0.005, 0.996)).toBeNull()
+    expect(trimFace(1000, 1000, 0.6, 0.4)).toBeNull()
+  })
+
+  it('una tira demasiado ancha para ser un lomo no se usa como lomo', () => {
+    const r = trimFace(1000, 1000, 0.2, 1)!
+    expect(r.face.x).toBe(200)
+    expect(r.strip).toBeNull()
+  })
+
+  it('reconoce la portada de una caja de CD doble por su forma', () => {
+    // Castlevania: Symphony of the Night PAL y Metal Gear Solid, ya sin las tiras del lomo.
+    expect(isDoubleJewelFront(1619, 1383)).toBe(true)
+    expect(isDoubleJewelFront(1628, 1394)).toBe(true)
+    // Caja normal: casi cuadrada.
+    expect(isDoubleJewelFront(1000, 980)).toBe(false)
+    expect(isDoubleJewelFront(500, 0)).toBe(false)
+  })
+})
+
 describe('buscador de carátulas', () => {
   it('busca, descarga, deja elegir a Claude y corta la carátula completa', async () => {
     const work = mkdtempSync(join(tmpdir(), 'covers-'))
@@ -149,8 +182,8 @@ describe('buscador de carátulas', () => {
       return { code: 0, lines: [result(out)], stderr: '' }
     }
     const sizes: Record<number, { width: number; height: number }> = {
-      1: { width: 600, height: 750 },
-      2: { width: 1200, height: 750 },
+      1: { width: 1200, height: 1500 },
+      2: { width: 2400, height: 1500 },
       4: { width: 100, height: 120 },
     }
     const fetch: Fetch = async (url) => {
@@ -195,12 +228,77 @@ describe('buscador de carátulas', () => {
     expect(r.images.front).toMatchObject({ source: 'web', region: 'eu' })
     expect(saved[0]).toEqual(new Uint8Array([1]))
     // Contraportada y lomo salen de la carátula completa, con el lomo donde lo vio Claude.
-    expect(crops).toContainEqual({ x: 552, y: 0, width: 96, height: 750 })
+    expect(crops).toContainEqual({ x: 1104, y: 0, width: 192, height: 1500 })
     expect(r.images.back && r.images.spine).toBeTruthy()
     expect(r.notes).toContain('PAL España')
     expect(r.usage.outputTokens).toBe(200)
     expect(steps).toContain('Descargando 4 imágenes')
     expect(existsSync(join(work, 'cov-test1'))).toBe(false)
+  })
+
+  it('si solo hay miniaturas busca otra vez y recorta la portada de la carátula grande', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'covers-'))
+    const prompts: string[] = []
+    const cand = (url: string, kind: string) => ({ url, kind, page: '', region: 'eu', note: '' })
+    const run: Runner = async (o) => {
+      const tools = o.args[o.args.indexOf('--tools') + 1]!
+      const prompt = o.stdin ?? ''
+      prompts.push(prompt)
+      const searches = prompts.length
+      const out = tools.includes('WebSearch')
+        ? {
+            candidates: [
+              searches === 1
+                ? cand('https://img.example/small.jpg', 'front')
+                : cand('https://img.example/big-full.jpg', 'full'),
+            ],
+            notes: '',
+          }
+        : {
+            front: { file: 'c1.jpg', region: 'eu', exactEdition: true },
+            back: null,
+            spine: null,
+            full: {
+              file: 'c2.jpg',
+              region: 'eu',
+              exactEdition: true,
+              spineFrom: 0.46,
+              spineTo: 0.54,
+              backOnLeft: true,
+            },
+            notes: '',
+          }
+      return { code: 0, lines: [result(out)], stderr: '' }
+    }
+    const sizes: Record<number, { width: number; height: number }> = {
+      1: { width: 250, height: 320 },
+      2: { width: 2400, height: 1500 },
+    }
+    const crops: { x: number }[] = []
+    const finder = createCoverFinder({
+      run,
+      workDir: work,
+      fetch: async (url) => image([String(url).endsWith('small.jpg') ? 1 : 2]),
+      temp: { save: async () => `${'b'.repeat(24)}.jpg` } as unknown as TempStore,
+      images: {
+        size: (b) => sizes[b[0]!] ?? null,
+        crop: (_b, rect) => (crops.push(rect), new Uint8Array([9])),
+      },
+      resolve: publicDns,
+    })
+    const r = await finder.find({
+      jobId: 'cov-test3',
+      title: 'Persona 5 Royal',
+      platform: 'ps4',
+      region: 'PAL',
+      edition: 'Launch Edition',
+    })
+    expect(prompts).toHaveLength(3)
+    expect(prompts[1]).toContain('250×320 px')
+    // La portada sale de la carátula completa (a la derecha del lomo), no de la miniatura.
+    expect(crops.map((c) => c.x)).toContain(1296)
+    expect(r.images.front).toBeTruthy()
+    expect(r.notes).not.toMatch(/borrosa/)
   })
 
   it('sin imágenes descargables no pregunta a Claude por segunda vez', async () => {
@@ -228,5 +326,53 @@ describe('buscador de carátulas', () => {
     expect(runs).toBe(1)
     expect(r.images).toEqual({ front: null, back: null, spine: null })
     expect(r.notes).toMatch(/no encontró/)
+  })
+})
+
+describe('ficha que trae Claude', () => {
+  it('limpia los datos, usa los sigils existentes y deja como mucho tres nuevos', () => {
+    const d = cleanDetails(
+      {
+        originalTitle: '  ',
+        year: 2022,
+        releaseDate: '25/02/2022',
+        developers: ['FromSoftware', 'FromSoftware'],
+        publishers: ['Bandai Namco'],
+        genres: ['Rol', 'Acción'],
+        summary: 'Un mundo abierto oscuro.',
+        productCode: 'PPSA-04609',
+        barcode: '3391 892017 380',
+        sigils: [
+          'joya',
+          'Noche',
+          'Open world',
+          'Fantasía oscura',
+          'Soulslike',
+          'Soulslikes',
+          'Horror',
+          'Mitología',
+          'Viajes en el tiempo',
+        ],
+      },
+      ['Joya', 'Noche', 'Pendiente', 'Mundo abierto', 'Terror'],
+    )
+    expect(d).toMatchObject({
+      originalTitle: null,
+      releaseDate: null,
+      developers: ['FromSoftware'],
+      barcode: '3391892017380',
+      // «Open world» y «Horror» van a los que ya hay; «Soulslikes» es el mismo que «Soulslike», y
+      // de los nuevos solo entran tres.
+      sigils: [
+        'Joya',
+        'Noche',
+        'Mundo abierto',
+        'Fantasía oscura',
+        'Soulslike',
+        'Terror',
+        'Mitología',
+      ],
+    })
+    expect(cleanDetails(undefined, [])).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import {
   DomainError,
   MetaCredentialsSchema,
   parseProductTitle,
+  splitEdition,
   type BarcodeResult,
   type MetaCandidate,
   type MetaCredentials,
@@ -79,7 +80,28 @@ export function createMetaService(deps: {
     async game({ igdbId, platform, region }) {
       const raw = await igdbClient().game(igdbId)
       if (!raw) throw new DomainError('not_found', 'IGDB ya no tiene esa ficha')
-      const g = normalizeGame(raw, platform, region)
+      // Una edición (Launch, Deluxe…) es una ficha aparte que suele traer solo lo que incluye la caja:
+      // el título, el resumen, los géneros y las compañías salen del juego base.
+      const parent = raw.version_parent
+        ? await igdbClient()
+            .game(raw.version_parent)
+            .catch(() => null)
+        : null
+      const own = normalizeGame(raw, platform, region)
+      const base = parent ? normalizeGame(parent, platform, region) : own
+      const split = splitEdition(raw.name)
+      const g = {
+        ...base,
+        title: parent ? base.title : split.title,
+        releaseDate: own.releaseDate ?? base.releaseDate,
+        year: own.year ?? base.year,
+        cover: own.cover ?? base.cover,
+        developers: base.developers.length ? base.developers : own.developers,
+        publishers: base.publishers.length ? base.publishers : own.publishers,
+        genres: base.genres.length ? base.genres : own.genres,
+        summary: base.summary ?? own.summary,
+      }
+      const edition = raw.version_title?.trim() || split.edition
       const notes: string[] = []
       let front: MetaGame['images']['front'] = null
       if (g.cover) {
@@ -97,6 +119,7 @@ export function createMetaService(deps: {
       return {
         igdbId,
         title: g.title,
+        edition,
         originalTitle: g.originalTitle,
         year: g.year,
         releaseDate: g.releaseDate,

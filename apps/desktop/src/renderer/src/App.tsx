@@ -4,6 +4,7 @@ import { Mark } from '@grimoire/ui'
 import { BulkBar } from './components/BulkBar'
 import { GridView } from './components/GridView'
 import { ItemPanel } from './components/ItemPanel'
+import { listenIncomingArchive } from './components/LibraryBackup'
 import { ListView } from './components/ListView'
 import { SettingsDialog } from './components/SettingsDialog'
 import { ConfirmDialog, Toast } from './components/Overlays'
@@ -45,6 +46,7 @@ export function App() {
   useEffect(() => listenScribeProgress(), [])
   useEffect(() => listenCoverProgress(), [])
   useEffect(() => listenOracleProgress(), [])
+  useEffect(() => listenIncomingArchive(), [])
   const theme = useUi((s) => s.theme)
   useEffect(() => {
     if (theme) document.documentElement.dataset['theme'] = theme

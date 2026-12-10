@@ -13,6 +13,14 @@ export interface BoxFormat {
   heightMm: number
   spineMm: number
   platforms: readonly PlatformId[]
+  /**
+   * Dónde va la carátula en la cara de delante, en milímetros desde la esquina de arriba a la
+   * izquierda, si no ocupa toda la caja (el CD lleva el librito de 120 × 120 a la derecha de la
+   * bisagra). Sin esto, la carátula ocupa la cara entera.
+   */
+  art?: { x: number; y: number; w: number; h: number }
+  /** Igual, en la cara de atrás (mirando la caja por detrás). Sin esto, ocupa la cara entera. */
+  backArt?: { x: number; y: number; w: number; h: number }
 }
 
 export const BOX_FORMATS = [
@@ -38,7 +46,19 @@ export const BOX_FORMATS = [
     widthMm: 135,
     heightMm: 170,
     spineMm: 14,
-    platforms: ['ps4', 'xone', 'ps3', 'wiiu'],
+    platforms: ['ps4', 'xone', 'wiiu'],
+  },
+  {
+    // La caja de PS3 es transparente y lleva arriba una cabecera de plástico sin carátula.
+    id: 'bluray-ps3',
+    name: 'Blu-ray PS3',
+    widthMm: 135,
+    heightMm: 171,
+    spineMm: 14,
+    platforms: ['ps3'],
+    // La cabecera mide lo mismo delante, detrás y en el lomo (capMm del estilo de PS3).
+    art: { x: 2, y: 15, w: 131, h: 154 },
+    backArt: { x: 2, y: 15, w: 131, h: 154 },
   },
   {
     id: 'dvd',
@@ -55,6 +75,7 @@ export const BOX_FORMATS = [
     heightMm: 125,
     spineMm: 10,
     platforms: ['ps1', 'saturn', 'dc'],
+    art: { x: 15, y: 2.5, w: 123, h: 120 },
   },
   {
     id: 'jewel-double',
@@ -111,6 +132,26 @@ export function boxFormat(id: string): BoxFormat | undefined {
 /** Formato por defecto de una plataforma (el primero que la incluye). */
 export function defaultBoxFormat(platformId: PlatformId): BoxFormat | undefined {
   return BOX_FORMATS.find((f) => (f.platforms as readonly string[]).includes(platformId))
+}
+
+/** La ventana de la carátula (o de la contraportada) en fracciones de la cara (0 a 1). */
+export function coverWindow(
+  format: BoxFormat | undefined,
+  side: 'front' | 'back' = 'front',
+): {
+  x: number
+  y: number
+  w: number
+  h: number
+} {
+  const a = side === 'back' ? format?.backArt : format?.art
+  if (!format || !a) return { x: 0, y: 0, w: 1, h: 1 }
+  return {
+    x: a.x / format.widthMm,
+    y: a.y / format.heightMm,
+    w: a.w / format.widthMm,
+    h: a.h / format.heightMm,
+  }
 }
 
 export interface BoxSize {

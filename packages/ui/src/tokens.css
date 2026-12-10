@@ -17,12 +17,13 @@
 
   --grm-bg: light-dark(var(--grm-paper), var(--grm-grafito));
   --grm-ink: light-dark(var(--grm-tinta), #ece7de);
-  --grm-muted: light-dark(rgb(20 19 18 / 0.56), rgb(236 231 222 / 0.56));
+  /* Texto secundario y verde de estado: al menos 4,5:1 sobre el papel y la pared (WCAG AA). */
+  --grm-muted: light-dark(rgb(20 19 18 / 0.64), rgb(236 231 222 / 0.56));
   --grm-rule: light-dark(rgb(20 19 18 / 0.13), rgb(236 231 222 / 0.13));
   --grm-wall: light-dark(#e7e2d8, #1c1a17);
   --grm-card: light-dark(#fbf9f4, #1a1916);
   --grm-accent: light-dark(var(--grm-nogal), #bd8a5e);
-  --grm-calm: light-dark(var(--grm-salvia), #a3b09c);
+  --grm-calm: light-dark(#5f6b5a, #a3b09c);
 
   /* Escala tipográfica: 4 tamaños */
   --grm-display: clamp(34px, 5vw, 52px);

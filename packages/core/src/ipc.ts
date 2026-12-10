@@ -21,6 +21,13 @@ import {
   type ScribeProgress,
 } from './scribe'
 import { CoverRequestSchema, CoverResultSchema } from './covers'
+import {
+  ArchiveInfoSchema,
+  BackupConfigInputSchema,
+  BackupEntrySchema,
+  BackupStatusSchema,
+  ExportResultSchema,
+} from './library'
 import { OracleApplySchema, OracleReplySchema, OracleRequestSchema } from './oracle'
 import {
   BoxFormatOverridesSchema,
@@ -138,6 +145,23 @@ export const ipcContract = {
   'oracle:ask': { input: OracleRequestSchema, output: OracleReplySchema },
   /** Aplica los cambios que propuso el Oráculo y aceptaste. Devuelve los ejemplares tocados. */
   'oracle:apply': { input: OracleApplySchema, output: z.number().int() },
+
+  /** Copias de la biblioteca (.grimoire): automáticas, exportar e importar. */
+  'library:status': { input: z.void(), output: BackupStatusSchema },
+  'library:config': { input: BackupConfigInputSchema, output: BackupStatusSchema },
+  'library:backupNow': { input: z.void(), output: BackupEntrySchema },
+  /** Abre el diálogo de guardar y escribe el .grimoire; null si se cancela. */
+  'library:export': { input: z.void(), output: ExportResultSchema.nullable() },
+  /** Abre una copia de la lista (por nombre) o, con null, la que se elija en el diálogo. */
+  'library:open': {
+    input: z.object({ file: z.string().max(80).nullable() }),
+    output: ArchiveInfoSchema.nullable(),
+  },
+  /** Sustituye la biblioteca por la copia abierta (antes hace una copia de la actual) y reinicia. */
+  'library:restore': { input: z.string().max(40), output: z.null() },
+  'library:reveal': { input: z.void(), output: z.null() },
+  /** El .grimoire con el que se abrió la app (doble clic), ya comprobado; null si no hay. */
+  'library:incoming': { input: z.void(), output: ArchiveInfoSchema.nullable() },
 } as const
 
 export type IpcContract = typeof ipcContract
@@ -160,4 +184,6 @@ export interface GrimoireBridge {
   pathForFile(file: object): string
   /** Avisos del Escriba mientras analiza. Devuelve la función para dejar de escuchar. */
   onScribeProgress(cb: (p: ScribeProgress) => void): () => void
+  /** Aviso de que se ha abierto un .grimoire con la app ya abierta: pide library:incoming. */
+  onLibraryIncoming(cb: () => void): () => void
 }

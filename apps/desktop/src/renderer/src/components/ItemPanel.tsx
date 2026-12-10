@@ -156,14 +156,17 @@ type Pending = Partial<Record<'front' | 'back' | 'spine', string>>
 
 /**
  * Vuelca una ficha de IGDB en el formulario. En el alta lo rellena todo; al editar solo completa
- * lo que está vacío, para no pisar lo que ya escribiste.
+ * lo que está vacío, para no pisar lo que ya escribiste. Si al editar eliges otra ficha (otro juego u
+ * otra edición), el título y la edición pasan a ser los de esa ficha.
  */
 function applyMeta(p: Form, m: MetaGame, editing: boolean): Form {
   const fill = (cur: string, v: string | null) => (editing && cur.trim() ? cur : (v ?? ''))
+  const other = !editing || p.igdbId !== m.igdbId
   return {
     ...p,
     igdbId: m.igdbId,
-    title: editing && p.title.trim() ? p.title : m.title,
+    title: other || !p.title.trim() ? m.title : p.title,
+    edition: (other && m.edition) || p.edition || (m.edition ?? ''),
     originalTitle: fill(p.originalTitle, m.originalTitle),
     year: fill(p.year, m.year == null ? null : String(m.year)),
     developers: fill(p.developers, list(m.developers)),
@@ -225,6 +228,14 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
     [detail, draft],
   )
   const [f, setF] = useState<Form>(initial)
+  // Si la ficha cambia por fuera (p. ej. la rellena Claude) y no habías tocado nada, se recarga.
+  const shown = useRef(initial)
+  useEffect(() => {
+    const was = shown.current
+    shown.current = initial
+    if (was !== initial)
+      setF((cur) => (JSON.stringify(cur) === JSON.stringify(was) ? initial : cur))
+  }, [initial])
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const setDirty = useUi((s) => s.setDirty)
   const setPanel = useUi((s) => s.setPanel)
@@ -760,8 +771,8 @@ function CoverSearch({ detail }: { detail: ItemDetail }) {
     )
     if (!has.length) return coversInBackground(detail.id, 'all')
     ask({
-      title: 'Buscar carátulas con Claude',
-      message: `Ya tiene ${faceList(has)}. Las que encuentre Claude las sustituirán.`,
+      title: 'Buscar con Claude',
+      message: `Ya tiene ${faceList(has)}. Las que encuentre Claude las sustituirán. De la ficha solo rellena lo que esté vacío.`,
       confirmLabel: 'Buscar y sustituir',
       onConfirm: () => coversInBackground(detail.id, 'all'),
     })
@@ -784,10 +795,10 @@ function CoverSearch({ detail }: { detail: ItemDetail }) {
             type="button"
             className="btn ghost"
             disabled={!claude?.loggedIn}
-            title="Claude busca en internet la portada, la contraportada y el lomo de esta caja"
+            title="Claude busca en internet la portada, la contraportada y el lomo de esta caja, rellena los datos que falten en la ficha y propone sus sigils"
             onClick={start}
           >
-            Buscar carátulas con Claude
+            Buscar con Claude
           </button>
           {job?.status === 'error' && <span className="err">{job.error}</span>}
           {job?.status === 'done' && (

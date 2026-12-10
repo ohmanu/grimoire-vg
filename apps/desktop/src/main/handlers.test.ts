@@ -27,6 +27,7 @@ function setup(pick?: string) {
       resolve: vi.fn((n: string) => (/^[a-f0-9]{24}.jpg$/.test(n) ? `C:/tmp/${n}` : undefined)),
       remove: vi.fn(async () => undefined),
     },
+    library: {} as HandlerDeps['library'],
   } satisfies HandlerDeps
   return { h: createHandlers(db, info, deps), deps }
 }

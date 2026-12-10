@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import {
+  boxGuide,
   DomainError,
   SCRIBE_MODEL,
   type Detection,
@@ -165,7 +166,11 @@ Reglas:
 - confidence "high" = título y plataforma leídos con claridad; "medium" = una de las dos cosas deducida;
   "low" = conjetura.
 - Ignora consolas, mandos, libros, películas y todo lo que no sea un videojuego.
-- Los textos (evidence, position, notes) en español, breves.`
+- Los textos (evidence, position, notes) en español, breves.
+- "edition": la edición si se nota en la caja (Platinum por la banda plateada, PlayStation Hits por la roja,
+  Launch Edition…); si es la normal, null.
+
+${boxGuide()}`
 
 const simple = (s: string) =>
   s

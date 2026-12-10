@@ -5,6 +5,7 @@ import {
   IPC_CHANNEL_NAMES,
   ItemInputSchema,
   sigilKey,
+  similarSigil,
   ItemQuerySchema,
   PLATFORMS,
   defaultBoxFormat,
@@ -101,6 +102,15 @@ describe('esquema de ejemplar', () => {
     const ok = { title: 'ICO', platform: 'ps2' }
     expect(sigilKey('  Fantasía   Épica ')).toBe('fantasia epica')
     expect(sigilKey('Año')).not.toBe(sigilKey('Ano'))
+    const have = ['Survival horror', 'Terror', 'Ciencia ficción', 'Metroidvania', 'Rol', 'Acción']
+    expect(similarSigil('survival-horror', have)).toBe('Survival horror')
+    expect(similarSigil('Horror', have)).toBe('Terror')
+    expect(similarSigil('Sci-fi', have)).toBe('Ciencia ficción')
+    expect(similarSigil('Metroidvanias', have)).toBe('Metroidvania')
+    expect(similarSigil('Metroidvaina', have)).toBe('Metroidvania')
+    expect(similarSigil('RPG', have)).toBe('Rol')
+    expect(similarSigil('Ficción', have)).toBeUndefined()
+    expect(similarSigil('Sigilo', have)).toBeUndefined()
     const d = ItemInputSchema.parse({ ...ok, sigils: ['Joya', ' joya ', 'Noche', 'JÓYA'] })
     expect(d.sigils).toEqual(['Joya', 'Noche'])
     expect(ItemInputSchema.safeParse({ ...ok, sigils: ['  '] }).success).toBe(false)

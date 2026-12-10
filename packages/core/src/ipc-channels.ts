@@ -36,6 +36,14 @@ export const IPC_CHANNEL_NAMES = [
   'scribe:status',
   'oracle:ask',
   'oracle:apply',
+  'library:status',
+  'library:config',
+  'library:backupNow',
+  'library:export',
+  'library:open',
+  'library:restore',
+  'library:reveal',
+  'library:incoming',
 ] as const
 
 /** Eventos que el proceso principal empuja a la interfaz. */

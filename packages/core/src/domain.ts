@@ -88,6 +88,74 @@ export function sigilKey(name: string): string {
   )
 }
 
+/** Mismo sigil dicho de otra forma (inglés/español, abreviado). Claves ya normalizadas y sin plural. */
+const SIGIL_SYNONYMS: readonly (readonly string[])[] = [
+  ['terror', 'horror'],
+  ['ciencia ficcion', 'scifi', 'cifi'],
+  ['rol', 'rpg'],
+  ['postapocaliptico', 'postapocalipsis', 'postapocalipsi'],
+  ['mundo abierto', 'openworld', 'sandbox'],
+  ['sigilo', 'stealth'],
+  ['plataforma', 'plataformer', 'platformer'],
+  ['multijugador', 'multiplayer'],
+  ['cooperativo', 'coop'],
+  ['lucha', 'fighting'],
+  ['carrera', 'racing'],
+  ['metroidvania', 'metroidvanias'],
+  ['soulslike', 'soulsborne', 'tipo souls'],
+  ['fantasia oscura', 'dark fantasy'],
+  ['retro', 'clasico retro'],
+]
+
+/** Clave suelta: sin guiones ni espacios dobles y cada palabra sin plural. */
+function looseSigilKey(name: string): string {
+  return sigilKey(name)
+    .replace(/[-_/.·]+/g, ' ')
+    .replace(/[^\p{L}\p{N} ]/gu, '')
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => (w.length > 4 ? w.replace(/(es|s)$/, '') : w))
+    .join(' ')
+}
+
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]!
+    d[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const cur = d[j]!
+      d[j] = Math.min(d[j]! + 1, d[j - 1]! + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1))
+      prev = cur
+    }
+  }
+  return d[b.length]!
+}
+
+/**
+ * El sigil de la colección en el que encaja `name`, si hay uno parecido: el mismo con otros
+ * acentos o mayúsculas, en plural, con guion, en inglés, o con una errata. Así no se crea
+ * «Survival-horror» si ya existe «Survival horror», ni «Horror» si ya existe «Terror».
+ */
+export function similarSigil(name: string, existing: readonly string[]): string | undefined {
+  const exact = existing.find((e) => sigilKey(e) === sigilKey(name))
+  if (exact) return exact
+  const key = looseSigilKey(name)
+  const flat = (k: string) => k.replace(/ /g, '')
+  const group = SIGIL_SYNONYMS.find((g) => g.some((s) => flat(s) === flat(key)))
+  let best: { name: string; d: number } | undefined
+  for (const e of existing) {
+    const ek = looseSigilKey(e)
+    if (flat(ek) === flat(key)) return e
+    if (group?.some((s) => flat(s) === flat(ek))) return e
+    const d = editDistance(flat(ek), flat(key))
+    const max =
+      Math.min(flat(ek).length, flat(key).length) >= 10 ? 2 : flat(key).length >= 6 ? 1 : 0
+    if (d <= max && (!best || d < best.d)) best = { name: e, d }
+  }
+  return best?.name
+}
+
 const SigilName = z
   .string()
   .transform((s) => s.trim().replace(/\s+/g, ' '))
@@ -141,6 +209,8 @@ export const ItemSummarySchema = z.object({
   widthMm: z.number().nullable(),
   heightMm: z.number().nullable(),
   spineMm: z.number().nullable(),
+  /** Formato de caja que lleva (el suyo o el de su plataforma). */
+  boxFormat: z.string().nullable(),
   /** Archivo de la portada en la carpeta media (o null si no tiene). */
   cover: z.string().nullable(),
   /** Archivo de la foto del lomo, para la estantería. */

@@ -15,3 +15,9 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   artifactName: Grimoire.vg-${version}-setup.${ext}
+# Doble clic en un .grimoire: abre la app y propone restaurarlo.
+fileAssociations:
+  - ext: grimoire
+    name: Grimoire.vg.Coleccion
+    description: Colección de Grimoire.vg
+    icon: icon.ico
