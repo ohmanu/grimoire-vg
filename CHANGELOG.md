@@ -36,6 +36,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - La ficha ya no pierde lo que estás escribiendo cuando Claude la completa por detrás.
 - En un alta, el resumen en inglés de IGDB se sustituye por el de Claude en español.
 - Logo nuevo: 3 × 3 bloques de guardado en rojo.
+- PS1: la caja doble lleva la franja negra de 7 mm en el lomo, y la caja (doble o normal) la decide el
+  lomo, no el número de discos.
 
 **Notas**
 

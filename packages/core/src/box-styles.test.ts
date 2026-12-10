@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLATFORMS } from './platforms'
-import { PLATFORM_BOXES, boxGuide, boxVariant, spineStyle } from './box-styles'
+import { PLATFORM_BOXES, boxGuide, boxVariant, caseFormat, spineStyle } from './box-styles'
 
 describe('cajas por plataforma', () => {
   it('PS2: lomo blanco con franja negra arriba; el Platinum, banda y letras plateadas sobre negro', () => {
@@ -33,5 +33,25 @@ describe('cajas por plataforma', () => {
     const g = boxGuide()
     for (const p of PLATFORMS) expect(g).toContain(`(${p.id})`)
     expect(g).toContain('Platinum')
+  })
+})
+
+describe('caja normal o doble de PS1', () => {
+  it('lo decide el lomo, no el número de discos', () => {
+    // Metal Gear Solid: caja doble.
+    expect(caseFormat('ps1', 'jewel', true)).toBe('jewel-double')
+    expect(caseFormat('ps1', null, true)).toBe('jewel-double')
+    // Resident Evil 2: 2 discos en la caja normal; si estaba en la doble, vuelve a la normal.
+    expect(caseFormat('ps1', 'jewel-double', false)).toBe('jewel')
+    expect(caseFormat('ps1', 'jewel', false)).toBeNull()
+  })
+  it('sin dato, en otras plataformas o con un formato elegido a mano, no cambia', () => {
+    expect(caseFormat('ps1', 'jewel', null)).toBeNull()
+    expect(caseFormat('ps2', 'dvd', true)).toBeNull()
+    expect(caseFormat('ps1', 'clamshell', true)).toBeNull()
+  })
+  it('la caja doble lleva la franja negra de 7 mm y la guía lo explica', () => {
+    expect(PLATFORM_BOXES.ps1.multiDisc?.hingeMm).toBe(7)
+    expect(boxGuide()).toMatch(/logotipo de PlayStation arriba/)
   })
 })

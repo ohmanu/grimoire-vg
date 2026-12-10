@@ -1117,8 +1117,15 @@ select,
   flex: 1;
   min-height: 0;
   width: 100%;
-  gap: 1px;
-  background: rgb(0 0 0 / 0.6);
+}
+/* La bisagra de la caja doble de PS1: plástico negro entre las dos tiras del lomo. */
+.spine-hinge {
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: #000;
+  box-shadow:
+    inset 1px 0 rgb(255 255 255 / 0.14),
+    inset -1px 0 rgb(255 255 255 / 0.14);
 }
 .spine-double > img,
 .spine-face > img,

@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import {
-  PLATFORM_BOXES,
-  defaultBoxFormat,
+  caseFormat,
   sigilKey,
   type CoverDetails,
   type CoverResult,
@@ -136,12 +135,12 @@ export function mergeDetails(
       filled.push(FIELD_LABEL[k])
     }
   }
-  // Varios discos: caja doble, si la plataforma la tiene y el ejemplar lleva la normal (o ninguna).
-  const multi = PLATFORM_BOXES[item.platform].multiDisc
-  const normal = !item.boxFormatId || item.boxFormatId === defaultBoxFormat(item.platform)?.id
-  if (multi && (d.discs ?? 1) > 1 && normal && item.boxFormatId !== multi.boxFormatId) {
-    input.boxFormatId = multi.boxFormatId
-    filled.push(`caja de ${d.discs} discos`)
+  // Caja doble o normal (PS1): lo dice el lomo, no el número de discos. Solo se cambia entre esas dos;
+  // un formato calibrado a mano (otro distinto) se respeta.
+  const box = caseFormat(item.platform, item.boxFormatId, d.doubleCase)
+  if (box) {
+    input.boxFormatId = box
+    filled.push(d.doubleCase ? 'caja doble' : 'caja normal')
   }
   const have = new Set(item.sigils.map(sigilKey))
   const sigils = d.sigils.filter((n) => !have.has(sigilKey(n))).slice(0, 32 - item.sigils.length)

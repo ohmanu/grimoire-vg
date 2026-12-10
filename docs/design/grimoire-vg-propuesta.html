@@ -283,7 +283,7 @@ footer{border-top:1px solid var(--rule)}
 <section class="band" id="lomos">
   <div class="in">
     <h2>Lomos: solo colores, como los reales</h2>
-    <p>Cuando no hay foto del lomo, la app lo dibuja con los colores de la caja PAL de su plataforma: cuerpo, banda, tinta y, en PS3, la cabecera de plástico transparente. Sin logotipos de las marcas. El título se lee de arriba abajo, como en las cajas originales; en PS1, siempre en mayúsculas y centrado. Las ediciones Platinum y los juegos de varios discos tienen su propio lomo.</p>
+    <p>Cuando no hay foto del lomo, la app lo dibuja con los colores de la caja PAL de su plataforma: cuerpo, banda, tinta y, en PS3, la cabecera de plástico transparente. Sin logotipos de las marcas. El título se lee de arriba abajo, como en las cajas originales; en PS1, siempre en mayúsculas y centrado. Las ediciones Platinum tienen su propio lomo. En PS1, la caja doble (24 mm) enseña dos tiras sin el logotipo de PlayStation arriba y, en medio, la franja negra de la bisagra de 7 mm; no la decide el número de discos (Resident Evil 2 trae dos en la caja normal), sino el lomo.</p>
     <div class="spines" id="spines"></div>
     <p class="sm mut">La misma tabla (packages/core/src/box-styles.ts) da los lomos de la estantería y las normas que leen los agentes de Claude al mirar fotos y buscar carátulas.</p>
   </div>
@@ -390,6 +390,7 @@ footer{border-top:1px solid var(--rule)}
         <li>Baldas automáticas con el mínimo necesario, y cada módulo con su propio número de baldas.</li>
         <li>Sombras del sol entrando por la derecha, calculadas con el fondo real del mueble.</li>
         <li>Lomos por defecto solo con colores, fieles a las cajas PAL y a sus variantes.</li>
+        <li>PS1: caja doble con franja negra de 7 mm en el lomo; se elige por el lomo (sin logotipo de PlayStation arriba), no por el número de discos.</li>
       </ol></div>
       <div><h3>Caja y colección</h3><ol>
         <li>La caja sale y gira en 3D; la ficha se abre aparte con «Ver ficha».</li>
@@ -459,6 +460,12 @@ const VAR = {
 };
 /* el lomo, dibujado: k = px por mm */
 function spineHtml(f, title, k, extra = '') {
+  /* caja doble de PS1: dos tiras sin el logotipo de PlayStation arriba (una con la etiqueta PAL) y la bisagra negra de 7 mm en medio */
+  if (f.hinge) {
+    const tira = (label, w) => `<span style="display:flex;flex-direction:column;align-items:center;width:${w * k}px;flex:none;background:${f.body}">${spineHtml({...f, hinge:0, s:w, line: label ? f.line : null}, title, k)}</span>`;
+    const w = (f.s - f.hinge) / 2;
+    return `<span style="display:flex;flex:1;align-self:stretch">${tira(true, w)}<i style="display:block;width:${f.hinge * k}px;flex:none;background:#000;box-shadow:inset 1px 0 rgb(255 255 255 / .14),inset -1px 0 rgb(255 255 255 / .14)"></i>${tira(false, w)}</span>` + extra;
+  }
   const cap = f.cap ? `<i style="display:block;flex:none;height:${f.cap * k}px;background:rgb(214 219 224 / .55);box-shadow:inset 0 -1px 0 rgb(0 0 0 / .15)"></i>` : '';
   const band = f.bm ? `<i style="display:block;flex:none;height:${Math.max(2, f.bm * k)}px;background:${f.band}"></i>` : '';
   const line = f.line ? `<i style="display:block;flex:none;height:${Math.max(1, f.lm * k)}px;background:${f.line}"></i>` : '';
@@ -468,7 +475,7 @@ function spineHtml(f, title, k, extra = '') {
 }
 const G = [
  ['Silent Hill 3','PS2',2003,'terror obra'],['Silent Hill 2','PS2',2001,'terror obra'],['Shadow of the Colossus','PS2',2005,'obra'],['ICO','PS2',2001,'obra'],['Okami','PS2',2006,''],['Final Fantasy X','PS2',2001,'rol'],['Kingdom Hearts','PS2',2002,'rol'],['Metal Gear Solid 3','PS2',2004,'obra'],['Ratchet & Clank','PS2',2002,'plat'],['Rule of Rose','PS2',2006,'terror cole'],['Fatal Frame II','PS2',2003,'terror'],['Persona 4','PS2',2008,'rol'],
- ['Resident Evil 2','PS1',1998,'terror'],['Final Fantasy VII','PS1',1997,'rol cole',3],['Castlevania: Symphony of the Night','PS1',1997,'obra'],['Silent Hill','PS1',1999,'terror'],['Metal Gear Solid','PS1',1998,'',2],
+ ['Resident Evil 2','PS1',1998,'terror',2],['Final Fantasy VII','PS1',1997,'rol cole',3,'doble'],['Castlevania: Symphony of the Night','PS1',1997,'obra'],['Silent Hill','PS1',1999,'terror'],['Metal Gear Solid','PS1',1998,'',2,'doble'],
  ["Demon's Souls",'PS3',2009,'terror'],['The Last of Us','PS3',2013,''],['Journey','PS3',2012,'obra'],
  ['Bloodborne','PS4',2015,'terror obra'],['Persona 5','PS4',2017,'rol'],['Death Stranding','PS4',2019,''],
  ['Elden Ring','PS5',2022,'obra rol'],['Astro Bot','PS5',2024,'plat'],['Silent Hill 2 Remake','PS5',2024,'terror'],['Returnal','PS5',2021,''],
@@ -479,7 +486,7 @@ const G = [
  ['Zelda: Ocarina of Time','N64',1998,'obra cole'],['Super Mario 64','N64',1997,'plat'],
  ['Phoenix Wright','DS',2006,''],['Professor Layton','DS',2008,''],
  ['Persona 3 Portable','PSP',2010,'rol'],['Lumines','PSP',2005,'']
-].map((g,i) => ({id:i, t:g[0], p:g[1], y:g[2], sg:g[3] ? g[3].split(' ') : [], discs:g[4] || 1, reg:'GRM-' + String(i+1).padStart(4,'0')}));
+].map((g,i) => ({id:i, t:g[0], p:g[1], y:g[2], sg:g[3] ? g[3].split(' ') : [], discs:g[4] || 1, double:g[5] === 'doble', reg:'GRM-' + String(i+1).padStart(4,'0')}));
 /* sigils = etiquetas: lo que ES el juego, nunca si se ha jugado; todos con el mismo rombo */
 const SIG = [
  {k:'obra',n:'Obra maestra'},{k:'terror',n:'Terror'},{k:'rol',n:'Rol'},{k:'plat',n:'Plataformas'},{k:'cole',n:'Coleccionista'}
@@ -499,7 +506,7 @@ const rombo = '<i class="rombo" aria-hidden="true"></i>';
 const sigName = k => (SIG.find(s => s.k === k) || {n:k}).n;
 const tag = k => `<span class="tag">${rombo}${esc(sigName(k))}</span>`;
 /* formato real de la caja: los PS1 de varios discos van en la caja gruesa */
-const fmt = g => g.p === 'PS1' && g.discs > 1 ? {...P.PS1, s:24} : P[g.p];
+const fmt = g => g.p === 'PS1' && g.double ? {...P.PS1, s:24, hinge:7} : P[g.p];
 
 const st = {ord:'plat', plats:new Set(), sigs:new Set(), rack:0, shelf:0, zoom:0.85};
 try { const sv = JSON.parse(localStorage.getItem('grm-demo2') || '{}'); if (sv.rack != null) st.rack = sv.rack; if (sv.shelf != null) st.shelf = sv.shelf; if (sv.zoom) st.zoom = sv.zoom; if (sv.ord) st.ord = sv.ord; } catch(e) {}
@@ -740,7 +747,7 @@ $('mats').innerHTML = RACK.map(r => `<div class="mat"><i style="background:${r.c
 /* lomos por plataforma */
 {
   const k = 1.4, list = Object.keys(P).map(p => [P[p].n, P[p], 'Silent Hill']);
-  list.splice(1, 0, ['PS1 multidisco', {...P.PS1, s:24}, 'Final Fantasy VII'], ['PS1 Platinum', {...P.PS1, ...VAR['PS1 Platinum']}, 'Crash Bandicoot']);
+  list.splice(1, 0, ['PS1 caja doble', {...P.PS1, s:24, hinge:7}, 'Metal Gear Solid'], ['PS1 Platinum', {...P.PS1, ...VAR['PS1 Platinum']}, 'Crash Bandicoot']);
   list.splice(4, 0, ['PS2 Platinum', {...P.PS2, ...VAR['PS2 Platinum']}, 'Ratchet & Clank']);
   $('spines').innerHTML = list.map(([n, f, t]) => `<div class="spc"><span class="sp" style="width:${f.s * k}px;height:${f.h * k}px;background:${f.body}">${spineHtml(f, t, k)}</span>${esc(n)}</div>`).join('');
 }

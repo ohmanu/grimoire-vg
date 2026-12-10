@@ -33,6 +33,11 @@ export const CoverDetailsSchema = z.object({
   edition: z.string().nullable(),
   /** Número de discos (los de 2 o más van en caja doble). */
   discs: z.number().int().nullable(),
+  /**
+   * ¿Caja doble gruesa? Solo en las plataformas que la tienen (PS1): se sabe por el lomo, que en la
+   * doble no lleva el logotipo de PlayStation arriba. null si no se sabe.
+   */
+  doubleCase: z.boolean().nullable(),
   /** Código de la caja (SLES-50382, BLES-01234, CUSA-…). */
   productCode: z.string().nullable(),
   barcode: z.string().nullable(),

@@ -1,3 +1,4 @@
+import { defaultBoxFormat, type BoxFormatId } from './box-formats'
 import { PLATFORMS, type PlatformId } from './platforms'
 
 /**
@@ -43,7 +44,12 @@ export interface PlatformBox {
   look: string
   variants?: readonly BoxVariant[]
   /** Juegos de varios discos: otra caja más gruesa. */
-  multiDisc?: { boxFormatId: 'jewel-double'; look: string }
+  multiDisc?: {
+    boxFormatId: 'jewel-double'
+    look: string
+    /** Franja negra de plástico (la bisagra) entre las dos tiras del lomo, en mm. */
+    hingeMm: number
+  }
 }
 
 const PLATINUM = /\b(platinum|platino)\b/i
@@ -57,7 +63,8 @@ const spine = (
 const SILVER = '#c3c5c8'
 const JEWEL_MULTI = {
   boxFormatId: 'jewel-double',
-  look: 'los de 2 o más discos (Metal Gear Solid, Final Fantasy VII…) van en una caja gruesa de unos 24 mm cuya carátula ocupa todo el frente, sin la franja de la bandeja; de lado se ven dos tiras de lomo con el título',
+  look: 'hay juegos de 2 o más discos en caja gruesa de unos 24 mm (Metal Gear Solid, Final Fantasy VII) y otros en la caja normal de 10 mm (Resident Evil 2). La gruesa tiene una carátula que ocupa todo el frente, sin la franja de la bandeja, y de lado se ven dos tiras de lomo con el título separadas por una franja negra de plástico de 7 mm; esas tiras NO llevan el logotipo de PlayStation arriba (una lleva la etiqueta PAL y la otra la palabra PlayStation). Si el lomo lleva el logotipo de PlayStation arriba, es la caja normal aunque traiga varios discos',
+  hingeMm: 7,
 } as const
 
 export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
@@ -259,6 +266,25 @@ export function spineStyle(
   const base = PLATFORM_BOXES[platform].spine
   const v = boxVariant(platform, edition, title)
   return v ? { ...base, ...v.spine } : base
+}
+
+/**
+ * Caja normal o doble (PS1) según el lomo, no según el número de discos. Devuelve el formato al que
+ * hay que cambiar, o null si no cambia: sin dato, en plataformas sin caja doble o si el ejemplar
+ * lleva otro formato elegido a mano.
+ */
+export function caseFormat(
+  platform: PlatformId,
+  current: BoxFormatId | null | undefined,
+  doubleCase: boolean | null,
+): BoxFormatId | null {
+  const multi = PLATFORM_BOXES[platform].multiDisc
+  const normal = defaultBoxFormat(platform)?.id as BoxFormatId | undefined
+  const cur = current ?? normal
+  if (!multi || !normal || doubleCase == null) return null
+  if (cur !== normal && cur !== multi.boxFormatId) return null
+  const want = doubleCase ? multi.boxFormatId : normal
+  return want === cur ? null : want
 }
 
 /** Las cajas de cada plataforma, escritas para los agentes de Claude. */

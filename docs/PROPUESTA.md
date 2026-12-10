@@ -59,7 +59,7 @@ Son valores aproximados de referencia. Cada juego puede sobrescribirlos, y cada 
 | Blu-ray estándar | 135 × 170 × 14 | PS4, Xbox One, PS3, Wii U |
 | DVD *keepcase* | 135 × 190 × 14 | PS2, Xbox, Xbox 360, Wii, GameCube, PC DVD |
 | CD *jewel* | 142 × 125 × 10 | PS1, Saturn (PAL), Dreamcast (PAL), PC |
-| CD *jewel* doble | 142 × 125 × 24 | PS1 multidisco (Metal Gear Solid, Final Fantasy VII) |
+| CD *jewel* doble | 142 × 125 × 24 | PS1 en caja doble (Metal Gear Solid, Final Fantasy VII); no todos los de varios discos |
 | Caja DS / 3DS | 125 × 137 × 14 | DS, 3DS |
 | UMD | 104 × 180 × 14 | PSP |
 | PS Vita | 105 × 135 × 11 | Vita |
@@ -107,7 +107,7 @@ Cuando no hay foto del lomo, la app lo dibuja con los colores de la caja real de
 
 | Plataforma | Lomo por defecto |
 |---|---|
-| PS1 | Negro, con el logotipo de PlayStation arriba y la etiqueta PAL gris; título **siempre en mayúsculas y centrado**. *Platinum*: plateado con letras negras. Multidisco: caja gruesa de 24 mm |
+| PS1 | Negro, con el logotipo de PlayStation arriba y la etiqueta PAL gris; título **siempre en mayúsculas y centrado**. *Platinum*: plateado con letras negras. **Caja doble** (24 mm): dos tiras sin el logotipo de PlayStation arriba y, en medio, una **franja negra de 7 mm** (la bisagra) |
 | PS2 | **Blanco con la parte de arriba negra** (como el Silent Hill 3 original). *Platinum*: plateado arriba, letras plateadas y el resto negro |
 | PS3 | Negro con la cabecera de plástico transparente arriba (15 mm) y la línea roja fina. La carátula **no ocupa toda la caja**: deja libre ese hueco de arriba en la portada y en la contraportada |
 | PS4 / PS5 | Banda azul PlayStation / banda blanca sobre negro. *PlayStation Hits* en PS4 |
@@ -290,23 +290,24 @@ Todas estas normas viven en el código, junto a los estilos de caja de `core`, p
 9. **String fiel al real**: 9 travesaños cada 50 mm entre los dos ganchos; las filas se enganchan por el gancho, sin separación, y los módulos vecinos se unen en horizontal cuando hay espacio.
 10. **Baldas automáticas módulo a módulo**: el mínimo necesario para la caja más alta, y cada módulo con su propio número de baldas.
 11. **Sombras del sol** entrando por la derecha, calculadas en mm a partir de la profundidad real del mueble (varillas, travesaños, baldas y cajas), sin cambiar el dibujo frontal.
-12. **Lomos por defecto solo con colores**, sin logotipos, fieles a las cajas PAL de cada plataforma y a sus variantes (Platinum, PlayStation Hits, multidisco). El texto va en el sentido de las cajas reales.
+12. **PS1, caja doble o normal**: la caja doble lleva una franja negra de 7 mm en el lomo, también cuando el lomo es una foto. No la decide el número de discos (Resident Evil 2 trae dos en la caja normal): la caja normal lleva el logotipo de PlayStation arriba del lomo y la doble no. Claude lo mira al buscar las carátulas y cambia la caja si hace falta.
+13. **Lomos por defecto solo con colores**, sin logotipos, fieles a las cajas PAL de cada plataforma y a sus variantes (Platinum, PlayStation Hits, multidisco). El texto va en el sentido de las cajas reales.
 
 ### Caja 3D
-13. **Giro 3D** sobre el eje vertical con portada, lomo y contraportada, en una niebla cálida.
-14. **Solo sale la caja**: la ficha se abre aparte con **Ver ficha**.
+14. **Giro 3D** sobre el eje vertical con portada, lomo y contraportada, en una niebla cálida.
+15. **Solo sale la caja**: la ficha se abre aparte con **Ver ficha**.
 
 ### Colección
-15. **Sigils = etiquetas**, como los *tags* de Grimoire: se escriben, se crean al vuelo, se renombran, se funden y se borran. Todos con el mismo rombo de lacre.
-16. **Partida** con la opción **Trofeo platino**, solo para PS3, PS4 y PS5.
+16. **Sigils = etiquetas**, como los *tags* de Grimoire: se escriben, se crean al vuelo, se renombran, se funden y se borran. Todos con el mismo rombo de lacre.
+17. **Partida** con la opción **Trofeo platino**, solo para PS3, PS4 y PS5.
 
 ### IA y fuentes
-17. **Solo la suscripción de Claude** a través de Claude Code: nada de API, de claves de Anthropic ni de dinero; solo tokens.
-18. **Carátulas buscadas por Claude en internet**: fuera ScreenScraper, TheGamesDB y GameTDB. IGDB se queda para la ficha.
-19. **Normas de carátulas**: la edición correcta (con la normal como reserva sin cambiar la ficha), un mínimo de 600 px, carátulas limpias, lomos cortados de la carátula completa y la forma real de PS1, PS3 y PS5.
-20. **Claude rellena también** los sigils (reutilizando los que ya existen), el resumen y los datos de la ficha.
-21. **Las mismas normas para todos los agentes**: viven en el código como única fuente.
-22. **Nada se escribe sin tu visto bueno**: el Escriba deja propuestas en una bandeja de revisión y el Oráculo, una diferencia que hay que aplicar.
+18. **Solo la suscripción de Claude** a través de Claude Code: nada de API, de claves de Anthropic ni de dinero; solo tokens.
+19. **Carátulas buscadas por Claude en internet**: fuera ScreenScraper, TheGamesDB y GameTDB. IGDB se queda para la ficha.
+20. **Normas de carátulas**: la edición correcta (con la normal como reserva sin cambiar la ficha), un mínimo de 600 px, carátulas limpias, lomos cortados de la carátula completa y la forma real de PS1, PS3 y PS5.
+21. **Claude rellena también** los sigils (reutilizando los que ya existen), el resumen y los datos de la ficha.
+22. **Las mismas normas para todos los agentes**: viven en el código como única fuente.
+23. **Nada se escribe sin tu visto bueno**: el Escriba deja propuestas en una bandeja de revisión y el Oráculo, una diferencia que hay que aplicar.
 
 ### Portabilidad
-23. **Formato `.grimoire`** (ZIP con la BBDD, las carátulas y un manifiesto), copias automáticas diarias, restauración con copia previa y doble clic para abrir.
+24. **Formato `.grimoire`** (ZIP con la BBDD, las carátulas y un manifiesto), copias automáticas diarias, restauración con copia previa y doble clic para abrir.

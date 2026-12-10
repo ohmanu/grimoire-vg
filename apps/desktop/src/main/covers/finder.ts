@@ -98,6 +98,13 @@ déjalo en null o en lista vacía: mejor vacío que inventado.
 - discs: cuántos discos hay en la caja de esa edición y región, contando los de regalo (Final Fantasy VII
   de PS1 lleva 3; Castlevania: Symphony of the Night PAL lleva 2, el juego y un CD de música), o null.
   Fíjate en los escaneos: el icono «2 DISCS» de la contraportada o una caja doble lo delatan.
+- doubleCase: solo en PS1 (en el resto, null). true si esa edición va en la caja doble gruesa (24 mm),
+  false si va en la caja normal (10 mm), aunque lleve varios discos. El número de discos NO lo decide:
+  Metal Gear Solid y Final Fantasy VII van en caja doble, pero Resident Evil 2 lleva 2 discos en la
+  normal. Lo decide el lomo: el de la caja normal lleva el logotipo de PlayStation arriba; la doble
+  enseña dos tiras sin ese logotipo (una con la etiqueta PAL y otra con la palabra PlayStation) y una
+  franja negra en medio. También la portada: la de la caja doble es bastante más ancha que alta y no
+  tiene la franja negra de la bandeja a la izquierda. Si no lo ves claro, null.
 - summary: 2 a 4 frases en español, redactadas con tus palabras (no copies textos), sin destripes.
 - genres en español (Acción, Rol, Aventura, Plataformas, Survival horror, Carreras…).
 - releaseDate: la de salida en esa región, AAAA-MM-DD (o AAAA-MM, o AAAA si no hay más).
@@ -145,6 +152,7 @@ const SEARCH_SCHEMA = {
         'year',
         'edition',
         'discs',
+        'doubleCase',
         'releaseDate',
         'developers',
         'publishers',
@@ -159,6 +167,7 @@ const SEARCH_SCHEMA = {
         year: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
         edition: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         discs: { anyOf: [{ type: 'integer' }, { type: 'null' }] },
+        doubleCase: { anyOf: [{ type: 'boolean' }, { type: 'null' }] },
         releaseDate: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         developers: { type: 'array', items: { type: 'string' } },
         publishers: { type: 'array', items: { type: 'string' } },
@@ -190,6 +199,7 @@ const RawDetails = z.object({
   year: z.number().int().min(1950).max(2100).nullish().catch(null),
   edition: text(120),
   discs: z.number().int().min(1).max(12).nullish().catch(null),
+  doubleCase: z.boolean().nullish().catch(null),
   releaseDate: text(10).transform((v) =>
     v && /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(v) ? v : null,
   ),
@@ -225,6 +235,7 @@ export function cleanDetails(raw: unknown, existing: readonly string[]): CoverDe
     ...r.data,
     year: r.data.year ?? null,
     discs: r.data.discs ?? null,
+    doubleCase: r.data.doubleCase ?? null,
     sigils: [...new Map(sigils.map((n) => [sigilKey(n), n])).values()],
   }
 }
@@ -812,16 +823,16 @@ export function createCoverFinder(deps: {
           }
         }
         // La portada de una caja de CD doble es bastante más ancha que alta (la normal, casi cuadrada):
-        // si lo es, el juego va en caja doble aunque en internet digan que es de un disco.
-        if (
+        // si lo es, el juego va en caja doble diga lo que diga la búsqueda.
+        if (details && !PLATFORM_BOXES[platform].multiDisc) details.doubleCase = null
+        else if (
           details &&
           frontSize &&
-          PLATFORM_BOXES[platform].multiDisc &&
-          isDoubleJewelFront(frontSize.width, frontSize.height) &&
-          (details.discs ?? 1) < 2
+          details.doubleCase !== true &&
+          isDoubleJewelFront(frontSize.width, frontSize.height)
         ) {
-          details.discs = 2
-          notes.push('La portada es de caja doble: va en la caja de varios discos.')
+          details.doubleCase = true
+          notes.push('La portada es de caja doble: va en la caja gruesa.')
         }
         if (edition && images.front && !frontExact)
           notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
