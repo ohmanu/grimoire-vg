@@ -18,6 +18,7 @@ import { exportLibrary, extractArchive, swapDataDir } from './backup/library'
 import { createLibraryService } from './backup/service'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
+import { createImageDecoder } from './image-decode'
 import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
 import { createCoverFinder } from './covers/finder'
 import { collectionSnapshot, itemRefs, previewChanges } from './oracle/changes'
@@ -165,7 +166,8 @@ if (!app.requestSingleInstanceLock()) {
     db = openDatabase({ file: join(dataDir, 'grimoire.db') })
     if (isDev && process.env['GRIMOIRE_SEED'] !== '0') seedSample(db)
 
-    const media = createMediaStore(join(dataDir, 'media'))
+    const decodeImage = createImageDecoder()
+    const media = createMediaStore(join(dataDir, 'media'), decodeImage)
     // Las claves y las descargas a medias viven en la carpeta de usuario, no en la de datos portátil.
     const tempDir = join(app.getPath('userData'), 'tmp')
     mkdirSync(tempDir, { recursive: true })
@@ -217,6 +219,7 @@ if (!app.requestSingleInstanceLock()) {
         },
         crop: (b, r) =>
           new Uint8Array(nativeImage.createFromBuffer(Buffer.from(b)).crop(r).toJPEG(92)),
+        decode: decodeImage,
       },
       sigils: () => listSigils(library).map((x) => x.name),
     })

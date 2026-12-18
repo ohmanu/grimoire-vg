@@ -514,6 +514,8 @@ export interface Rect {
 export interface ImageTool {
   size(bytes: Uint8Array): { width: number; height: number } | null
   crop(bytes: Uint8Array, rect: Rect): Uint8Array
+  /** Pasa a PNG lo que size/crop no entienden (WebP…); null si tampoco así se puede. */
+  decode?(bytes: Uint8Array): Promise<Uint8Array | null>
 }
 
 /**
@@ -695,7 +697,11 @@ export function createCoverFinder(deps: {
         const download = (list: readonly { url: string; kind: string }[]) =>
           Promise.all(
             list.map(async (c) => {
-              const img = await downloadWebImage(deps.fetch, c.url, resolve, signal)
+              let img = await downloadWebImage(deps.fetch, c.url, resolve, signal)
+              if (img && !deps.images.size(img.bytes) && deps.images.decode) {
+                const png = await deps.images.decode(img.bytes)
+                img = png && { bytes: png, ext: 'png' }
+              }
               const size = img && deps.images.size(img.bytes)
               if (size) tried.push(`- ${c.kind} · ${size.width}×${size.height} px · ${c.url}`)
               if (!img || !size || Math.max(size.width, size.height) < MIN_EDGE) {

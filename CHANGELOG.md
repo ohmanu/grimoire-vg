@@ -43,6 +43,7 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Filtros en el orden plataforma, partida, completitud y sigils.
 - En la cuadrícula, un clic abre la ficha directamente.
 - Las fotos de lomos y carátulas se ven enteras y nunca se deforman; lo que sobra es plástico.
+- Las carátulas en WebP (como algunas de IGDB) ya se importan; antes daban «No se pudo leer la imagen».
 - El buscador de carátulas da prioridad a la edición PAL España, luego a la inglesa, y descarta lomos
   en otros idiomas.
 - **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.

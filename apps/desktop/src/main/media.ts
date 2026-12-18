@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
-import { nativeImage } from 'electron'
 import { DomainError } from '@grimoire/core'
+import { loadImage, type ImageDecoder } from './image-decode'
 import { MEDIA_FILE, thumbName } from './media-names'
 
 export { MEDIA_FILE, thumbName }
@@ -27,7 +27,7 @@ export interface MediaStore {
   sweep(known: ReadonlySet<string>): Promise<number>
 }
 
-export function createMediaStore(dir: string): MediaStore {
+export function createMediaStore(dir: string, decode?: ImageDecoder): MediaStore {
   const resolve = (name: string) => (MEDIA_FILE.test(name) ? join(dir, name) : undefined)
 
   return {
@@ -42,9 +42,12 @@ export function createMediaStore(dir: string): MediaStore {
       if (info.size > MAX_BYTES) throw new DomainError('invalid', 'La imagen pasa de 40 MB')
 
       const buf = await readFile(path)
-      let img = nativeImage.createFromBuffer(buf)
+      let img = await loadImage(buf, decode)
       if (img.isEmpty())
-        throw new DomainError('unsupported', 'No se pudo leer la imagen. Prueba con JPG o PNG.')
+        throw new DomainError(
+          'unsupported',
+          'No se pudo leer la imagen. Prueba con JPG, PNG o WebP.',
+        )
       const size = img.getSize()
       if (Math.max(size.width, size.height) > MAX_SIDE) {
         img =
