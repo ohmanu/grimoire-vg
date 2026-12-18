@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { spineStyle, type ItemSummary } from '@grimoire/core'
+import { PLATFORM_BOXES, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { CoverArt } from './Cover'
@@ -362,18 +362,19 @@ const Prism = memo(function Prism({
   const W = box.widthMm * k
   const H = box.heightMm * k
   const D = Math.max(2, box.spineMm * k)
-  const { body } = spineStyle(item.platform, item.edition, item.title)
+  const { body, capMm } = spineStyle(item.platform, item.edition, item.title)
   const face = (
     key: string,
     w: number,
     h: number,
     transform: string,
     child: ReactNode,
-    bg = body,
+    bg: string = body,
+    cls = '',
   ) => (
     <div
       key={key}
-      className={`sc-face sc-${key}`}
+      className={`sc-face sc-${key} ${cls}`}
       style={{
         width: w,
         height: h,
@@ -386,26 +387,80 @@ const Prism = memo(function Prism({
     </div>
   )
   const edge = `color-mix(in srgb, ${body} 82%, #000)`
+  // Caja con cabecera de plástico transparente (PS3): las caras dejan ver a través de esos milímetros
+  // de arriba, y por dentro se ven la cabecera del otro lado y el borde de la carátula.
+  const C = capMm ? Math.min(H / 3, capMm * k) : 0
+  const plastic = PLATFORM_BOXES[item.platform].case
+  const below = (color: string) =>
+    C ? `linear-gradient(to bottom, transparent ${C}px, ${color} ${C}px)` : color
+  const capY = `translateY(${(C - H) / 2}px)`
+  const at = {
+    front: `translateZ(${D / 2}px)`,
+    back: `rotateY(180deg) translateZ(${D / 2}px)`,
+    spine: `rotateY(${-SPINE_ANGLE}deg) translateZ(${W / 2}px)`,
+    edge: `rotateY(${SPINE_ANGLE}deg) translateZ(${W / 2}px)`,
+  }
+  const sides: [keyof typeof at, number][] = [
+    ['front', W],
+    ['back', W],
+    ['spine', D],
+    ['edge', D],
+  ]
   return (
     <>
-      {face('front', W, H, `translateZ(${D / 2}px)`, <Front item={item} w={W} h={H} />)}
-      {face(
-        'back',
-        W,
-        H,
-        `rotateY(180deg) translateZ(${D / 2}px)`,
-        <Back item={item} w={W} file={back} />,
-      )}
+      {face('front', W, H, at.front, <Front item={item} w={W} h={H} />, below(body))}
+      {face('back', W, H, at.back, <Back item={item} w={W} file={back} />, below(body))}
       {face(
         'spine',
         D,
         H,
-        `rotateY(${-SPINE_ANGLE}deg) translateZ(${W / 2}px)`,
+        at.spine,
         <SpineArt item={item} k={k} fontSize={Math.min(15, D * 0.58)} min={4} />,
+        below(body),
       )}
-      {face('edge', D, H, `rotateY(${SPINE_ANGLE}deg) translateZ(${W / 2}px)`, null, edge)}
-      {face('top', W, D, `rotateX(90deg) translateZ(${H / 2}px)`, null, edge)}
+      {face(
+        'edge',
+        D,
+        H,
+        at.edge,
+        null,
+        C ? `linear-gradient(to bottom, ${plastic} ${C}px, ${edge} ${C}px)` : edge,
+      )}
+      {face(
+        'top',
+        W,
+        D,
+        `rotateX(90deg) translateZ(${H / 2}px)`,
+        null,
+        C ? plastic : edge,
+        C ? 'sc-plastic' : '',
+      )}
       {face('bottom', W, D, `rotateX(-90deg) translateZ(${H / 2}px)`, null, edge)}
+      {C > 0 && (
+        <>
+          {sides.map(([key, w]) =>
+            face(
+              `in-${key}`,
+              w,
+              C,
+              `${capY} ${at[key]} rotateY(180deg)`,
+              null,
+              plastic,
+              'sc-plastic',
+            ),
+          )}
+          {face(
+            'in-top',
+            W,
+            D,
+            `rotateX(-90deg) translateZ(${-H / 2}px)`,
+            null,
+            plastic,
+            'sc-plastic',
+          )}
+          {face('floor', W, D, `rotateX(90deg) translateZ(${H / 2 - C}px)`, null, edge)}
+        </>
+      )}
     </>
   )
 })

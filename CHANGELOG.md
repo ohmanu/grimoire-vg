@@ -48,6 +48,7 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.
 - PS1: el lomo por defecto de la caja doble se parece más al original (etiqueta PAL y «PlayStation»).
 - Al ordenar por plataforma, año o valoración, dentro de cada grupo los juegos van por título.
+- PS3: en la caja 3D, la cabecera de plástico se ve transparente por todos los lados, como la real.
 
 **Notas**
 
