@@ -8,6 +8,7 @@ import {
   ItemInputSchema,
   ItemQuerySchema,
   PLATFORMS,
+  PLATFORM_BOXES,
   SigilInputSchema,
   boxFormat,
   defaultBoxFormat,
@@ -111,6 +112,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       heightMm: items.heightMm,
       spineMm: items.spineMm,
       boxFormatId: items.boxFormatId,
+      caseColor: items.caseColor,
       addedAt: items.createdAt,
       cover: sql<
         string | null
@@ -229,6 +231,7 @@ export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
     barcode: i.barcode,
     productCode: i.productCode,
     boxFormatId: (i.boxFormatId as ItemDetail['boxFormatId']) ?? null,
+    caseColor: (i.caseColor as ItemDetail['caseColor']) ?? null,
     widthMm: i.widthMm,
     heightMm: i.heightMm,
     spineMm: i.spineMm,
@@ -276,6 +279,11 @@ function itemValues(d: ItemData) {
     barcode: d.barcode,
     productCode: d.productCode,
     boxFormatId: d.boxFormatId ?? defaultBoxFormat(d.platform)?.id ?? null,
+    // Solo se guarda si la plataforma tiene ese plástico (al cambiar de plataforma se pierde).
+    caseColor:
+      d.caseColor && PLATFORM_BOXES[d.platform].caseOptions?.includes(d.caseColor)
+        ? d.caseColor
+        : null,
     widthMm: d.widthMm,
     heightMm: d.heightMm,
     spineMm: d.spineMm,

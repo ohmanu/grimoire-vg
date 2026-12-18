@@ -339,7 +339,7 @@ select,
   position: absolute;
   display: block;
   object-fit: contain;
-  object-position: center top;
+  object-position: center bottom;
   user-select: none;
 }
 .sc-face .cover-art {
@@ -348,7 +348,7 @@ select,
 }
 .sc-face .cover-art img {
   object-fit: contain;
-  object-position: center top;
+  object-position: center bottom;
 }
 .cover {
   display: block;
@@ -1282,11 +1282,13 @@ select,
   box-sizing: border-box;
   background: rgb(120 124 130 / 0.55);
 }
-/* La foto del lomo cabe entera y nunca se deforma: lo que sobra se ve de plástico. */
+/* La foto del lomo cabe entera, centrada y pegada abajo, y nunca se deforma: lo que sobra se ve del
+   plástico de la caja. */
 .spine-face img.spine-photo,
 .sc-face img.spine-photo {
   object-fit: contain;
-  background: rgb(120 124 130 / 0.55);
+  object-position: center bottom;
+  background: var(--plastic, rgb(120 124 130 / 0.55));
 }
 .spine-face[data-side] img.spine-photo,
 .sc-side img.spine-photo {
@@ -2250,9 +2252,8 @@ select,
 .oracle-input textarea:focus-visible {
   outline: 1px solid var(--grm-accent);
 }
-/* En la caja doble cada tira es algo más ancha que el lomo escaneado: se estira, sin recortar. */
+/* En la caja doble cada tira lleva la foto del lomo entera, sin deformarla. */
 .spine-double > img {
-  object-fit: fill;
   min-width: 0;
 }
 

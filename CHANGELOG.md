@@ -45,6 +45,10 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Las fotos de lomos y carátulas se ven enteras y nunca se deforman; lo que sobra es plástico.
 - Las carátulas en WebP (como algunas de IGDB) ya se importan; antes daban «No se pudo leer la imagen».
 - Los lomos de PS5 miden lo mismo que los de PS4 (14 mm).
+- Lomos, portadas y contraportadas van siempre centrados y pegados abajo, sin deformarse; lo que sobra
+  por arriba es el plástico de la caja.
+- Plástico de cada caja: azul en PS2, PS4 y PS5, transparente en Switch y rojo en Switch 2. En la ficha
+  de un juego de PS2 se puede elegir uno especial: rojo, blanco o transparente.
 - El buscador de carátulas da prioridad a la edición PAL España, luego a la inglesa, y descarta lomos
   en otros idiomas.
 - **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.

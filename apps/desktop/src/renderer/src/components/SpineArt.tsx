@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react'
 import type { ItemSummary } from '@grimoire/core'
-import { PLATFORM_BOXES, spineStyle } from '@grimoire/core'
+import { PLATFORM_BOXES, casePlastic, spineStyle } from '@grimoire/core'
 import { mediaUrl } from '../media'
 
 /**
@@ -30,7 +31,7 @@ export function SpineArt({
   min = 3,
   photo = true,
 }: {
-  item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'spine' | 'boxFormat'>
+  item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'spine' | 'boxFormat' | 'caseColor'>
   /** Píxeles por milímetro. */
   k: number
   fontSize: number
@@ -49,10 +50,18 @@ export function SpineArt({
     />
   )
   if (item.spine && photo) {
-    // La foto del lomo es el lomo entero: cabe entera, sin recortarse ni deformarse; lo que sobra es
-    // plástico.
+    // La foto del lomo es el lomo entero: cabe entera, centrada y pegada abajo, sin recortarse ni
+    // deformarse; lo que sobra (arriba o a los lados) es el plástico de la caja.
+    const plastic = { '--plastic': casePlastic(item.platform, item.caseColor) } as CSSProperties
     const img = (key?: string) => (
-      <img key={key} className="spine-photo" src={mediaUrl(item.spine!)} alt="" draggable={false} />
+      <img
+        key={key}
+        className="spine-photo"
+        src={mediaUrl(item.spine!)}
+        alt=""
+        draggable={false}
+        style={plastic}
+      />
     )
     return (
       <>

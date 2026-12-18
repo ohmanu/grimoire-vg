@@ -40,9 +40,22 @@ export interface BoxVariant {
   look: string
 }
 
+/** Colores de plástico que puede tener una caja (algunos juegos salen con una caja especial). */
+export const CASE_COLORS = {
+  blue: { name: 'Azul', color: '#1d4a9e' },
+  red: { name: 'Rojo', color: '#d81e1e' },
+  white: { name: 'Blanco', color: '#f2f2f2' },
+  black: { name: 'Negro', color: '#141414' },
+  clear: { name: 'Transparente', color: 'rgb(214 219 224 / 0.55)' },
+} as const
+export type CaseColorId = keyof typeof CASE_COLORS
+export const CASE_COLOR_IDS = Object.keys(CASE_COLORS) as [CaseColorId, ...CaseColorId[]]
+
 export interface PlatformBox {
   /** Plástico de la caja: lo que se ve alrededor de la carátula. */
   case: string
+  /** Otros plásticos con los que sale algún juego de la plataforma (se eligen en la ficha). */
+  caseOptions?: readonly CaseColorId[]
   spine: SpineStyle
   /** Cómo es la caja de verdad y su lomo, para los agentes. */
   look: string
@@ -93,9 +106,10 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     multiDisc: JEWEL_MULTI,
   },
   ps2: {
-    case: '#141414',
+    case: CASE_COLORS.blue.color,
+    caseOptions: ['red', 'white', 'clear'],
     spine: spine('#f4f4f2', '#111111', 62, '#111111'),
-    look: 'caja de DVD negra; el lomo es BLANCO con una franja negra arriba (el primer tercio, unos 60 mm) que lleva el logotipo PS, la etiqueta PAL blanca y «PlayStation 2» en blanco; debajo, el título en negro sobre blanco, la clasificación de edad y el código (SLES-…, SCES-…)',
+    look: 'caja de DVD azul (algunas ediciones especiales la traen roja, blanca o transparente); el lomo es BLANCO con una franja negra arriba (el primer tercio, unos 60 mm) que lleva el logotipo PS, la etiqueta PAL blanca y «PlayStation 2» en blanco; debajo, el título en negro sobre blanco, la clasificación de edad y el código (SLES-…, SCES-…)',
     variants: [
       {
         name: 'Platinum',
@@ -122,7 +136,7 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     ],
   },
   ps4: {
-    case: '#1d4a9e',
+    case: CASE_COLORS.blue.color,
     spine: spine('#161616', '#0070d1', 16, '#ffffff'),
     look: 'caja Blu-ray azul; el lomo lleva arriba una banda azul con el logotipo PS4 y debajo el arte del juego',
     variants: [
@@ -135,9 +149,9 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     ],
   },
   ps5: {
-    case: '#f2f2f2',
+    case: CASE_COLORS.blue.color,
     spine: spine('#161616', '#ffffff', 16, '#ffffff'),
-    look: 'caja Blu-ray blanca; el lomo lleva arriba una banda blanca con el logotipo PS5 en negro y debajo el arte del juego',
+    look: 'caja Blu-ray azul; el lomo lleva arriba una banda blanca con el logotipo PS5 en negro y debajo el arte del juego',
   },
   psp: {
     case: '#141414',
@@ -180,12 +194,12 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     look: 'caja Blu-ray azul; el lomo lleva arriba una banda azul con el logotipo Wii U',
   },
   switch: {
-    case: 'transparent',
+    case: CASE_COLORS.clear.color,
     spine: spine('#e60012', '#e60012', 0, '#ffffff'),
     look: 'caja transparente; el lomo de la carátula es rojo entero, con el logotipo de Nintendo Switch y el título en blanco',
   },
   switch2: {
-    case: '#d81e1e',
+    case: CASE_COLORS.red.color,
     spine: spine('#e60012', '#e60012', 0, '#ffffff'),
     look: 'caja roja; el lomo de la carátula también es rojo, con el logotipo de Nintendo Switch 2 y el título en blanco',
   },
@@ -251,6 +265,13 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     spine: spine('#2b2b2b', '#444444', 22, '#eeeeee'),
     look: 'caja de DVD o de cartón; el lomo cambia mucho según el juego',
   },
+}
+
+/** El plástico de la caja de un ejemplar: el que se eligió en su ficha o el de su plataforma. */
+export function casePlastic(platform: PlatformId, caseColor?: string | null): string {
+  const b = PLATFORM_BOXES[platform]
+  const pick = b.caseOptions?.find((c) => c === caseColor)
+  return pick ? CASE_COLORS[pick].color : b.case
 }
 
 /** La variante de la caja (Platinum…) según la edición o el título, si la hay. */

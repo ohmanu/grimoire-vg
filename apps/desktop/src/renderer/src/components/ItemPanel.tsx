@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import {
   BOX_FORMATS,
+  CASE_COLORS,
+  PLATFORM_BOXES,
   COMPLETENESS,
   CONDITIONS,
   ItemInputSchema,
@@ -57,6 +59,7 @@ type Form = {
   barcode: string
   productCode: string
   boxFormatId: string
+  caseColor: string
   widthMm: string
   heightMm: string
   spineMm: string
@@ -92,6 +95,7 @@ function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
     barcode: str(d?.barcode),
     productCode: str(d?.productCode),
     boxFormatId: str(d?.boxFormatId),
+    caseColor: str(d?.caseColor),
     widthMm: str(d?.widthMm),
     heightMm: str(d?.heightMm),
     spineMm: str(d?.spineMm),
@@ -137,6 +141,7 @@ function toInput(f: Form, currency: string): ItemInput {
     barcode: f.barcode,
     productCode: f.productCode,
     boxFormatId: opt(f.boxFormatId) as ItemInput['boxFormatId'],
+    caseColor: opt(f.caseColor) as ItemInput['caseColor'],
     widthMm: num(f.widthMm),
     heightMm: num(f.heightMm),
     spineMm: num(f.spineMm),
@@ -322,6 +327,10 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
       platform: !detail && platform ? platform : p.platform,
     }))
   }
+  const caseOptions = PLATFORM_BOXES[f.platform].caseOptions
+  const caseDefault =
+    Object.values(CASE_COLORS).find((c) => c.color === PLATFORM_BOXES[f.platform].case)?.name ??
+    'el de la plataforma'
   const box = BOX_FORMATS.find((b) => b.id === (f.boxFormatId || fmt?.id))
 
   function submit() {
@@ -535,6 +544,13 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
               BOX_FORMATS.map((b) => [b.id, b.name]),
               fmt ? `Por defecto (${fmt.name})` : '—',
             )}
+            {caseOptions &&
+              select(
+                'caseColor',
+                'Plástico',
+                caseOptions.map((c) => [c, CASE_COLORS[c].name]),
+                `Por defecto (${caseDefault})`,
+              )}
             <Field label="Medidas propias (mm)" wide>
               <div className="mm">
                 {(['widthMm', 'heightMm', 'spineMm'] as const).map((k, i) => (
@@ -765,6 +781,7 @@ function ItemRead({
                 heightMm: h,
                 registry: d.registry,
                 boxFormat: fmt?.id ?? null,
+                caseColor: d.caseColor,
               }}
               scale={Math.min(240 / w, 300 / h)}
             />

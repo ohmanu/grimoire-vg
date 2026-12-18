@@ -56,6 +56,7 @@ export const items = sqliteTable(
     ageRating: text('age_rating'),
     languages: json<string[]>('languages').notNull().default([]),
     boxFormatId: text('box_format_id'),
+    caseColor: text('case_color'),
     widthMm: real('width_mm'),
     heightMm: real('height_mm'),
     spineMm: real('spine_mm'),

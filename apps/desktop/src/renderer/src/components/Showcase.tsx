@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { PLATFORM_BOXES, spineStyle, type ItemSummary } from '@grimoire/core'
+import { casePlastic, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { CoverArt } from './Cover'
@@ -396,7 +396,7 @@ const Prism = memo(function Prism({
   const pad = spinePad(item, k)
   const side = pad.x + pad.y > 0
   const C = capMm ? Math.min(H / 3, capMm * k) : 0
-  const plastic = PLATFORM_BOXES[item.platform].case
+  const plastic = casePlastic(item.platform, item.caseColor)
   const below = (color: string) =>
     C ? `linear-gradient(to bottom, transparent ${C}px, ${color} ${C}px)` : color
   const capY = `translateY(${(C - H) / 2}px)`
@@ -504,7 +504,14 @@ function Front({
   plastic,
 }: { item: ItemSummary; w: number; h: number } & CapProps) {
   if (item.cover)
-    return <CoverArt file={item.cover} platform={item.platform} format={item.boxFormat} />
+    return (
+      <CoverArt
+        file={item.cover}
+        platform={item.platform}
+        format={item.boxFormat}
+        caseColor={item.caseColor}
+      />
+    )
   const p = platform(item.platform)
   const style: CSSProperties = { fontSize: Math.max(10, w * 0.035), ...underCap(cap) }
   return (
@@ -536,7 +543,15 @@ function Back({
   plastic,
 }: { item: ItemSummary; w: number; file: string | null } & CapProps) {
   if (file)
-    return <CoverArt file={file} platform={item.platform} format={item.boxFormat} side="back" />
+    return (
+      <CoverArt
+        file={file}
+        platform={item.platform}
+        format={item.boxFormat}
+        caseColor={item.caseColor}
+        side="back"
+      />
+    )
   const p = platform(item.platform)
   const lines = (n: number, seed: number) =>
     Array.from({ length: n }, (_, i) => (

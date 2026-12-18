@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BOX_FORMATS, type BoxFormatId } from './box-formats'
+import { CASE_COLOR_IDS } from './box-styles'
 import { PLATFORM_IDS, type PlatformId } from './platforms'
 
 export const REGIONS = ['PAL', 'NTSC-U', 'NTSC-J', 'NTSC-K', 'NTSC-C', 'region-free'] as const
@@ -211,6 +212,8 @@ export const ItemSummarySchema = z.object({
   spineMm: z.number().nullable(),
   /** Formato de caja que lleva (el suyo o el de su plataforma). */
   boxFormat: z.string().nullable(),
+  /** Plástico especial de la caja (null: el de su plataforma). */
+  caseColor: z.string().nullable(),
   /** Archivo de la portada en la carpeta media (o null si no tiene). */
   cover: z.string().nullable(),
   /** Archivo de la foto del lomo, para la estantería. */
@@ -260,6 +263,8 @@ export const ItemInputSchema = z.object({
   barcode: optText(32),
   productCode: optText(32),
   boxFormatId: BoxFormatIdSchema.nullish().default(null),
+  /** Plástico especial de la caja (una PS2 roja…); null: el de su plataforma. */
+  caseColor: z.enum(CASE_COLOR_IDS).nullish().default(null),
   widthMm: mm,
   heightMm: mm,
   spineMm: mm,

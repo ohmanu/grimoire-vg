@@ -1,7 +1,7 @@
 import { memo, type CSSProperties } from 'react'
 import {
-  PLATFORM_BOXES,
   boxFormat,
+  casePlastic,
   coverWindow,
   defaultBoxFormat,
   type ItemSummary,
@@ -14,12 +14,14 @@ import { mediaUrl } from '../media'
 /**
  * La imagen de la portada (o de la contraportada) dentro de la caja: en su ventana (el librito del
  * CD va a la derecha de la bisagra; en PS3, bajo la cabecera de plástico) y entera, sin recortar,
- * pegada arriba y sin deformarse nunca; lo que no cubre se ve del plástico de la caja.
+ * centrada, pegada abajo y sin deformarse nunca; lo que no cubre (arriba o a los lados) se ve del
+ * plástico de la caja (el de su plataforma o el especial del ejemplar).
  */
 export function CoverArt({
   file,
   platform: id,
   format,
+  caseColor,
   side = 'front',
   className,
   style,
@@ -28,6 +30,8 @@ export function CoverArt({
   platform: PlatformId
   /** Formato de caja del ejemplar (si no, el de su plataforma). */
   format?: string | null
+  /** Plástico especial del ejemplar (una PS2 roja…). */
+  caseColor?: string | null
   side?: 'front' | 'back'
   className?: string
   style?: CSSProperties
@@ -38,7 +42,7 @@ export function CoverArt({
   return (
     <span
       className={`cover-art ${className ?? ''}`}
-      style={{ background: PLATFORM_BOXES[id].case, ...style }}
+      style={{ background: casePlastic(id, caseColor), ...style }}
     >
       <img
         src={mediaUrl(file)}
@@ -67,7 +71,7 @@ export const Cover = memo(function Cover({
 }: {
   item: Pick<
     ItemSummary,
-    'title' | 'platform' | 'cover' | 'widthMm' | 'heightMm' | 'registry' | 'boxFormat'
+    'title' | 'platform' | 'cover' | 'widthMm' | 'heightMm' | 'registry' | 'boxFormat' | 'caseColor'
   >
   scale: number
 }) {
@@ -82,6 +86,7 @@ export const Cover = memo(function Cover({
         file={item.cover}
         platform={item.platform}
         format={item.boxFormat}
+        caseColor={item.caseColor}
         style={style}
       />
     )

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { PLATFORMS } from './platforms'
-import { PLATFORM_BOXES, boxGuide, boxVariant, caseFormat, spineStyle } from './box-styles'
+import {
+  CASE_COLORS,
+  PLATFORM_BOXES,
+  boxGuide,
+  boxVariant,
+  caseFormat,
+  casePlastic,
+  spineStyle,
+} from './box-styles'
 
 describe('cajas por plataforma', () => {
   it('PS2: lomo blanco con franja negra arriba; el Platinum, banda y letras plateadas sobre negro', () => {
@@ -25,8 +33,17 @@ describe('cajas por plataforma', () => {
 
   it('Switch: lomo rojo entero en caja transparente; Switch 2, todo rojo', () => {
     expect(spineStyle('switch', null)).toMatchObject({ body: '#e60012', bandMm: 0 })
-    expect(PLATFORM_BOXES.switch.case).toBe('transparent')
-    expect(PLATFORM_BOXES.switch2.case).not.toBe('transparent')
+    expect(PLATFORM_BOXES.switch.case).toBe(CASE_COLORS.clear.color)
+    expect(PLATFORM_BOXES.switch2.case).toBe(CASE_COLORS.red.color)
+  })
+
+  it('plástico: azul en PS2, PS4 y PS5; la PS2 puede llevar uno especial', () => {
+    for (const p of ['ps2', 'ps4', 'ps5'] as const)
+      expect(casePlastic(p, null)).toBe(CASE_COLORS.blue.color)
+    expect(casePlastic('ps2', 'red')).toBe(CASE_COLORS.red.color)
+    expect(casePlastic('ps2', 'clear')).toBe(CASE_COLORS.clear.color)
+    // Un plástico que la plataforma no tiene no cuenta.
+    expect(casePlastic('ps4', 'red')).toBe(CASE_COLORS.blue.color)
   })
 
   it('la guía para los agentes nombra todas las plataformas', () => {

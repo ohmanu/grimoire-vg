@@ -245,6 +245,14 @@ describe('filtros, facetas y bloque', () => {
     expect(getItem(db, ps4)!.status).toBe('platinum')
   })
 
+  it('guarda el plástico especial de la caja solo si la plataforma lo tiene', () => {
+    const red = createItem(db, { title: 'Ico', platform: 'ps2', caseColor: 'red' })
+    expect(getItem(db, red)!.caseColor).toBe('red')
+    expect(listItems(db).find((i) => i.id === red)!.caseColor).toBe('red')
+    const ps4 = createItem(db, { title: 'Bloodborne', platform: 'ps4', caseColor: 'red' })
+    expect(getItem(db, ps4)!.caseColor).toBeNull()
+  })
+
   it('responde en menos de 50 ms con 2.000 ejemplares', () => {
     const plats = ['ps2', 'ps1', 'gc', 'switch', 'ps4'] as const
     db.$client.transaction(() => {
