@@ -12,6 +12,7 @@ export function SpineArt({
   k,
   fontSize,
   min = 3,
+  photo = true,
 }: {
   item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'spine' | 'boxFormat'>
   /** Píxeles por milímetro. */
@@ -19,6 +20,8 @@ export function SpineArt({
   fontSize: number
   /** Alto mínimo de la banda, en píxeles. */
   min?: number
+  /** Si hay foto del lomo, usarla (si no, el lomo por defecto). */
+  photo?: boolean
 }) {
   const s = spineStyle(item.platform, item.edition, item.title)
   const cap = s.capMm ? <i className="spine-cap" style={{ height: s.capMm * k }} /> : null
@@ -29,9 +32,10 @@ export function SpineArt({
       style={{ flexBasis: (PLATFORM_BOXES[item.platform].multiDisc?.hingeMm ?? 7) * k }}
     />
   )
-  if (item.spine) {
+  if (item.spine && photo) {
+    // La foto del lomo es el lomo entero: se ajusta a la caja, sin recortar arriba ni abajo.
     const img = (key?: string) => (
-      <img key={key} src={mediaUrl(item.spine!)} alt="" draggable={false} />
+      <img key={key} className="spine-photo" src={mediaUrl(item.spine!)} alt="" draggable={false} />
     )
     return (
       <>
@@ -48,14 +52,10 @@ export function SpineArt({
       </>
     )
   }
-  // En la caja doble no va el logotipo de PlayStation arriba: una tira lleva la etiqueta PAL y la
-  // otra, nada encima del título.
-  const strip = (key?: string, label = true) => (
-    <span className="spine-strip" key={key} style={{ background: s.body, color: s.ink }}>
+  const strip = () => (
+    <span className="spine-strip" style={{ background: s.body, color: s.ink }}>
       {s.bandMm > 0 && <i style={{ height: Math.max(min, s.bandMm * k), background: s.band }} />}
-      {s.line && label && (
-        <i style={{ height: Math.max(1, s.line.mm * k), background: s.line.color }} />
-      )}
+      {s.line && <i style={{ height: Math.max(1, s.line.mm * k), background: s.line.color }} />}
       <span
         className="spine-title"
         style={{
@@ -68,14 +68,49 @@ export function SpineArt({
       </span>
     </span>
   )
+  // Caja doble de PS1, como la de verdad: ninguna tira lleva el logotipo de PlayStation arriba. La de
+  // la izquierda lleva la etiqueta PAL gris, pequeña; la de la derecha, la palabra «PlayStation» en
+  // vertical. Las dos, el título en mayúsculas y en negrita.
+  const doubleStrip = (key: string, top: 'pal' | 'word') => (
+    <span
+      className="spine-strip spine-strip-double"
+      key={key}
+      style={{ background: s.body, color: s.ink, paddingTop: 5 * k }}
+    >
+      {top === 'pal' ? (
+        <i
+          className="spine-pal"
+          style={{
+            width: '62%',
+            height: Math.max(6, 11 * k),
+            background: s.line?.color ?? '#d6d6d6',
+            color: s.body,
+            fontSize: Math.max(5, 4.2 * k),
+          }}
+        >
+          PAL
+        </i>
+      ) : (
+        <i className="spine-word" style={{ fontSize: Math.max(5, 4.6 * k), height: 'auto' }}>
+          PlayStation
+        </i>
+      )}
+      <span
+        className="spine-title"
+        style={{ fontSize, fontWeight: 700, textTransform: 'uppercase', paddingTop: 5 * k }}
+      >
+        {item.title}
+      </span>
+    </span>
+  )
   return (
     <>
       {cap}
       {double ? (
         <span className="spine-double">
-          {strip('a')}
+          {doubleStrip('a', 'pal')}
           {hinge}
-          {strip('b', false)}
+          {doubleStrip('b', 'word')}
         </span>
       ) : (
         strip()

@@ -11,6 +11,7 @@ import {
   isDoubleJewelFront,
   isPrivateAddress,
   isPublicHttps,
+  spineLangOk,
   splitCover,
   trimFace,
   type ImageTool,
@@ -374,5 +375,20 @@ describe('ficha que trae Claude', () => {
       ],
     })
     expect(cleanDetails(undefined, [])).toBeNull()
+  })
+})
+
+describe('idioma del lomo', () => {
+  it('en PAL solo vale en español o en inglés (Journey en ruso, no)', () => {
+    expect(spineLangOk('PAL', 'es')).toBe(true)
+    expect(spineLangOk('PAL', 'en')).toBe(true)
+    expect(spineLangOk('PAL', 'ru')).toBe(false)
+    expect(spineLangOk('PAL', 'el')).toBe(false)
+    expect(spineLangOk(null, 'de')).toBe(false)
+    expect(spineLangOk('PAL', null)).toBe(true)
+  })
+  it('en Japón vale el japonés', () => {
+    expect(spineLangOk('NTSC-J', 'ja')).toBe(true)
+    expect(spineLangOk('NTSC-J', 'ru')).toBe(false)
   })
 })

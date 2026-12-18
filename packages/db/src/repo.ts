@@ -85,7 +85,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
   const dir = sql.raw(q.desc ? 'DESC' : 'ASC')
   const title = sql`${games.sortTitle} ASC`
   const order: SQL[] = {
-    platform: [sql`${platformOrder} ${dir}`, sql`${year} ASC NULLS LAST`, title],
+    platform: [sql`${platformOrder} ${dir}`, title, sql`${year} ASC NULLS LAST`],
     title: [sql`${games.sortTitle} ${dir}`, sql`${year} ASC NULLS LAST`],
     year: [sql`${year} ${dir} NULLS LAST`, title],
     registry: [sql`${items.registryNo} ${dir}`],

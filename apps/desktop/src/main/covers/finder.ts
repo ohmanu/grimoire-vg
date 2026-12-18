@@ -66,8 +66,12 @@ Cómo trabajar:
 - Lo que vale: escaneos o fotos de frente de la caja real, con la banda y los logotipos de la plataforma
   (p. ej. la banda superior de PS4/PS5, el lomo negro de PS2). Lo que no vale: arte promocional sin caja,
   renders 3D en perspectiva, montajes, miniaturas pequeñas, carátulas hechas por fans.
-- La región manda: PAL → sellos PEGI y textos europeos (si hay versión española, mejor); NTSC-U → ESRB;
-  NTSC-J → CERO. Si no encuentras la región exacta, da la más cercana y dilo en "note".
+- La región manda: PAL → sellos PEGI y textos europeos; NTSC-U → ESRB; NTSC-J → CERO. Si no encuentras
+  la región exacta, da la más cercana y dilo en "note".
+- PAL: busca PRIMERO la edición española (textos en español, PEGI, «Distribuido en España»; en Todocolección,
+  Wallapop o webs españolas), luego la de Reino Unido o la europea en inglés. NUNCA des imágenes con los
+  textos o el título en otro idioma (ruso, griego, polaco, checo, alemán, francés…) si hay en español o
+  inglés: los lomos de esas ediciones llevan el título traducido y no valen.
 - Carátulas limpias: busca la de la venta normal, sin pegatinas añadidas. Evita las de packs y
   consolas («Not to be sold separately», «Bundle copy», «Solo con la consola»), las de demo o
   promoción, las de alquiler y las que llevan etiquetas de tienda, precios o pegatinas de regalo
@@ -96,7 +100,7 @@ déjalo en null o en lista vacía: mejor vacío que inventado.
   Coleccionista…), o null. Si te dieron una edición, repítela tal cual. Si no, mira también la portada:
   una pegatina o un texto impreso («Limited edition», «Platinum»…) indica la edición.
 - discs: cuántos discos hay en la caja de esa edición y región, contando los de regalo (Final Fantasy VII
-  de PS1 lleva 3; Castlevania: Symphony of the Night PAL lleva 2, el juego y un CD de música), o null.
+  de PS1 lleva 3), o null. No te fíes de un número de discos que no veas en los escaneos de esa región.
   Fíjate en los escaneos: el icono «2 DISCS» de la contraportada o una caja doble lo delatan.
 - doubleCase: solo en PS1 (en el resto, null). true si esa edición va en la caja doble gruesa (24 mm),
   false si va en la caja normal (10 mm), aunque lleve varios discos. El número de discos NO lo decide:
@@ -296,7 +300,13 @@ Reglas:
 - Resolución: junto a cada imagen va su tamaño en píxeles. Entre imágenes válidas de la misma cara y
   edición, elige SIEMPRE la más grande. Si la portada suelta es mucho más pequeña que la carátula
   completa (full), deja la portada en null y da la completa: la app recortará la portada de ella.
-- "region" en minúsculas como la reconozcas (eu, es, us, jp…). Las notas, en español y breves.
+- "region" en minúsculas como la reconozcas (eu, es, uk, us, jp, ru…). Las notas, en español y breves.
+- "lang": el idioma de los textos impresos en esa imagen (en el lomo, el del título), en código de dos
+  letras (es, en, fr, de, it, ru, el, pl…); null si no lleva texto. Un título solo con el logotipo del
+  juego en inglés cuenta como en.
+- PAL: entre imágenes válidas, prefiere este orden: en español (España), en inglés (Reino Unido o
+  europea), y solo si no hay otra, en otro idioma. Un lomo con el título en otro idioma (ruso, griego,
+  alemán…) NO vale: déjalo en null y la app pondrá uno genérico.
 - Compara cada imagen con cómo es la caja de esa plataforma y edición (abajo): una portada de
   Platinum lleva su banda plateada; un lomo de Switch es rojo entero; si no cuadra, no es esa edición.
 
@@ -307,10 +317,11 @@ const face = {
     {
       type: 'object',
       additionalProperties: false,
-      required: ['file', 'region', 'exactEdition', 'artFrom', 'artTo'],
+      required: ['file', 'region', 'lang', 'exactEdition', 'artFrom', 'artTo'],
       properties: {
         file: { type: 'string' },
         region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         exactEdition: { type: 'boolean' },
         artFrom: {
           type: 'number',
@@ -339,10 +350,19 @@ const PICK_SCHEMA = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['file', 'region', 'exactEdition', 'spineFrom', 'spineTo', 'backOnLeft'],
+          required: [
+            'file',
+            'region',
+            'lang',
+            'exactEdition',
+            'spineFrom',
+            'spineTo',
+            'backOnLeft',
+          ],
           properties: {
             file: { type: 'string' },
             region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+            lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
             exactEdition: { type: 'boolean' },
             spineFrom: { type: 'number' },
             spineTo: { type: 'number' },
@@ -360,6 +380,7 @@ const Face = z
   .object({
     file: z.string().max(40),
     region: z.string().max(20).nullable(),
+    lang: z.string().max(8).nullish(),
     exactEdition: z.boolean().default(true),
     artFrom: z.number().default(0),
     artTo: z.number().default(1),
@@ -373,6 +394,7 @@ const PickOutput = z.object({
     .object({
       file: z.string().max(40),
       region: z.string().max(20).nullable(),
+      lang: z.string().max(8).nullish(),
       exactEdition: z.boolean().default(true),
       spineFrom: z.number(),
       spineTo: z.number(),
@@ -524,6 +546,22 @@ export function splitCover(
     spine: { x: from, y: 0, width: to - from, height },
     front: backOnLeft ? right : left,
   }
+}
+
+/**
+ * ¿Vale un lomo con el título en este idioma? En PAL (o sin región), solo en español o en inglés: los de
+ * otras ediciones europeas llevan el título traducido. En NTSC-J, también en japonés.
+ */
+export function spineLangOk(
+  region: string | null | undefined,
+  lang: string | null | undefined,
+): boolean {
+  const l = lang?.trim().toLowerCase().slice(0, 2)
+  if (!l) return true
+  if (region === 'NTSC-U') return l === 'en' || l === 'es' || l === 'fr'
+  if (region === 'NTSC-J') return l === 'ja' || l === 'en'
+  if (region && region !== 'PAL' && region !== 'region-free') return true
+  return l === 'es' || l === 'en'
 }
 
 /** Portada de caja de CD doble: unos 142 × 125 mm frente a los 123 × 120 de la normal. */
@@ -768,14 +806,14 @@ export function createCoverFinder(deps: {
             source: 'web',
             region: reg?.toLowerCase().slice(0, 12) ?? null,
           }) satisfies MetaImage
-        // Un lomo de otra edición no vale: mejor el genérico de la app.
-        const strict = (exact: boolean, k: 'front' | 'back' | 'spine') =>
-          k !== 'spine' || !edition || exact
+        // Un lomo de otra edición, o con el título en otro idioma, no vale: mejor el genérico de la app.
+        const strict = (exact: boolean, k: 'front' | 'back' | 'spine', lang?: string | null) =>
+          k !== 'spine' || ((!edition || exact) && spineLangOk(region, lang))
         const full = pick.data.full
         const sheet = full && byName.get(full.file)
         const chosen = (['front', 'back', 'spine'] as const).map((k) => {
           const p = pick.data[k]
-          const f = p && strict(p.exactEdition, k) ? byName.get(p.file) : undefined
+          const f = p && strict(p.exactEdition, k, p.lang) ? byName.get(p.file) : undefined
           return { k, f, p }
         })
         const images: Record<'front' | 'back' | 'spine', MetaImage | null> = {
@@ -787,7 +825,12 @@ export function createCoverFinder(deps: {
         let frontExact = true
         let frontSize: { width: number; height: number } | null = null
         // Tira de lomo que venía pegada a una portada o contraportada.
-        let strip: { bytes: Uint8Array; exact: boolean; region: string | null } | null = null
+        let strip: {
+          bytes: Uint8Array
+          exact: boolean
+          region: string | null
+          lang: string | null
+        } | null = null
         for (const { k, f, p } of chosen) {
           const exact = p?.exactEdition ?? true
           // Si la carátula completa es bastante más grande, la cara se recorta de ella (salvo que
@@ -795,7 +838,7 @@ export function createCoverFinder(deps: {
           const fromSheet =
             sheet &&
             full &&
-            strict(full.exactEdition, k) &&
+            strict(full.exactEdition, k, full.lang) &&
             (!f || (sheet.height > f.height * 1.25 && (full.exactEdition || !exact)))
           if (fromSheet) {
             const parts = splitCover(sheet.width, sheet.height, platform, full)
@@ -811,14 +854,19 @@ export function createCoverFinder(deps: {
             if (trim) {
               images[k] = await save(deps.images.crop(f.bytes, trim.face), 'jpg', p.region)
               if (trim.strip && (!strip || (exact && !strip.exact)))
-                strip = { bytes: deps.images.crop(f.bytes, trim.strip), exact, region: p.region }
+                strip = {
+                  bytes: deps.images.crop(f.bytes, trim.strip),
+                  exact,
+                  region: p.region,
+                  lang: p.lang ?? null,
+                }
             } else images[k] = await save(f.bytes, f.file.split('.').pop() as 'jpg', p.region)
             if (k !== 'spine') height[k] = Math.max(f.width, f.height)
             if (k === 'front') {
               frontExact = exact
               frontSize = trim?.face ?? f
             }
-          } else if (k === 'spine' && strip && strict(strip.exact, 'spine')) {
+          } else if (k === 'spine' && strip && strict(strip.exact, 'spine', strip.lang)) {
             images.spine = await save(strip.bytes, 'jpg', strip.region)
           }
         }

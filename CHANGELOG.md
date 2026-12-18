@@ -42,6 +42,12 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   van al final y el lomo tiene la altura de las carátulas.
 - Filtros en el orden plataforma, partida, completitud y sigils.
 - En la cuadrícula, un clic abre la ficha directamente.
+- Los lomos de Switch se ven enteros, sin recortar.
+- El buscador de carátulas da prioridad a la edición PAL España, luego a la inglesa, y descarta lomos
+  en otros idiomas.
+- **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.
+- PS1: el lomo por defecto de la caja doble se parece más al original (etiqueta PAL y «PlayStation»).
+- Al ordenar por plataforma, año o valoración, dentro de cada grupo los juegos van por título.
 
 **Notas**
 

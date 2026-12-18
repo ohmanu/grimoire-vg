@@ -78,12 +78,15 @@ describe('colección de ejemplo', () => {
     ])
   })
 
-  it('ordena por plataforma, año y título', () => {
+  it('ordena por plataforma y, dentro de cada una, por título', () => {
     const list = listItems(db)
     const rank = (id: string) => PLATFORMS.findIndex((p) => p.id === id)
     for (let i = 1; i < list.length; i++)
       expect(rank(list[i]!.platform)).toBeGreaterThanOrEqual(rank(list[i - 1]!.platform))
     expect(list[0]?.platform).toBe('ps1')
+    for (let i = 1; i < list.length; i++)
+      if (list[i]!.platform === list[i - 1]!.platform)
+        expect(list[i]!.sortTitle >= list[i - 1]!.sortTitle).toBe(true)
     expect(list.slice(0, 2).map((i) => i.title)).toEqual([
       'Castlevania: Symphony of the Night',
       'Final Fantasy VII',

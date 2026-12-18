@@ -71,6 +71,8 @@ interface UiState {
   /** Escala de la estantería en píxeles por milímetro. */
   zoom: number
   showGaps: boolean
+  /** En la estantería, lomos por defecto en vez de las fotos (la caja 3D sigue con la foto). */
+  plainSpines: boolean
   /** Módulos que tiene ahora la pared (lo decide la estantería según el ancho). */
   wallModules: number
   filters: Filters
@@ -92,6 +94,7 @@ interface UiState {
   setDensity(px: number): void
   setZoom(pxPerMm: number): void
   setShowGaps(show: boolean): void
+  setPlainSpines(plain: boolean): void
   setFilters(patch: Partial<Filters>): void
   toggleFilter<K extends ListKey>(key: K, value: Filters[K][number]): void
   clearFilters(): void
@@ -151,6 +154,7 @@ export const useUi = create<UiState>()(
       density: 150,
       zoom: 0.55,
       showGaps: false,
+      plainSpines: false,
       wallModules: 1,
       filters: EMPTY_FILTERS,
       panel: { mode: 'closed' },
@@ -168,6 +172,7 @@ export const useUi = create<UiState>()(
       setDensity: (density) => set({ density }),
       setZoom: (zoom) => set({ zoom }),
       setShowGaps: (showGaps) => set({ showGaps }),
+      setPlainSpines: (plainSpines) => set({ plainSpines }),
       setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
       toggleFilter: (key, value) =>
         set((s) => {
@@ -214,6 +219,7 @@ export const useUi = create<UiState>()(
         density: s.density,
         zoom: s.zoom,
         showGaps: s.showGaps,
+        plainSpines: s.plainSpines,
         theme: s.theme,
         filters: { ...s.filters, search: '' },
       }),

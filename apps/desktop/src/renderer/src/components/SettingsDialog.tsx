@@ -37,6 +37,7 @@ export function SettingsDialog() {
         <div className="conn-body">
           <h3 className="settings-section">Apariencia</h3>
           <ThemeSwitch />
+          <PlainSpinesSwitch />
           <h3 className="settings-section">Colección</h3>
           <LibraryBackup />
           <h3 className="settings-section">Conexiones</h3>
@@ -228,6 +229,27 @@ function ClaudeCode() {
         )}
       </div>
     </section>
+  )
+}
+
+/** Lomos por defecto en la estantería, aunque haya foto del lomo; en la caja 3D se ve la foto. */
+function PlainSpinesSwitch() {
+  const plain = useUi((s) => s.plainSpines)
+  const setPlain = useUi((s) => s.setPlainSpines)
+  return (
+    <div className="conn theme-row">
+      <label className="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={plain}
+          onChange={(e) => setPlain(e.target.checked)}
+        />
+        <span className="switch-track" aria-hidden="true" />
+        <span>Lomos por defecto en la estantería</span>
+      </label>
+      <span className="hint">La caja 3D sigue mostrando el lomo original</span>
+    </div>
   )
 }
 

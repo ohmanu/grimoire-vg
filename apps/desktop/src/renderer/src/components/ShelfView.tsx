@@ -321,6 +321,7 @@ const Spine = memo(function Spine({
   lifted: boolean
   order: readonly number[]
 }) {
+  const plain = useUi((s) => s.plainSpines)
   const p = platform(item.platform)
   const style: CSSProperties = { transform: `translate3d(${x}px, ${y}px, 0)`, width: w, height: h }
   const fs = Math.min(11, w * 0.62)
@@ -339,7 +340,7 @@ const Spine = memo(function Spine({
       onClick={(e) => clickItem(e, item.id, order, 'spine')}
     >
       <span className="spine-face">
-        <SpineArt item={item} k={k} fontSize={fs} />
+        <SpineArt item={item} k={k} fontSize={fs} photo={!plain} />
       </span>
     </button>
   )
