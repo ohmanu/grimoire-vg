@@ -3,7 +3,7 @@ import { PLATFORM_BOXES, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { CoverArt } from './Cover'
-import { SpineArt } from './SpineArt'
+import { SpineArt, spineSide } from './SpineArt'
 import { useItem } from '../queries'
 import {
   SPINE_ANGLE,
@@ -28,6 +28,8 @@ import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
 
 const AUTO_SPIN = 36 // °/s
 const HOLD_MS = 2600 // pausa tras voltear con ← →
+/** El plástico transparente a los lados del lomo de la caja de CD, sobre la bandeja negra. */
+const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
 
 /** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
@@ -371,6 +373,7 @@ const Prism = memo(function Prism({
     child: ReactNode,
     bg: string = body,
     cls = '',
+    extra?: CSSProperties,
   ) => (
     <div
       key={key}
@@ -381,6 +384,7 @@ const Prism = memo(function Prism({
         margin: `${-h / 2}px 0 0 ${-w / 2}px`,
         transform,
         background: bg,
+        ...extra,
       }}
     >
       {child}
@@ -389,6 +393,7 @@ const Prism = memo(function Prism({
   const edge = `color-mix(in srgb, ${body} 82%, #000)`
   // Caja con cabecera de plástico transparente (PS3): las caras dejan ver a través de esos milímetros
   // de arriba, y por dentro se ven la cabecera del otro lado y el borde de la carátula.
+  const side = spineSide(item, k)
   const C = capMm ? Math.min(H / 3, capMm * k) : 0
   const plastic = PLATFORM_BOXES[item.platform].case
   const below = (color: string) =>
@@ -408,15 +413,31 @@ const Prism = memo(function Prism({
   ]
   return (
     <>
-      {face('front', W, H, at.front, <Front item={item} w={W} h={H} />, below(body))}
-      {face('back', W, H, at.back, <Back item={item} w={W} file={back} />, below(body))}
+      {face(
+        'front',
+        W,
+        H,
+        at.front,
+        <Front item={item} w={W} h={H} cap={C} plastic={plastic} />,
+        below(body),
+      )}
+      {face(
+        'back',
+        W,
+        H,
+        at.back,
+        <Back item={item} w={W} file={back} cap={C} plastic={plastic} />,
+        below(body),
+      )}
       {face(
         'spine',
         D,
         H,
         at.spine,
-        <SpineArt item={item} k={k} fontSize={Math.min(15, D * 0.58)} min={4} />,
-        below(body),
+        <SpineArt item={item} k={k} fontSize={Math.min(15, (D - 2 * side) * 0.58)} min={4} />,
+        side ? SIDE_PLASTIC : below(body),
+        '',
+        side ? { paddingInline: side, boxSizing: 'border-box' } : undefined,
       )}
       {face(
         'edge',
@@ -465,30 +486,54 @@ const Prism = memo(function Prism({
   )
 })
 
-function Front({ item, w, h }: { item: ItemSummary; w: number; h: number }) {
+/** La cabecera de plástico sobre una cara sin carátula (PS3): el resto de la cara va debajo. */
+function Cap({ cap, plastic }: { cap: number; plastic: string }) {
+  return cap > 0 ? <i className="sc-cap" style={{ height: cap, background: plastic }} /> : null
+}
+const underCap = (cap: number): CSSProperties =>
+  cap > 0 ? { height: 'auto', flex: 1, minHeight: 0 } : {}
+
+type CapProps = { cap: number; plastic: string }
+
+function Front({
+  item,
+  w,
+  h,
+  cap,
+  plastic,
+}: { item: ItemSummary; w: number; h: number } & CapProps) {
   if (item.cover)
     return <CoverArt file={item.cover} platform={item.platform} format={item.boxFormat} />
   const p = platform(item.platform)
-  const style: CSSProperties = { fontSize: Math.max(10, w * 0.035) }
+  const style: CSSProperties = { fontSize: Math.max(10, w * 0.035), ...underCap(cap) }
   return (
-    <div className="sc-blank" style={style}>
-      <span
-        className="band"
-        style={{ background: MAKER_COLOR[p.maker] ?? 'var(--grm-tinta)', height: h * 0.08 }}
-      >
-        {p.short}
-        <span>{item.region ?? ''}</span>
-      </span>
-      <b style={{ fontSize: Math.max(14, w * 0.09) }}>{item.title}</b>
-      <span className="foot">
-        <span>{item.year ?? ''}</span>
-        <span>{item.registry}</span>
-      </span>
-    </div>
+    <>
+      <Cap cap={cap} plastic={plastic} />
+      <div className="sc-blank" style={style}>
+        <span
+          className="band"
+          style={{ background: MAKER_COLOR[p.maker] ?? 'var(--grm-tinta)', height: h * 0.08 }}
+        >
+          {p.short}
+          <span>{item.region ?? ''}</span>
+        </span>
+        <b style={{ fontSize: Math.max(14, w * 0.09) }}>{item.title}</b>
+        <span className="foot">
+          <span>{item.year ?? ''}</span>
+          <span>{item.registry}</span>
+        </span>
+      </div>
+    </>
   )
 }
 
-function Back({ item, w, file }: { item: ItemSummary; w: number; file: string | null }) {
+function Back({
+  item,
+  w,
+  file,
+  cap,
+  plastic,
+}: { item: ItemSummary; w: number; file: string | null } & CapProps) {
   if (file)
     return <CoverArt file={file} platform={item.platform} format={item.boxFormat} side="back" />
   const p = platform(item.platform)
@@ -497,22 +542,25 @@ function Back({ item, w, file }: { item: ItemSummary; w: number; file: string | 
       <i key={i} className="ln" style={{ width: `${60 + ((seed * (i + 3) * 7) % 38)}%` }} />
     ))
   return (
-    <div className="sc-backblank" style={{ fontSize: Math.max(9, w * 0.028) }}>
-      <b>{item.title}</b>
-      {lines(5, item.id)}
-      <span className="shots">
-        {[0, 1, 2, 3].map((i) => (
-          <i key={i} />
-        ))}
-      </span>
-      {lines(3, item.id + 7)}
-      <span className="foot">
-        <span>
-          {p.name}
-          {item.region ? ` · ${item.region}` : ''}
+    <>
+      <Cap cap={cap} plastic={plastic} />
+      <div className="sc-backblank" style={{ fontSize: Math.max(9, w * 0.028), ...underCap(cap) }}>
+        <b>{item.title}</b>
+        {lines(5, item.id)}
+        <span className="shots">
+          {[0, 1, 2, 3].map((i) => (
+            <i key={i} />
+          ))}
         </span>
-        <span>{item.registry}</span>
-      </span>
-    </div>
+        {lines(3, item.id + 7)}
+        <span className="foot">
+          <span>
+            {p.name}
+            {item.region ? ` · ${item.region}` : ''}
+          </span>
+          <span>{item.registry}</span>
+        </span>
+      </div>
+    </>
   )
 }

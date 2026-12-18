@@ -1272,24 +1272,15 @@ select,
   width: 100%;
   object-fit: cover;
 }
-/* Caja doble de PS1: etiqueta PAL gris en una tira y «PlayStation» en vertical en la otra. */
-.spine-strip-double .spine-pal,
-.spine-strip-double .spine-word {
+/* Caja doble de PS1: la etiqueta blanca, sin texto, en la tira de la izquierda. */
+.spine-strip-double .spine-pal {
   flex: none;
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  writing-mode: vertical-rl;
-  line-height: 1;
-  letter-spacing: 0.04em;
   border-radius: 1px;
 }
-.spine-strip-double .spine-pal {
-  font-weight: 700;
-}
-.spine-strip-double .spine-word {
-  width: auto;
-  opacity: 0.85;
+/* Caja de CD de PS1: 1 mm de plástico transparente a cada lado del lomo, sobre la bandeja negra. */
+.spine-face[data-side] {
+  box-sizing: border-box;
+  background: rgb(120 124 130 / 0.55);
 }
 /* La foto del lomo es el lomo entero: se estira a la medida de la caja en vez de recortarse. */
 .spine-face img.spine-photo,
@@ -1547,6 +1538,10 @@ select,
     rgb(255 255 255 / 0) 62%
   );
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+.sc-cap {
+  flex: none;
+  width: 100%;
 }
 .sc-face img {
   width: 100%;

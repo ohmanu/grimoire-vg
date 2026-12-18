@@ -73,7 +73,8 @@ export const BOX_FORMATS = [
     name: 'CD jewel',
     widthMm: 142,
     heightMm: 125,
-    spineMm: 10,
+    // 15 mm de lomo y 1 mm de plástico transparente a cada lado.
+    spineMm: 17,
     platforms: ['ps1', 'saturn', 'dc'],
     art: { x: 15, y: 2.5, w: 123, h: 120 },
   },

@@ -103,7 +103,7 @@ déjalo en null o en lista vacía: mejor vacío que inventado.
   de PS1 lleva 3), o null. No te fíes de un número de discos que no veas en los escaneos de esa región.
   Fíjate en los escaneos: el icono «2 DISCS» de la contraportada o una caja doble lo delatan.
 - doubleCase: solo en PS1 (en el resto, null). true si esa edición va en la caja doble gruesa (24 mm),
-  false si va en la caja normal (10 mm), aunque lleve varios discos. El número de discos NO lo decide:
+  false si va en la caja normal (17 mm), aunque lleve varios discos. El número de discos NO lo decide:
   Metal Gear Solid y Final Fantasy VII van en caja doble, pero Resident Evil 2 lleva 2 discos en la
   normal. Lo decide el lomo: el de la caja normal lleva el logotipo de PlayStation arriba; la doble
   enseña dos tiras sin ese logotipo (una con la etiqueta PAL y otra con la palabra PlayStation) y una

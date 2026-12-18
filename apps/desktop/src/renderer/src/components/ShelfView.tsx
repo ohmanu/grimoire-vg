@@ -19,7 +19,7 @@ import { plural } from '../labels'
 import { useSettings } from '../queries'
 import { requestPanel, useUi } from '../store'
 import { SHELF_BG, isDarkWall, rackColor, wallColor } from '../wall-styles'
-import { SpineArt } from './SpineArt'
+import { SpineArt, spineSide } from './SpineArt'
 import { clickItem } from './selection'
 
 const PAD = 40
@@ -324,7 +324,8 @@ const Spine = memo(function Spine({
   const plain = useUi((s) => s.plainSpines)
   const p = platform(item.platform)
   const style: CSSProperties = { transform: `translate3d(${x}px, ${y}px, 0)`, width: w, height: h }
-  const fs = Math.min(11, w * 0.62)
+  const side = spineSide(item, k)
+  const fs = Math.min(11, (w - 2 * side) * 0.62)
   return (
     <button
       type="button"
@@ -339,7 +340,11 @@ const Spine = memo(function Spine({
       aria-label={`${item.title}, ${p.name}`}
       onClick={(e) => clickItem(e, item.id, order, 'spine')}
     >
-      <span className="spine-face">
+      <span
+        className="spine-face"
+        data-side={side > 0 || undefined}
+        style={side > 0 ? { paddingInline: side } : undefined}
+      >
         <SpineArt item={item} k={k} fontSize={fs} photo={!plain} />
       </span>
     </button>

@@ -3,6 +3,18 @@ import { PLATFORM_BOXES, spineStyle } from '@grimoire/core'
 import { mediaUrl } from '../media'
 
 /**
+ * El plástico transparente a cada lado del lomo (la caja de CD de PS1), en píxeles: el lomo ocupa el
+ * centro y la cara que lo contiene se rellena con ese plástico. La caja doble no lo lleva.
+ */
+export function spineSide(
+  item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'boxFormat'>,
+  k: number,
+): number {
+  if (item.boxFormat === 'jewel-double') return 0
+  return (spineStyle(item.platform, item.edition, item.title).sideMm ?? 0) * k
+}
+
+/**
  * Lo que va dentro del lomo: la foto del lomo si la hay o, si no, el lomo por defecto con los colores
  * de su caja (banda, raya y título). La cabecera transparente de la caja de PS3 va encima de los dos,
  * y la caja doble de PS1 enseña dos tiras de lomo con la franja negra de la bisagra en medio.
@@ -68,32 +80,19 @@ export function SpineArt({
       </span>
     </span>
   )
-  // Caja doble de PS1, como la de verdad: ninguna tira lleva el logotipo de PlayStation arriba. La de
-  // la izquierda lleva la etiqueta PAL gris, pequeña; la de la derecha, la palabra «PlayStation» en
-  // vertical. Las dos, el título en mayúsculas y en negrita.
-  const doubleStrip = (key: string, top: 'pal' | 'word') => (
+  // Caja doble de PS1: ninguna tira lleva el logotipo de PlayStation arriba. La de la izquierda lleva
+  // la etiqueta blanca, sin texto. Las dos, el título en mayúsculas y en negrita.
+  const doubleStrip = (key: string, label: boolean) => (
     <span
       className="spine-strip spine-strip-double"
       key={key}
       style={{ background: s.body, color: s.ink, paddingTop: 5 * k }}
     >
-      {top === 'pal' ? (
+      {label && (
         <i
           className="spine-pal"
-          style={{
-            width: '62%',
-            height: Math.max(6, 11 * k),
-            background: s.line?.color ?? '#d6d6d6',
-            color: s.body,
-            fontSize: Math.max(5, 4.2 * k),
-          }}
-        >
-          PAL
-        </i>
-      ) : (
-        <i className="spine-word" style={{ fontSize: Math.max(5, 4.6 * k), height: 'auto' }}>
-          PlayStation
-        </i>
+          style={{ width: '62%', height: Math.max(6, 11 * k), background: '#f2f2f2' }}
+        />
       )}
       <span
         className="spine-title"
@@ -108,9 +107,9 @@ export function SpineArt({
       {cap}
       {double ? (
         <span className="spine-double">
-          {doubleStrip('a', 'pal')}
+          {doubleStrip('a', true)}
           {hinge}
-          {doubleStrip('b', 'word')}
+          {doubleStrip('b', false)}
         </span>
       ) : (
         strip()

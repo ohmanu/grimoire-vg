@@ -21,6 +21,8 @@ export interface SpineStyle {
   line?: { color: string; mm: number }
   /** Plástico transparente arriba del lomo, sin carátula (la cabecera de la caja de PS3). */
   capMm?: number
+  /** Plástico transparente a cada lado del lomo, en mm (la caja de CD de PS1). */
+  sideMm?: number
   /** Título en mayúsculas (PS1). */
   upper?: boolean
   /** Título centrado a lo largo del lomo, en vez de pegado a la banda (PS1). */
@@ -58,12 +60,12 @@ const spine = (
   band: string,
   bandMm: number,
   ink: string,
-  extra: Pick<SpineStyle, 'line' | 'capMm' | 'upper' | 'center'> = {},
+  extra: Pick<SpineStyle, 'line' | 'capMm' | 'sideMm' | 'upper' | 'center'> = {},
 ): SpineStyle => ({ body, band, bandMm, ink, ...extra })
 const SILVER = '#c3c5c8'
 const JEWEL_MULTI = {
   boxFormatId: 'jewel-double',
-  look: 'hay juegos de 2 o más discos en caja gruesa de unos 24 mm (Metal Gear Solid, Final Fantasy VII) y otros en la caja normal de 10 mm (Resident Evil 2). La gruesa tiene una carátula que ocupa todo el frente, sin la franja de la bandeja, y de lado se ven dos tiras de lomo con el título separadas por una franja negra de plástico de 7 mm; esas tiras NO llevan el logotipo de PlayStation arriba (una lleva la etiqueta PAL y la otra la palabra PlayStation). Si el lomo lleva el logotipo de PlayStation arriba, es la caja normal aunque traiga varios discos',
+  look: 'hay juegos de 2 o más discos en caja gruesa de unos 24 mm (Metal Gear Solid, Final Fantasy VII) y otros en la caja normal de 17 mm (Resident Evil 2). La gruesa tiene una carátula que ocupa todo el frente, sin la franja de la bandeja, y de lado se ven dos tiras de lomo con el título separadas por una franja negra de plástico de 7 mm; esas tiras NO llevan el logotipo de PlayStation arriba (una lleva una etiqueta blanca pequeña arriba). Si el lomo lleva el logotipo de PlayStation arriba, es la caja normal aunque traiga varios discos',
   hingeMm: 7,
 } as const
 
@@ -72,6 +74,7 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     case: '#1c1c1c',
     spine: spine('#141414', '#141414', 20, '#f2f2f2', {
       line: { color: '#d6d6d6', mm: 3 },
+      sideMm: 1,
       upper: true,
       center: true,
     }),
@@ -94,7 +97,7 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
       {
         name: 'Platinum',
         match: PLATINUM,
-        spine: { body: '#111111', band: SILVER, bandMm: 34, ink: SILVER },
+        spine: { body: '#111111', band: SILVER, bandMm: 62, ink: SILVER },
         look: 'arriba del lomo una banda plateada, el título en letras plateadas y el resto del lomo negro; la portada lleva una banda plateada',
       },
     ],

@@ -46,9 +46,13 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - El buscador de carátulas da prioridad a la edición PAL España, luego a la inglesa, y descarta lomos
   en otros idiomas.
 - **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.
-- PS1: el lomo por defecto de la caja doble se parece más al original (etiqueta PAL y «PlayStation»).
+- PS1: el lomo por defecto de la caja doble se parece más al original.
 - Al ordenar por plataforma, año o valoración, dentro de cada grupo los juegos van por título.
-- PS3: en la caja 3D, la cabecera de plástico se ve transparente por todos los lados, como la real.
+- PS3: en la caja 3D, la cabecera de plástico se ve transparente por todos los lados, como la real,
+  también en la portada y la contraportada por defecto.
+- PS1: la caja normal mide 17 mm (15 de lomo y 1 mm de plástico transparente a cada lado), y el lomo
+  doble por defecto lleva la etiqueta blanca sin texto.
+- PS2 Platinum: la banda plateada del lomo por defecto tiene la altura de la negra de la PS2 normal.
 
 **Notas**
 
