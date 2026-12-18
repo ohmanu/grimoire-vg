@@ -21,8 +21,10 @@ export interface SpineStyle {
   line?: { color: string; mm: number }
   /** Plástico transparente arriba del lomo, sin carátula (la cabecera de la caja de PS3). */
   capMm?: number
-  /** Plástico transparente a cada lado del lomo, en mm (la caja de CD de PS1). */
+  /** Plástico transparente a cada lado del papel del lomo, en mm (la caja de CD de PS1). */
   sideMm?: number
+  /** Plástico transparente arriba y abajo del papel del lomo, en mm (PS1: 123 mm de papel en 125). */
+  endMm?: number
   /** Título en mayúsculas (PS1). */
   upper?: boolean
   /** Título centrado a lo largo del lomo, en vez de pegado a la banda (PS1). */
@@ -60,7 +62,7 @@ const spine = (
   band: string,
   bandMm: number,
   ink: string,
-  extra: Pick<SpineStyle, 'line' | 'capMm' | 'sideMm' | 'upper' | 'center'> = {},
+  extra: Pick<SpineStyle, 'line' | 'capMm' | 'sideMm' | 'endMm' | 'upper' | 'center'> = {},
 ): SpineStyle => ({ body, band, bandMm, ink, ...extra })
 const SILVER = '#c3c5c8'
 const JEWEL_MULTI = {
@@ -75,6 +77,7 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
     spine: spine('#141414', '#141414', 20, '#f2f2f2', {
       line: { color: '#d6d6d6', mm: 3 },
       sideMm: 1,
+      endMm: 1,
       upper: true,
       center: true,
     }),

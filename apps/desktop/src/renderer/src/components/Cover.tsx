@@ -1,4 +1,4 @@
-import { memo, useState, type CSSProperties } from 'react'
+import { memo, type CSSProperties } from 'react'
 import {
   PLATFORM_BOXES,
   boxFormat,
@@ -14,7 +14,7 @@ import { mediaUrl } from '../media'
 /**
  * La imagen de la portada (o de la contraportada) dentro de la caja: en su ventana (el librito del
  * CD va a la derecha de la bisagra; en PS3, bajo la cabecera de plástico) y entera, sin recortar,
- * pegada arriba; lo que no cubre se ve del plástico de la caja.
+ * pegada arriba y sin deformarse nunca; lo que no cubre se ve del plástico de la caja.
  */
 export function CoverArt({
   file,
@@ -34,11 +34,6 @@ export function CoverArt({
 }) {
   const box = (format && boxFormat(format)) || defaultBoxFormat(id)
   const win = coverWindow(box, side)
-  // Proporción de la ventana en milímetros reales (no en fracciones de la cara).
-  const winRatio = box ? (win.w * box.widthMm) / (win.h * box.heightMm) : 1
-  // Un escaneo casi de la medida (hasta un 10 % de diferencia) se ajusta a la ventana: así no queda
-  // una franja de plástico por un recorte algo generoso. Si es muy distinto, se ve entero.
-  const [fill, setFill] = useState(false)
   const pct = (n: number) => `${n * 100}%`
   return (
     <span
@@ -51,16 +46,11 @@ export function CoverArt({
         loading="lazy"
         decoding="async"
         draggable={false}
-        onLoad={(e) => {
-          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
-          setFill(h > 0 && Math.abs(w / h / winRatio - 1) <= 0.1)
-        }}
         style={{
           left: pct(win.x),
           top: pct(win.y),
           width: pct(win.w),
           height: pct(win.h),
-          ...(fill && { objectFit: 'fill' }),
         }}
       />
     </span>

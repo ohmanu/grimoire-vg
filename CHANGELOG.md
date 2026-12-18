@@ -42,7 +42,7 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   van al final y el lomo tiene la altura de las carátulas.
 - Filtros en el orden plataforma, partida, completitud y sigils.
 - En la cuadrícula, un clic abre la ficha directamente.
-- Los lomos de Switch se ven enteros, sin recortar.
+- Las fotos de lomos y carátulas se ven enteras y nunca se deforman; lo que sobra es plástico.
 - El buscador de carátulas da prioridad a la edición PAL España, luego a la inglesa, y descarta lomos
   en otros idiomas.
 - **Configuración › Apariencia › Lomos por defecto en la estantería**: la caja 3D sigue con el original.
@@ -50,8 +50,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Al ordenar por plataforma, año o valoración, dentro de cada grupo los juegos van por título.
 - PS3: en la caja 3D, la cabecera de plástico se ve transparente por todos los lados, como la real,
   también en la portada y la contraportada por defecto.
-- PS1: la caja normal mide 17 mm (15 de lomo y 1 mm de plástico transparente a cada lado), y el lomo
-  doble por defecto lleva la etiqueta blanca sin texto.
+- PS1: la caja normal mide 17 mm; el papel del lomo, 15 × 123 mm, con plástico transparente a los
+  lados, arriba y abajo. El lomo doble por defecto lleva la etiqueta blanca sin texto.
 - PS2 Platinum: la banda plateada del lomo por defecto tiene la altura de la negra de la PS2 normal.
 
 **Notas**

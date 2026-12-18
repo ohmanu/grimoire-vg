@@ -3,15 +3,19 @@ import { PLATFORM_BOXES, spineStyle } from '@grimoire/core'
 import { mediaUrl } from '../media'
 
 /**
- * El plástico transparente a cada lado del lomo (la caja de CD de PS1), en píxeles: el lomo ocupa el
- * centro y la cara que lo contiene se rellena con ese plástico. La caja doble no lo lleva.
+ * El plástico transparente alrededor del papel del lomo (la caja de CD de PS1), en píxeles: a los
+ * lados (x) y arriba y abajo (y). El papel ocupa el centro y la cara se rellena con ese plástico. La
+ * caja doble no lleva plástico a los lados.
  */
-export function spineSide(
+export function spinePad(
   item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'boxFormat'>,
   k: number,
-): number {
-  if (item.boxFormat === 'jewel-double') return 0
-  return (spineStyle(item.platform, item.edition, item.title).sideMm ?? 0) * k
+): { x: number; y: number } {
+  const s = spineStyle(item.platform, item.edition, item.title)
+  return {
+    x: item.boxFormat === 'jewel-double' ? 0 : (s.sideMm ?? 0) * k,
+    y: (s.endMm ?? 0) * k,
+  }
 }
 
 /**
@@ -45,7 +49,8 @@ export function SpineArt({
     />
   )
   if (item.spine && photo) {
-    // La foto del lomo es el lomo entero: se ajusta a la caja, sin recortar arriba ni abajo.
+    // La foto del lomo es el lomo entero: cabe entera, sin recortarse ni deformarse; lo que sobra es
+    // plástico.
     const img = (key?: string) => (
       <img key={key} className="spine-photo" src={mediaUrl(item.spine!)} alt="" draggable={false} />
     )

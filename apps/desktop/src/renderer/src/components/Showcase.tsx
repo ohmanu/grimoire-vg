@@ -3,7 +3,7 @@ import { PLATFORM_BOXES, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { CoverArt } from './Cover'
-import { SpineArt, spineSide } from './SpineArt'
+import { SpineArt, spinePad } from './SpineArt'
 import { useItem } from '../queries'
 import {
   SPINE_ANGLE,
@@ -393,7 +393,8 @@ const Prism = memo(function Prism({
   const edge = `color-mix(in srgb, ${body} 82%, #000)`
   // Caja con cabecera de plástico transparente (PS3): las caras dejan ver a través de esos milímetros
   // de arriba, y por dentro se ven la cabecera del otro lado y el borde de la carátula.
-  const side = spineSide(item, k)
+  const pad = spinePad(item, k)
+  const side = pad.x + pad.y > 0
   const C = capMm ? Math.min(H / 3, capMm * k) : 0
   const plastic = PLATFORM_BOXES[item.platform].case
   const below = (color: string) =>
@@ -434,10 +435,10 @@ const Prism = memo(function Prism({
         D,
         H,
         at.spine,
-        <SpineArt item={item} k={k} fontSize={Math.min(15, (D - 2 * side) * 0.58)} min={4} />,
+        <SpineArt item={item} k={k} fontSize={Math.min(15, (D - 2 * pad.x) * 0.58)} min={4} />,
         side ? SIDE_PLASTIC : below(body),
-        '',
-        side ? { paddingInline: side, boxSizing: 'border-box' } : undefined,
+        side ? 'sc-side' : '',
+        side ? { padding: `${pad.y}px ${pad.x}px`, boxSizing: 'border-box' } : undefined,
       )}
       {face(
         'edge',

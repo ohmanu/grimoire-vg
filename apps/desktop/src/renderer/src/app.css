@@ -1277,15 +1277,20 @@ select,
   flex: none;
   border-radius: 1px;
 }
-/* Caja de CD de PS1: 1 mm de plástico transparente a cada lado del lomo, sobre la bandeja negra. */
+/* Caja de CD de PS1: 1 mm de plástico transparente alrededor del papel del lomo. */
 .spine-face[data-side] {
   box-sizing: border-box;
   background: rgb(120 124 130 / 0.55);
 }
-/* La foto del lomo es el lomo entero: se estira a la medida de la caja en vez de recortarse. */
+/* La foto del lomo cabe entera y nunca se deforma: lo que sobra se ve de plástico. */
 .spine-face img.spine-photo,
 .sc-face img.spine-photo {
-  object-fit: fill;
+  object-fit: contain;
+  background: rgb(120 124 130 / 0.55);
+}
+.spine-face[data-side] img.spine-photo,
+.sc-side img.spine-photo {
+  background: none;
 }
 /* La cabecera de plástico transparente de la caja (PS3). */
 .spine-cap {
