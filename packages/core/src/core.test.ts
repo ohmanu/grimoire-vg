@@ -22,6 +22,7 @@ describe('formatos de caja', () => {
     }
     expect(defaultBoxFormat('ps2')?.heightMm).toBe(190)
     expect(defaultBoxFormat('switch')?.spineMm).toBe(11)
+    expect(defaultBoxFormat('ps5')?.spineMm).toBe(defaultBoxFormat('ps4')?.spineMm)
   })
 
   it('ninguna caja es más profunda que una balda de String Pocket (150 mm)', () => {

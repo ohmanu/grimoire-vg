@@ -38,7 +38,7 @@ export const BOX_FORMATS = [
     widthMm: 135,
     heightMm: 170,
     spineMm: 12,
-    platforms: ['ps5', 'xsx'],
+    platforms: ['xsx'],
   },
   {
     id: 'bluray',
@@ -46,7 +46,7 @@ export const BOX_FORMATS = [
     widthMm: 135,
     heightMm: 170,
     spineMm: 14,
-    platforms: ['ps4', 'xone', 'wiiu'],
+    platforms: ['ps4', 'ps5', 'xone', 'wiiu'],
   },
   {
     // La caja de PS3 es transparente y lleva arriba una cabecera de plástico sin carátula.
