@@ -339,7 +339,7 @@ select,
   position: absolute;
   display: block;
   object-fit: contain;
-  object-position: center bottom;
+  object-position: center;
   user-select: none;
 }
 .sc-face .cover-art {
@@ -348,7 +348,7 @@ select,
 }
 .sc-face .cover-art img {
   object-fit: contain;
-  object-position: center bottom;
+  object-position: center;
 }
 .cover {
   display: block;
@@ -1282,12 +1282,12 @@ select,
   box-sizing: border-box;
   background: rgb(120 124 130 / 0.55);
 }
-/* La foto del lomo cabe entera, centrada y pegada abajo, y nunca se deforma: lo que sobra se ve del
+/* La foto del lomo cabe entera, centrada a lo ancho y a lo alto, y nunca se deforma: lo que sobra se ve del
    plástico de la caja. */
 .spine-face img.spine-photo,
 .sc-face img.spine-photo {
   object-fit: contain;
-  object-position: center bottom;
+  object-position: center;
   background: var(--plastic, rgb(120 124 130 / 0.55));
 }
 .spine-face[data-side] img.spine-photo,

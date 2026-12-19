@@ -50,8 +50,8 @@ export function SpineArt({
     />
   )
   if (item.spine && photo) {
-    // La foto del lomo es el lomo entero: cabe entera, centrada y pegada abajo, sin recortarse ni
-    // deformarse; lo que sobra (arriba o a los lados) es el plástico de la caja.
+    // La foto del lomo es el lomo entero: cabe entera, centrada a lo ancho y a lo alto, sin recortarse ni
+    // deformarse; lo que sobra (arriba y abajo, o a los lados) es el plástico de la caja.
     const plastic = { '--plastic': casePlastic(item.platform, item.caseColor) } as CSSProperties
     const img = (key?: string) => (
       <img

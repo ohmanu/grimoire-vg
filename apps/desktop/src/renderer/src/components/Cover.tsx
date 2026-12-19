@@ -14,7 +14,7 @@ import { mediaUrl } from '../media'
 /**
  * La imagen de la portada (o de la contraportada) dentro de la caja: en su ventana (el librito del
  * CD va a la derecha de la bisagra; en PS3, bajo la cabecera de plástico) y entera, sin recortar,
- * centrada, pegada abajo y sin deformarse nunca; lo que no cubre (arriba o a los lados) se ve del
+ * centrada a lo ancho y a lo alto y sin deformarse nunca; lo que no cubre (arriba y abajo, o a los lados) se ve del
  * plástico de la caja (el de su plataforma o el especial del ejemplar).
  */
 export function CoverArt({
