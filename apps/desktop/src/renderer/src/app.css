@@ -251,12 +251,15 @@
 }
 .head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--grm-space-3);
   flex-wrap: wrap;
-  padding: var(--grm-space-4) var(--grm-space-4) var(--grm-space-3);
+  padding: var(--grm-space-3) var(--grm-space-4);
   border-bottom: var(--grm-hairline);
+}
+.head p {
+  margin: 0;
 }
 h1 {
   margin: 0 0 4px;

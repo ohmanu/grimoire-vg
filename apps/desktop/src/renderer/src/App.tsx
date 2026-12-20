@@ -99,7 +99,6 @@ export function App() {
       <main className="main">
         <div className="head">
           <div>
-            <h1>El grimorio</h1>
             {stats && (
               <p className="muted">
                 {filtered ? (
