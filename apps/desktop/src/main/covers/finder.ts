@@ -46,11 +46,24 @@ const RESOLUTION_RULES = `Resolución (importa mucho: las carátulas se ven gran
   «NNNpx-»); en WordPress quita «-300x380» del nombre; en LaunchBox, la imagen de images.launchbox-app.com;
   en GameTDB, la carpeta HQ (coverHQ, coverfullHQ).
 - Buenas fuentes de escaneos grandes: thecoverproject.net (carátulas completas a 300 ppp), LaunchBox,
-  GameTDB, MobyGames (sección Covers), covers.box, fotos de anuncios de coleccionistas (Wallapop, eBay,
-  Todocolección) si la foto es de frente y nítida.
+  GameTDB, MobyGames (sección Covers), covers.box, psxdatacenter.com.
 - Si de la misma imagen hay varios tamaños, da solo el mayor.`
 
 // ─── Paso 1: buscar ──────────────────────────────────────────────────────────
+
+/** Lo que distingue un escaneo de una foto de producto; va en la búsqueda y en la elección. */
+const SCAN_RULES = `Solo escaneos planos del papel de la carátula (esto importa más que nada):
+- Vale: el papel impreso de la carátula, escaneado o recortado de frente, de borde a borde: lo primero
+  que se ve en cada borde de la imagen es el propio papel impreso.
+- NO vale, aunque sea grande, nítida y de la edición buena: la foto de la caja de plástico (se ve el
+  borde o las esquinas del plástico, el canto de la caja o un marco alrededor), con fondo blanco, gris o
+  de cualquier color alrededor, en perspectiva o girada, con el precinto o el plástico de la tienda
+  (brillos, reflejos, arrugas, la costura del precinto arriba), con sombras, o sobre una mesa. Así son
+  casi todas las fotos de anuncios (eBay, Wallapop, Todocolección) y muchas de tiendas (Amazon, GAME,
+  MediaMarkt, Fnac…) y de las editoras («packshots» 3D): no las des. De una tienda solo vale la imagen
+  plana de la carátula, de borde a borde.
+- Busca primero en las webs de carátulas (thecoverproject, LaunchBox, GameTDB, MobyGames, covers.box,
+  psxdatacenter).`
 
 const SEARCH_SYSTEM = `Buscas carátulas para Grimoire.vg, un catálogo de colecciones de videojuegos físicos.
 Te dan un juego, su plataforma, su región y quizá su edición. Encuentra en internet imágenes ESCANEADAS
@@ -60,12 +73,13 @@ completa desplegada, contraportada + lomo + portada en una sola imagen (full).
 Cómo trabajar:
 - Usa WebSearch y WebFetch. Sitios que suelen tener escaneos: gamesdb.launchbox-app.com (imágenes en
   images.launchbox-app.com, por región), art.gametdb.com (Nintendo y PS3, carpeta coverfullHQ),
-  thecoverproject.net, psxdatacenter.com, covers.vgcollect.com, tiendas y webs de coleccionistas.
+  thecoverproject.net, psxdatacenter.com, covers.vgcollect.com, mobygames.com, covers.box.
 - Al leer una página con WebFetch, pide expresamente las URL completas de las imágenes de la caja.
 - Devuelve URL DIRECTAS de archivos de imagen (jpg, png o webp), no páginas.
-- Lo que vale: escaneos o fotos de frente de la caja real, con la banda y los logotipos de la plataforma
-  (p. ej. la banda superior de PS4/PS5, el lomo negro de PS2). Lo que no vale: arte promocional sin caja,
-  renders 3D en perspectiva, montajes, miniaturas pequeñas, carátulas hechas por fans.
+- Lo que vale: escaneos planos de la carátula real, con la banda y los logotipos de la plataforma
+  (p. ej. la banda superior de PS4/PS5, el lomo negro de PS2). Lo que no vale: fotos de la caja (mira
+  abajo), arte promocional sin caja, renders 3D en perspectiva, montajes, miniaturas pequeñas, carátulas
+  hechas por fans.
 - La región manda: PAL → sellos PEGI y textos europeos; NTSC-U → ESRB; NTSC-J → CERO. Si no encuentras
   la región exacta, da la más cercana y dilo en "note".
 - PAL: busca PRIMERO la edición española (textos en español, PEGI, «Distribuido en España»; en Todocolección,
@@ -90,6 +104,8 @@ Ediciones especiales (Launch Edition, Day One, Coleccionista, Steelbook, Greates
   Incluye siempre entre los candidatos alguna portada de la edición normal por si la especial no aparece.
 - La ficha sigue siendo de la edición pedida: en "details", "edition" es la que te dieron, aunque las
   imágenes sean de la normal.
+
+${SCAN_RULES}
 
 ${RESOLUTION_RULES}
 
@@ -273,6 +289,10 @@ Reglas:
 - Solo valen imágenes de ESE juego, ESA plataforma y, si se puede, ESA región y edición (mira los sellos:
   PEGI = PAL, ESRB = NTSC-U, CERO = NTSC-J, y el idioma de los textos). Descarta otras plataformas,
   remasterizaciones, arte sin caja, renders 3D, imágenes borrosas. De otras ediciones, mira abajo.
+- "flatScan": true SOLO si es un escaneo plano del papel de la carátula, de borde a borde (reglas de
+  abajo). Si se ve el plástico de la caja, un fondo alrededor, el precinto, reflejos o perspectiva,
+  false: la app la descartará. Mejor dejar una cara vacía que poner una foto de la caja; entre un
+  escaneo algo más pequeño y una foto más grande, el escaneo.
 - La portada debe ser la de la caja, con su banda o logotipo de plataforma si la caja lo lleva.
 - Prefiere SIEMPRE la carátula limpia de la venta normal a una con pegatinas añadidas: «Not to be
   sold separately» o «Bundle copy» (copias de packs con consola), demos o regalos anunciados en una
@@ -310,16 +330,22 @@ Reglas:
 - Compara cada imagen con cómo es la caja de esa plataforma y edición (abajo): una portada de
   Platinum lleva su banda plateada; un lomo de Switch es rojo entero; si no cuadra, no es esa edición.
 
+${SCAN_RULES}
+
 ${boxGuide()}`
+
+const FLAT_SCAN =
+  'Escaneo plano del papel, de borde a borde: sin plástico, fondo, precinto, reflejos ni perspectiva.'
 
 const face = {
   anyOf: [
     {
       type: 'object',
       additionalProperties: false,
-      required: ['file', 'region', 'lang', 'exactEdition', 'artFrom', 'artTo'],
+      required: ['file', 'region', 'lang', 'exactEdition', 'flatScan', 'artFrom', 'artTo'],
       properties: {
         file: { type: 'string' },
+        flatScan: { type: 'boolean', description: FLAT_SCAN },
         region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         exactEdition: { type: 'boolean' },
@@ -355,6 +381,7 @@ const PICK_SCHEMA = {
             'region',
             'lang',
             'exactEdition',
+            'flatScan',
             'spineFrom',
             'spineTo',
             'backOnLeft',
@@ -364,6 +391,7 @@ const PICK_SCHEMA = {
             region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
             lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
             exactEdition: { type: 'boolean' },
+            flatScan: { type: 'boolean', description: FLAT_SCAN },
             spineFrom: { type: 'number' },
             spineTo: { type: 'number' },
             backOnLeft: { type: 'boolean' },
@@ -382,6 +410,7 @@ const Face = z
     region: z.string().max(20).nullable(),
     lang: z.string().max(8).nullish(),
     exactEdition: z.boolean().default(true),
+    flatScan: z.boolean().default(true),
     artFrom: z.number().default(0),
     artTo: z.number().default(1),
   })
@@ -396,6 +425,7 @@ const PickOutput = z.object({
       region: z.string().max(20).nullable(),
       lang: z.string().max(8).nullish(),
       exactEdition: z.boolean().default(true),
+      flatScan: z.boolean().default(true),
       spineFrom: z.number(),
       spineTo: z.number(),
       backOnLeft: z.boolean(),
@@ -815,6 +845,11 @@ export function createCoverFinder(deps: {
         // Un lomo de otra edición, o con el título en otro idioma, no vale: mejor el genérico de la app.
         const strict = (exact: boolean, k: 'front' | 'back' | 'spine', lang?: string | null) =>
           k !== 'spine' || ((!edition || exact) && spineLangOk(region, lang))
+        // Una foto de la caja (plástico, fondo, precinto) nunca se guarda, por buena que sea.
+        const photos = (['front', 'back', 'spine', 'full'] as const).filter(
+          (k) => pick.data[k]?.flatScan === false,
+        )
+        for (const k of photos) pick.data[k] = null
         const full = pick.data.full
         const sheet = full && byName.get(full.file)
         const chosen = (['front', 'back', 'spine'] as const).map((k) => {
@@ -890,7 +925,9 @@ export function createCoverFinder(deps: {
         }
         if (edition && images.front && !frontExact)
           notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
-        if (!images.front && !images.back && !images.spine)
+        if (!images.front && photos.includes('front'))
+          notes.push('Solo había fotos de la caja, no escaneos de la portada: se queda sin ella.')
+        else if (!images.front && !images.back && !images.spine)
           notes.push('Ninguna imagen encontrada era de esta caja.')
         for (const [k, name] of [
           ['front', 'portada'],

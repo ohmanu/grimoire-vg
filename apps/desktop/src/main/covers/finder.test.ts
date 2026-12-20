@@ -302,6 +302,59 @@ describe('buscador de carátulas', () => {
     expect(r.notes).not.toMatch(/borrosa/)
   })
 
+  it('descarta las fotos de la caja (plástico, fondo, precinto) aunque Claude las elija', async () => {
+    const work = mkdtempSync(join(tmpdir(), 'covers-'))
+    const run: Runner = async (o) => {
+      const tools = o.args[o.args.indexOf('--tools') + 1]!
+      const out = tools.includes('WebSearch')
+        ? {
+            candidates: [
+              {
+                url: 'https://shop.example/box.jpg',
+                kind: 'front',
+                page: '',
+                region: 'eu',
+                note: '',
+              },
+              {
+                url: 'https://scan.example/back.jpg',
+                kind: 'back',
+                page: '',
+                region: 'eu',
+                note: '',
+              },
+            ],
+            notes: '',
+          }
+        : {
+            front: { file: 'c1.jpg', region: 'eu', exactEdition: true, flatScan: false },
+            back: { file: 'c2.jpg', region: 'eu', exactEdition: true, flatScan: true },
+            spine: null,
+            full: null,
+            notes: '',
+          }
+      return { code: 0, lines: [result(out)], stderr: '' }
+    }
+    const finder = createCoverFinder({
+      run,
+      workDir: work,
+      fetch: async (url) => image([String(url).includes('box') ? 1 : 2]),
+      temp: { save: async () => `${'c'.repeat(24)}.jpg` } as unknown as TempStore,
+      images: { size: () => ({ width: 1000, height: 1300 }), crop: () => new Uint8Array([9]) },
+      resolve: publicDns,
+    })
+    const r = await finder.find({
+      jobId: 'cov-test4',
+      title: 'Bloodborne',
+      platform: 'ps4',
+      region: 'PAL',
+      edition: null,
+    })
+    expect(r.images.front).toBeNull()
+    expect(r.images.back).toBeTruthy()
+    expect(r.notes).toMatch(/fotos de la caja/)
+  })
+
   it('sin imágenes descargables no pregunta a Claude por segunda vez', async () => {
     const work = mkdtempSync(join(tmpdir(), 'covers-'))
     let runs = 0

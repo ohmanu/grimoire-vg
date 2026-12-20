@@ -59,6 +59,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - PS1: la caja normal mide 17 mm; el papel del lomo, 15 × 123 mm, con plástico transparente a los
   lados, arriba y abajo. El lomo doble por defecto lleva la etiqueta blanca sin texto.
 - PS2 Platinum: la banda plateada del lomo por defecto tiene la altura de la negra de la PS2 normal.
+- El buscador de carátulas solo acepta escaneos planos de la carátula: descarta las fotos de la caja
+  (con el plástico, un fondo, el precinto o en perspectiva) aunque sean grandes.
 - La cabecera de la colección ya no lleva el título «El grimorio»: queda solo el resumen y gana
   espacio.
 
