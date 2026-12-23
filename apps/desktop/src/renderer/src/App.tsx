@@ -12,6 +12,7 @@ import { Sidebar } from './components/Sidebar'
 import { ShelfView } from './components/ShelfView'
 import { Showcase } from './components/Showcase'
 import { SigilManager } from './components/SigilManager'
+import { goToNeighbour } from './components/selection'
 import { TopBar } from './components/TopBar'
 import { WallPanel } from './components/WallPanel'
 import { ScribePanel } from './components/ScribePanel'
@@ -42,6 +43,8 @@ export function App() {
   const sigils = useSigils().data ?? []
   const stats = useStats().data
   const list = useMemo(() => items.data ?? [], [items.data])
+
+  const order = useMemo(() => list.map((i) => i.id), [list])
 
   useEffect(() => listenScribeProgress(), [])
   useEffect(() => listenCoverProgress(), [])
@@ -88,6 +91,25 @@ export function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // ← → pasan de ficha; con la caja 3D fuera la giran, y pasan de ejemplar con Mayús.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      // Editando la ficha las flechas no hacen nada: solo pasa la de lectura.
+      if (document.querySelector('dialog[open], .panel-form')) return
+      const { showcase, panel } = useUi.getState()
+      if (showcase && !e.shiftKey) return
+      const id = showcase?.id ?? (panel.mode === 'item' ? panel.id : null)
+      if (id == null) return
+      e.preventDefault()
+      goToNeighbour(order, id, e.key === 'ArrowLeft' ? -1 : 1)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [order])
 
   const filtered = activeFilterCount(filters) > 0
   const empty = stats?.items === 0
@@ -201,8 +223,8 @@ export function App() {
           <GridView items={list} sigils={sigils} />
         )}
       </main>
-      <Showcase items={list} />
-      <ItemPanel />
+      <Showcase items={list} order={order} />
+      <ItemPanel order={order} />
       <WallPanel />
       <ScribePanel />
       <OraclePanel />

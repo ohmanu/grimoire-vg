@@ -38,6 +38,7 @@ export function SettingsDialog() {
           <h3 className="settings-section">Apariencia</h3>
           <ThemeSwitch />
           <PlainSpinesSwitch />
+          <PlatformBreakSwitch />
           <h3 className="settings-section">Colección</h3>
           <LibraryBackup />
           <h3 className="settings-section">Conexiones</h3>
@@ -249,6 +250,27 @@ function PlainSpinesSwitch() {
         <span>Lomos por defecto en la estantería</span>
       </label>
       <span className="hint">La caja 3D sigue mostrando el lomo original</span>
+    </div>
+  )
+}
+
+/** Con el orden por plataforma, la primera caja de cada plataforma empieza balda. */
+function PlatformBreakSwitch() {
+  const on = useUi((s) => s.platformBreak)
+  const setOn = useUi((s) => s.setPlatformBreak)
+  return (
+    <div className="conn theme-row">
+      <label className="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={on}
+          onChange={(e) => setOn(e.target.checked)}
+        />
+        <span className="switch-track" aria-hidden="true" />
+        <span>Cada plataforma empieza balda</span>
+      </label>
+      <span className="hint">En la estantería, con el orden por plataforma</span>
     </div>
   )
 }

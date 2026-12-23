@@ -4,6 +4,7 @@ import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { CoverArt } from './Cover'
 import { SpineArt, spinePad } from './SpineArt'
+import { goToNeighbour, neighbour } from './selection'
 import { useItem } from '../queries'
 import {
   SPINE_ANGLE,
@@ -33,7 +34,7 @@ const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
 
 /** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
-export function Showcase({ items }: { items: ItemSummary[] }) {
+export function Showcase({ items, order }: { items: ItemSummary[]; order: readonly number[] }) {
   const sc = useUi((s) => s.showcase)
   const endShowcase = useUi((s) => s.endShowcase)
   // Si el ejemplar deja de verse (filtros, borrado) mientras la caja está fuera, se usa la última copia.
@@ -47,7 +48,7 @@ export function Showcase({ items }: { items: ItemSummary[] }) {
   }, [sc, item, endShowcase])
 
   if (!sc || !item) return null
-  return <Stage key={sc.id} sc={sc} item={item} />
+  return <Stage key={sc.id} sc={sc} item={item} order={order} />
 }
 
 /** Zona libre: toda la ventana bajo la barra superior, salvo la ficha. */
@@ -73,7 +74,15 @@ function sourceRect(id: number, origin: Origin): Rect | null {
 
 const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
+function Stage({
+  sc,
+  item,
+  order,
+}: {
+  sc: ShowcaseState
+  item: ItemSummary
+  order: readonly number[]
+}) {
   const endShowcase = useUi((s) => s.endShowcase)
   const closeShowcase = useUi((s) => s.closeShowcase)
   const back = useItem(sc.id).data?.media.find((m) => m.kind === 'back')?.file ?? null
@@ -271,13 +280,15 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
       if (document.querySelector('dialog[open]')) return
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      // Con Mayús pasan de ejemplar (lo hace App).
+      if (!e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault()
         live.current.turn(e.key === 'ArrowLeft' ? -1 : 1)
       }
     }
     window.addEventListener('keydown', onKey)
     const unsub = useUi.subscribe((s, prev) => {
+      if (s.showcase?.id !== sc.id) return
       const ok = s.panel.mode === 'closed' || (s.panel.mode === 'item' && s.panel.id === sc.id)
       if (!ok) s.closeShowcase()
       else if (s.panel !== prev.panel) requestAnimationFrame(() => setArea(freeArea()))
@@ -315,6 +326,22 @@ function Stage({ sc, item }: { sc: ShowcaseState; item: ItemSummary }) {
           </span>
         </div>
         <div className="row">
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={neighbour(order, item.id, -1) == null}
+            onClick={() => goToNeighbour(order, item.id, -1)}
+          >
+            ‹ Anterior
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={neighbour(order, item.id, 1) == null}
+            onClick={() => goToNeighbour(order, item.id, 1)}
+          >
+            Siguiente ›
+          </button>
           {!detail && (
             <button
               type="button"
@@ -397,6 +424,9 @@ const Prism = memo(function Prism({
   const side = pad.x + pad.y > 0
   const C = capMm ? Math.min(H / 3, capMm * k) : 0
   const plastic = casePlastic(item.platform, item.caseColor)
+  // El canto de detrás, la tapa y la base son plástico; el transparente se pinta sobre un gris claro
+  // para que no se vea el fondo a través de la caja.
+  const shell = `linear-gradient(${plastic}, ${plastic}), #b4b9bf`
   const below = (color: string) =>
     C ? `linear-gradient(to bottom, transparent ${C}px, ${color} ${C}px)` : color
   const capY = `translateY(${(C - H) / 2}px)`
@@ -446,7 +476,10 @@ const Prism = memo(function Prism({
         H,
         at.edge,
         null,
-        C ? `linear-gradient(to bottom, ${plastic} ${C}px, ${edge} ${C}px)` : edge,
+        C
+          ? `linear-gradient(to bottom, ${plastic} ${C}px, transparent ${C}px), linear-gradient(to bottom, transparent ${C}px, ${plastic} ${C}px), linear-gradient(to bottom, transparent ${C}px, #b4b9bf ${C}px)`
+          : shell,
+        'sc-shell',
       )}
       {face(
         'top',
@@ -454,10 +487,10 @@ const Prism = memo(function Prism({
         D,
         `rotateX(90deg) translateZ(${H / 2}px)`,
         null,
-        C ? plastic : edge,
-        C ? 'sc-plastic' : '',
+        C ? plastic : shell,
+        C ? 'sc-plastic' : 'sc-shell',
       )}
-      {face('bottom', W, D, `rotateX(-90deg) translateZ(${H / 2}px)`, null, edge)}
+      {face('bottom', W, D, `rotateX(-90deg) translateZ(${H / 2}px)`, null, shell, 'sc-shell')}
       {C > 0 && (
         <>
           {sides.map(([key, w]) =>

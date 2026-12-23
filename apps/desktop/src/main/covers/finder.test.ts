@@ -11,6 +11,7 @@ import {
   isDoubleJewelFront,
   isPrivateAddress,
   isPublicHttps,
+  faceRegionOk,
   spineLangOk,
   splitCover,
   trimFace,
@@ -428,6 +429,37 @@ describe('ficha que trae Claude', () => {
       ],
     })
     expect(cleanDetails(undefined, [])).toBeNull()
+  })
+})
+
+describe('región de una cara', () => {
+  const face = (
+    rating: 'PEGI' | 'USK' | 'ESRB' | 'ACB' | 'none',
+    lang: string | null,
+    r = 'eu',
+  ) => ({
+    rating,
+    lang,
+    region: r,
+  })
+  it('en PAL vale la española o la inglesa, y nunca la de otro país', () => {
+    expect(faceRegionOk('PAL', 'front', face('PEGI', 'es', 'es'))).toBe(true)
+    expect(faceRegionOk('PAL', 'back', face('PEGI', 'en', 'uk'))).toBe(true)
+    expect(faceRegionOk('PAL', 'front', face('PEGI', null))).toBe(true)
+    // La alemana (Metal Gear Solid V, Dead Space), por el sello, por el idioma o por el país.
+    expect(faceRegionOk('PAL', 'front', face('USK', 'en'))).toBe(false)
+    expect(faceRegionOk('PAL', 'back', face('PEGI', 'de'))).toBe(false)
+    expect(faceRegionOk('PAL', 'front', face('PEGI', 'en', 'de'))).toBe(false)
+    // La australiana, también PAL (Dark Souls III), y la rusa (Dark Souls Remastered).
+    expect(faceRegionOk('PAL', 'front', face('ACB', 'en', 'au'))).toBe(false)
+    expect(faceRegionOk(null, 'front', face('none', 'ru', 'ru'))).toBe(false)
+  })
+  it('la norteamericana, solo la portada', () => {
+    expect(faceRegionOk('PAL', 'front', face('ESRB', 'en', 'us'))).toBe(true)
+    expect(faceRegionOk('PAL', 'back', face('ESRB', 'en', 'us'))).toBe(false)
+    // El lomo con dibujos de Splatoon 2.
+    expect(faceRegionOk('PAL', 'spine', face('none', 'en', 'us'))).toBe(false)
+    expect(faceRegionOk('NTSC-U', 'back', face('ESRB', 'en', 'us'))).toBe(true)
   })
 })
 

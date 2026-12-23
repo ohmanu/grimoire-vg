@@ -52,6 +52,28 @@ export function showBox(id: number): void {
   useUi.getState().openShowcase(id, rect ? origin : null, rect)
 }
 
+/** El ejemplar que va antes (-1) o después (1) en el orden visible, o null si no hay. */
+export function neighbour(order: readonly number[], id: number, dir: -1 | 1): number | null {
+  const i = order.indexOf(id)
+  return i < 0 ? null : (order[i + dir] ?? null)
+}
+
+/** Pasa al ejemplar anterior o al siguiente: cambia la ficha, la caja 3D o las dos, lo que esté abierto. */
+export function goToNeighbour(order: readonly number[], id: number, dir: -1 | 1): void {
+  const next = neighbour(order, id, dir)
+  if (next == null) return
+  const { showcase, panel } = useUi.getState()
+  const el = document.querySelector<HTMLElement>(`[data-box="${next}"]`)
+  el?.scrollIntoView({ block: 'nearest' })
+  const box = () => {
+    // Sin punto de salida: aparece en el centro, pero al guardarla vuelve a su sitio.
+    const origin = el?.classList.contains('spine') ? 'spine' : 'front'
+    if (showcase && !showcase.closing) useUi.getState().openShowcase(next, origin)
+  }
+  if (panel.mode === 'item') requestPanel({ mode: 'item', id: next }, box)
+  else box()
+}
+
 export function toggleSelected(id: number): void {
   const { selection, setSelection } = useUi.getState()
   anchor = id

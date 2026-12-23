@@ -18,6 +18,7 @@ import {
   type PlatformId,
   type ScribeUsage,
 } from '@grimoire/core'
+import { findPaper, type FrameColor, type Pixels } from './frame'
 import type { Fetch, TempStore } from '../metadata/http'
 import { addUsage, askClaude, type Runner } from '../scribe/claude-code'
 
@@ -51,6 +52,17 @@ const RESOLUTION_RULES = `Resolución (importa mucho: las carátulas se ven gran
 
 // ─── Paso 1: buscar ──────────────────────────────────────────────────────────
 
+/** Qué ediciones valen para la región pedida; va en la búsqueda y en la elección, y la app lo comprueba. */
+const REGION_RULES = `- PAL es la edición europea que se vendió en ESPAÑA. Orden: 1) la española (PEGI, textos en español);
+  2) la del Reino Unido o la europea en inglés, con PEGI (o el sello BBFC/ELSPA en las antiguas). NUNCA la
+  alemana (rombo USK, textos en alemán), ni la australiana (ACB: «MA 15+», «Not suitable for people under
+  15»), la rusa, la japonesa, la italiana, la francesa, la holandesa, la polaca o cualquier otra con los
+  textos en un idioma que no sea español o inglés. La app descarta todas esas aunque las elijas: mejor
+  dejar la cara vacía. Las webs de carátulas mezclan países bajo «Europe»: mira cada imagen.
+- La norteamericana (ESRB) solo vale de último recurso y solo para la portada; dilo en la nota.
+- El lomo PAL de Switch es rojo entero con el título en blanco: el de Splatoon 2 con dibujos es el
+  norteamericano.`
+
 /** Lo que distingue un escaneo de una foto de producto; va en la búsqueda y en la elección. */
 const SCAN_RULES = `Solo escaneos planos del papel de la carátula (esto importa más que nada):
 - Vale: el papel impreso de la carátula, escaneado o recortado de frente, de borde a borde: lo primero
@@ -63,7 +75,10 @@ const SCAN_RULES = `Solo escaneos planos del papel de la carátula (esto importa
   MediaMarkt, Fnac…) y de las editoras («packshots» 3D): no las des. De una tienda solo vale la imagen
   plana de la carátula, de borde a borde.
 - Busca primero en las webs de carátulas (thecoverproject, LaunchBox, GameTDB, MobyGames, covers.box,
-  psxdatacenter).`
+  psxdatacenter).
+- La app quita sola el marco de plástico azul (PlayStation) o rojo (Switch 2) y el fondo blanco de una foto
+  tomada justo de frente. Si no hay escaneo plano, da esa foto como último recurso, solo si está
+  recta, nítida y sin precinto, brillos ni etiquetas.`
 
 const SEARCH_SYSTEM = `Buscas carátulas para Grimoire.vg, un catálogo de colecciones de videojuegos físicos.
 Te dan un juego, su plataforma, su región y quizá su edición. Encuentra en internet imágenes ESCANEADAS
@@ -73,7 +88,8 @@ completa desplegada, contraportada + lomo + portada en una sola imagen (full).
 Cómo trabajar:
 - Usa WebSearch y WebFetch. Sitios que suelen tener escaneos: gamesdb.launchbox-app.com (imágenes en
   images.launchbox-app.com, por región), art.gametdb.com (Nintendo y PS3, carpeta coverfullHQ),
-  thecoverproject.net, psxdatacenter.com, covers.vgcollect.com, mobygames.com, covers.box.
+  thecoverproject.net, psxdatacenter.com, covers.vgcollect.com, mobygames.com, covers.box, archive.org
+  (escaneos completos a 1200 ppp: busca «<título> PAL», «<título> Spain», o el código del disco).
 - Al leer una página con WebFetch, pide expresamente las URL completas de las imágenes de la caja.
 - Devuelve URL DIRECTAS de archivos de imagen (jpg, png o webp), no páginas.
 - Lo que vale: escaneos planos de la carátula real, con la banda y los logotipos de la plataforma
@@ -82,10 +98,7 @@ Cómo trabajar:
   hechas por fans.
 - La región manda: PAL → sellos PEGI y textos europeos; NTSC-U → ESRB; NTSC-J → CERO. Si no encuentras
   la región exacta, da la más cercana y dilo en "note".
-- PAL: busca PRIMERO la edición española (textos en español, PEGI, «Distribuido en España»; en Todocolección,
-  Wallapop o webs españolas), luego la de Reino Unido o la europea en inglés. NUNCA des imágenes con los
-  textos o el título en otro idioma (ruso, griego, polaco, checo, alemán, francés…) si hay en español o
-  inglés: los lomos de esas ediciones llevan el título traducido y no valen.
+${REGION_RULES}
 - Carátulas limpias: busca la de la venta normal, sin pegatinas añadidas. Evita las de packs y
   consolas («Not to be sold separately», «Bundle copy», «Solo con la consola»), las de demo o
   promoción, las de alquiler y las que llevan etiquetas de tienda, precios o pegatinas de regalo
@@ -314,9 +327,7 @@ Reglas:
   no se usará, así que no lo elijas si hay uno de la edición buena.
 - Edición pedida: prefiere siempre sus imágenes. Si no hay portada o contraportada de esa edición, elige
   la de la edición normal (con "exactEdition": false) antes que dejar la cara vacía.
-- Región pedida: lo mismo. Si no hay portada o contraportada de esa región, elige la de otra región
-  (p. ej. la norteamericana en vez de la PAL) antes que dejar la cara vacía, y dilo en la nota. Solo
-  se deja vacía si la imagen es de otro juego, otra plataforma o no es un escaneo de la caja.
+${REGION_RULES}
 - Resolución: junto a cada imagen va su tamaño en píxeles. Entre imágenes válidas de la misma cara y
   edición, elige SIEMPRE la más grande. Si la portada suelta es mucho más pequeña que la carátula
   completa (full), deja la portada en null y da la completa: la app recortará la portada de ella.
@@ -324,9 +335,10 @@ Reglas:
 - "lang": el idioma de los textos impresos en esa imagen (en el lomo, el del título), en código de dos
   letras (es, en, fr, de, it, ru, el, pl…); null si no lleva texto. Un título solo con el logotipo del
   juego en inglés cuenta como en.
-- PAL: entre imágenes válidas, prefiere este orden: en español (España), en inglés (Reino Unido o
-  europea), y solo si no hay otra, en otro idioma. Un lomo con el título en otro idioma (ruso, griego,
-  alemán…) NO vale: déjalo en null y la app pondrá uno genérico.
+- "rating": el sello de edad que se VE en esa imagen (PEGI, USK, ESRB…). Si lleva dos (PEGI y el rombo
+  de la USK), pon USK: es la edición alemana. "none" si no se ve ninguno (lo normal en un lomo).
+- Antes de elegir una cara, lee sus textos: "lang" es el idioma en que están escritos; si hay varios y
+  uno es el español, "es". No supongas el inglés porque lo sea el título.
 - Compara cada imagen con cómo es la caja de esa plataforma y edición (abajo): una portada de
   Platinum lleva su banda plateada; un lomo de Switch es rojo entero; si no cuadra, no es esa edición.
 
@@ -334,6 +346,21 @@ ${SCAN_RULES}
 
 ${boxGuide()}`
 
+/** Sellos de edad: dicen de qué país es la caja. */
+const RATINGS = [
+  'PEGI',
+  'BBFC',
+  'ELSPA',
+  'ADESE',
+  'USK',
+  'ESRB',
+  'CERO',
+  'ACB',
+  'RARS',
+  'other',
+  'none',
+] as const
+type Rating = (typeof RATINGS)[number]
 const FLAT_SCAN =
   'Escaneo plano del papel, de borde a borde: sin plástico, fondo, precinto, reflejos ni perspectiva.'
 
@@ -342,10 +369,20 @@ const face = {
     {
       type: 'object',
       additionalProperties: false,
-      required: ['file', 'region', 'lang', 'exactEdition', 'flatScan', 'artFrom', 'artTo'],
+      required: [
+        'file',
+        'region',
+        'lang',
+        'exactEdition',
+        'flatScan',
+        'rating',
+        'artFrom',
+        'artTo',
+      ],
       properties: {
         file: { type: 'string' },
         flatScan: { type: 'boolean', description: FLAT_SCAN },
+        rating: { type: 'string', enum: [...RATINGS] },
         region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         exactEdition: { type: 'boolean' },
@@ -382,6 +419,7 @@ const PICK_SCHEMA = {
             'lang',
             'exactEdition',
             'flatScan',
+            'rating',
             'spineFrom',
             'spineTo',
             'backOnLeft',
@@ -392,6 +430,7 @@ const PICK_SCHEMA = {
             lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
             exactEdition: { type: 'boolean' },
             flatScan: { type: 'boolean', description: FLAT_SCAN },
+            rating: { type: 'string', enum: [...RATINGS] },
             spineFrom: { type: 'number' },
             spineTo: { type: 'number' },
             backOnLeft: { type: 'boolean' },
@@ -411,6 +450,7 @@ const Face = z
     lang: z.string().max(8).nullish(),
     exactEdition: z.boolean().default(true),
     flatScan: z.boolean().default(true),
+    rating: z.enum(RATINGS).catch('none').default('none'),
     artFrom: z.number().default(0),
     artTo: z.number().default(1),
   })
@@ -426,6 +466,7 @@ const PickOutput = z.object({
       lang: z.string().max(8).nullish(),
       exactEdition: z.boolean().default(true),
       flatScan: z.boolean().default(true),
+      rating: z.enum(RATINGS).catch('none').default('none'),
       spineFrom: z.number(),
       spineTo: z.number(),
       backOnLeft: z.boolean(),
@@ -546,6 +587,8 @@ export interface ImageTool {
   crop(bytes: Uint8Array, rect: Rect): Uint8Array
   /** Pasa a PNG lo que size/crop no entienden (WebP…); null si tampoco así se puede. */
   decode?(bytes: Uint8Array): Promise<Uint8Array | null>
+  /** Los píxeles, para buscar el plástico de la caja alrededor de la carátula. */
+  pixels?(bytes: Uint8Array): Pixels | null
 }
 
 /**
@@ -594,6 +637,41 @@ export function spineLangOk(
   if (region === 'NTSC-J') return l === 'ja' || l === 'en'
   if (region && region !== 'PAL' && region !== 'region-free') return true
   return l === 'es' || l === 'en'
+}
+
+const PAL_RATINGS: readonly Rating[] = ['PEGI', 'BBFC', 'ELSPA', 'ADESE', 'none']
+
+/** Países cuya caja no es la que se vendió en España, aunque sea PAL. */
+const NOT_SPAIN = /^(de|at|ch|au|nz|ru|jp|kr|cn|tw|hk|br|it|fr|nl|pl)\b/
+const AMERICA = /^(us|usa|ca|na|ntsc-u)\b/
+
+/**
+ * ¿Es esta cara de la región pedida? En PAL (o sin región), la que se vendió en España: sello europeo y
+ * textos en español o en inglés. De último recurso, la portada norteamericana (el resto de caras, no).
+ */
+export function faceRegionOk(
+  region: string | null | undefined,
+  kind: 'front' | 'back' | 'spine',
+  seen: { rating: Rating; lang?: string | null | undefined; region?: string | null | undefined },
+): boolean {
+  const { rating } = seen
+  const from = seen.region?.trim().toLowerCase() ?? ''
+  const l = seen.lang?.trim().toLowerCase().slice(0, 2)
+  if (region === 'NTSC-U') return rating === 'ESRB' || rating === 'none'
+  if (region === 'NTSC-J') return rating === 'CERO' || rating === 'none'
+  if (region && region !== 'PAL' && region !== 'region-free') return true
+  if (l && l !== 'es' && l !== 'en') return false
+  if (NOT_SPAIN.test(from)) return false
+  if (rating === 'ESRB' || AMERICA.test(from)) return kind === 'front' && rating !== 'USK'
+  return PAL_RATINGS.includes(rating)
+}
+
+/** Plástico que se puede recortar por color, y si la carátula lleva arriba una banda igual. */
+const FRAMES: Partial<Record<PlatformId, { color: FrameColor; topBand: boolean }>> = {
+  ps2: { color: 'blue', topBand: false },
+  ps4: { color: 'blue', topBand: true },
+  ps5: { color: 'blue', topBand: false },
+  switch2: { color: 'red', topBand: true },
 }
 
 /** Portada de caja de CD doble: unos 142 × 125 mm frente a los 123 × 120 de la normal. */
@@ -732,6 +810,12 @@ export function createCoverFinder(deps: {
                 const png = await deps.images.decode(img.bytes)
                 img = png && { bytes: png, ext: 'png' }
               }
+              // La foto de la caja entera se queda en la carátula: fuera el plástico y el fondo.
+              const frame = FRAMES[platform]
+              const pixels =
+                img && frame && c.kind !== 'spine' ? deps.images.pixels?.(img.bytes) : null
+              const paper = pixels && frame && findPaper(pixels, frame.color, frame.topBand)
+              if (img && paper) img = { bytes: deps.images.crop(img.bytes, paper), ext: 'jpg' }
               const size = img && deps.images.size(img.bytes)
               if (size) tried.push(`- ${c.kind} · ${size.width}×${size.height} px · ${c.url}`)
               if (!img || !size || Math.max(size.width, size.height) < MIN_EDGE) {
@@ -842,6 +926,17 @@ export function createCoverFinder(deps: {
             source: 'web',
             region: reg?.toLowerCase().slice(0, 12) ?? null,
           }) satisfies MetaImage
+        // La portada o contraportada de otro país (la alemana, la australiana…) nunca se guarda.
+        const foreign: ('front' | 'back' | 'spine')[] = []
+        for (const k of ['front', 'back', 'spine'] as const) {
+          const p = pick.data[k]
+          if (p && !faceRegionOk(region, k, p)) {
+            pick.data[k] = null
+            foreign.push(k)
+          }
+        }
+        const sheetPick = pick.data.full
+        if (sheetPick && !faceRegionOk(region, 'back', sheetPick)) pick.data.full = null
         // Un lomo de otra edición, o con el título en otro idioma, no vale: mejor el genérico de la app.
         const strict = (exact: boolean, k: 'front' | 'back' | 'spine', lang?: string | null) =>
           k !== 'spine' || ((!edition || exact) && spineLangOk(region, lang))
@@ -927,6 +1022,8 @@ export function createCoverFinder(deps: {
           notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
         if (!images.front && photos.includes('front'))
           notes.push('Solo había fotos de la caja, no escaneos de la portada: se queda sin ella.')
+        else if (foreign.some((k) => !images[k]))
+          notes.push('Lo que había era de la edición de otro país: esa cara se queda vacía.')
         else if (!images.front && !images.back && !images.spine)
           notes.push('Ninguna imagen encontrada era de esta caja.')
         for (const [k, name] of [

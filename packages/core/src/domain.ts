@@ -46,12 +46,27 @@ export function formatRegistry(n: number): string {
   return `GRM-${String(n).padStart(4, '0')}`
 }
 
-/** Título para ordenar: sin artículos iniciales y en minúsculas. */
+const ROMAN = { i: 1, v: 5, x: 10 } as const
+/** Número romano de una sola palabra (I a XXXIX), o null si no lo es. */
+function romanNumber(word: string): number | null {
+  if (!/^(?=[ivx])x{0,3}(ix|iv|v?i{0,3})$/.test(word)) return null
+  const v = [...word].map((c) => ROMAN[c as keyof typeof ROMAN])
+  return v.reduce((sum, n, i) => sum + (n < (v[i + 1] ?? 0) ? -n : n), 0)
+}
+
+/**
+ * Título para ordenar: sin artículos iniciales, en minúsculas y con los números (también los romanos)
+ * rellenos con ceros, para que las sagas salgan en su orden: 2 antes que 10, y IX antes que X. El
+ * subtítulo va delante de los números: «Dark Souls: Remastered» es el primero, antes de «Dark Souls II».
+ */
 export function sortTitle(title: string): string {
   return title
     .trim()
     .replace(/^(the|a|an|el|la|los|las)\s+/i, '')
     .toLocaleLowerCase('es')
+    .replace(/\s*:\s*|\s+[-–—]\s+/g, ' ! ')
+    .replace(/(?<=[\s-])[ivx]+(?![\p{L}\p{N}'’])/gu, (w) => String(romanNumber(w) ?? w))
+    .replace(/\d+/g, (n) => n.padStart(5, '0'))
 }
 
 const Id = z.number().int().positive()

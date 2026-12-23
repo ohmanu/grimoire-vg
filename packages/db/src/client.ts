@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3'
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
+import { sortTitle } from '@grimoire/core'
 import * as schema from './schema'
 
 export type GrimoireDb = BetterSQLite3Database<typeof schema> & { $client: Database.Database }
@@ -50,6 +51,21 @@ export function migrate(sqlite: Database.Database): string[] {
   return applied
 }
 
+/** Rehace los títulos para ordenar que se guardaron con una regla anterior. */
+export function refreshSortTitles(sqlite: Database.Database): number {
+  const rows = sqlite.prepare('SELECT id, title, sort_title AS sort FROM games').all() as {
+    id: number
+    title: string
+    sort: string
+  }[]
+  const stale = rows.filter((r) => sortTitle(r.title) !== r.sort)
+  const set = sqlite.prepare('UPDATE games SET sort_title = ? WHERE id = ?')
+  sqlite.transaction(() => {
+    for (const r of stale) set.run(sortTitle(r.title), r.id)
+  })()
+  return stale.length
+}
+
 export interface OpenOptions {
   /** Ruta del archivo .db, o ':memory:' para tests. */
   file: string
@@ -62,6 +78,9 @@ export function openDatabase({ file, readonly = false }: OpenOptions): GrimoireD
   sqlite.pragma('synchronous = NORMAL')
   sqlite.pragma('foreign_keys = ON')
   sqlite.pragma('busy_timeout = 5000')
-  if (!readonly) migrate(sqlite)
+  if (!readonly) {
+    migrate(sqlite)
+    refreshSortTitles(sqlite)
+  }
   return drizzle(sqlite, { schema }) as GrimoireDb
 }

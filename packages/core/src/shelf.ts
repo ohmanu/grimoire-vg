@@ -103,6 +103,8 @@ export interface ShelfBox {
   heightMm: number
   /** Ancho de la portada: lo que ocupa hacia el fondo. */
   depthMm: number
+  /** Si cambia respecto a la caja anterior (otra plataforma), esta empieza balda. */
+  group?: string
 }
 
 export interface Placement {
@@ -191,7 +193,7 @@ export function manualShelfPositions(c: WallConfig): number[] {
  * Coloca las cajas en la pared respetando el orden recibido (ya filtrado y ordenado).
  * Si la siguiente caja no cabe a lo ancho, se deja el hueco y se pasa a la siguiente balda;
  * si no cabe a lo alto, también: nunca se rellena un hueco anterior. Si se acaban las baldas,
- * se añade otra fila de módulos. Función pura, O(n).
+ * se añade otra fila de módulos. Una caja de otro grupo (`group`) empieza siempre balda. Función pura, O(n).
  *
  * Con altura automática cada módulo lleva las baldas que necesita: cada una se cuelga en el
  * travesaño más alto que deja pasar su caja más alta, y se añaden baldas mientras quepa la caja
@@ -293,10 +295,13 @@ export function layoutShelves(
 
     let x = c.insetMm
     let tallest = 0
+    let group: string | undefined
     while (i < boxes.length) {
       skipOverflow()
       const box = boxes[i]
       if (!box || box.heightMm > clear || x + box.spineMm > end) break
+      if (slot.boxes > 0 && box.group !== group) break
+      group = box.group
       placements.push({
         id: box.id,
         row,

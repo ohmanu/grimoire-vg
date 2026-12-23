@@ -220,6 +220,10 @@ if (!app.requestSingleInstanceLock()) {
         crop: (b, r) =>
           new Uint8Array(nativeImage.createFromBuffer(Buffer.from(b)).crop(r).toJPEG(92)),
         decode: decodeImage,
+        pixels: (b) => {
+          const img = nativeImage.createFromBuffer(Buffer.from(b))
+          return img.isEmpty() ? null : { data: img.toBitmap(), ...img.getSize() }
+        },
       },
       sigils: () => listSigils(library).map((x) => x.name),
     })

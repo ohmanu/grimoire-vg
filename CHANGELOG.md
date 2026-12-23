@@ -63,6 +63,15 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   (con el plástico, un fondo, el precinto o en perspectiva) aunque sean grandes.
 - La cabecera de la colección ya no lleva el título «El grimorio»: queda solo el resumen y gana
   espacio.
+- Las sagas se ordenan por su número, también en romanos: Final Fantasy VII, VIII, IX y X.
+- **Configuración › Apariencia › Cada plataforma empieza balda**: con el orden por plataforma, salta de
+  balda al cambiar de una a otra.
+- **Anterior** y **Siguiente** en la ficha y en la caja 3D, también con las flechas del teclado (con
+  Mayús si la caja está fuera).
+- En la caja 3D, el canto, la tapa y la base son del plástico de cada caja.
+- El buscador de carátulas comprueba el país: en PAL solo guarda la española o la inglesa, nunca la
+  alemana, la australiana, la rusa ni otras. La norteamericana, solo la portada y de último recurso.
+- Si solo hay una foto de la caja tomada de frente, el buscador recorta el plástico y el fondo.
 
 **Notas**
 

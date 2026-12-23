@@ -58,6 +58,40 @@ describe('dominio', () => {
     expect(sortTitle('ICO')).toBe('ico')
   })
 
+  it('las sagas se ordenan por su número, también en romanos', () => {
+    const sagas = [
+      [
+        'Dark Souls',
+        'Dark Souls: Remastered',
+        'Dark Souls II: Scholar of the First Sin',
+        'Dark Souls III',
+      ],
+      [
+        'Final Fantasy I-VI Collection',
+        'Final Fantasy VII',
+        'Final Fantasy VIII',
+        'Final Fantasy IX',
+        'Final Fantasy X',
+      ],
+      [
+        'Metal Gear Solid',
+        'Metal Gear Solid 2: Substance',
+        'Metal Gear Solid 4',
+        'Metal Gear Solid V',
+      ],
+      ['The Last of Us', 'The Last of Us Part I', 'The Last of Us Part II Remastered'],
+      ['Death Stranding', "Death Stranding: Director's Cut", 'Death Stranding 2: On the Beach'],
+      ['Street Fighter 2', 'Street Fighter 10'],
+    ]
+    for (const saga of sagas) {
+      const sorted = saga.toReversed().sort((a, b) => (sortTitle(a) < sortTitle(b) ? -1 : 1))
+      expect(sorted).toEqual(saga)
+    }
+    // Una palabra que empieza el título o parece romana no se toca.
+    expect(sortTitle('XIII')).toBe('xiii')
+    expect(sortTitle('Mix')).toBe('mix')
+  })
+
   it('ids de plataforma únicos', () => {
     expect(new Set(PLATFORMS.map((p) => p.id)).size).toBe(PLATFORMS.length)
   })

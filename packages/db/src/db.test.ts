@@ -16,6 +16,7 @@ import {
   listSigils,
   migrate,
   openDatabase,
+  refreshSortTitles,
   seedSample,
   statsSummary,
   toFtsQuery,
@@ -76,6 +77,19 @@ describe('colección de ejemplo', () => {
       'Noche',
       'Pendiente',
     ])
+  })
+
+  it('rehace los títulos para ordenar guardados con la regla anterior', () => {
+    db.$client
+      .prepare("UPDATE games SET sort_title = 'viejo' WHERE title = 'Final Fantasy VII'")
+      .run()
+    expect(refreshSortTitles(db.$client)).toBe(1)
+    expect(refreshSortTitles(db.$client)).toBe(0)
+    const sort = db.$client
+      .prepare("SELECT sort_title FROM games WHERE title = 'Final Fantasy VII'")
+      .pluck()
+      .get()
+    expect(sort).toBe('final fantasy 00007')
   })
 
   it('ordena por plataforma y, dentro de cada una, por título', () => {

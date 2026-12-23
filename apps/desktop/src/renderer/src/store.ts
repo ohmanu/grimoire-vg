@@ -73,6 +73,8 @@ interface UiState {
   showGaps: boolean
   /** En la estantería, lomos por defecto en vez de las fotos (la caja 3D sigue con la foto). */
   plainSpines: boolean
+  /** Con el orden por plataforma, cada plataforma empieza balda. */
+  platformBreak: boolean
   /** Módulos que tiene ahora la pared (lo decide la estantería según el ancho). */
   wallModules: number
   filters: Filters
@@ -95,6 +97,7 @@ interface UiState {
   setZoom(pxPerMm: number): void
   setShowGaps(show: boolean): void
   setPlainSpines(plain: boolean): void
+  setPlatformBreak(on: boolean): void
   setFilters(patch: Partial<Filters>): void
   toggleFilter<K extends ListKey>(key: K, value: Filters[K][number]): void
   clearFilters(): void
@@ -155,6 +158,7 @@ export const useUi = create<UiState>()(
       zoom: 0.55,
       showGaps: false,
       plainSpines: false,
+      platformBreak: false,
       wallModules: 1,
       filters: EMPTY_FILTERS,
       panel: { mode: 'closed' },
@@ -173,6 +177,7 @@ export const useUi = create<UiState>()(
       setZoom: (zoom) => set({ zoom }),
       setShowGaps: (showGaps) => set({ showGaps }),
       setPlainSpines: (plainSpines) => set({ plainSpines }),
+      setPlatformBreak: (platformBreak) => set({ platformBreak }),
       setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
       toggleFilter: (key, value) =>
         set((s) => {
@@ -220,6 +225,7 @@ export const useUi = create<UiState>()(
         zoom: s.zoom,
         showGaps: s.showGaps,
         plainSpines: s.plainSpines,
+        platformBreak: s.platformBreak,
         theme: s.theme,
         filters: { ...s.filters, search: '' },
       }),

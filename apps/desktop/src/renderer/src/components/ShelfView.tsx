@@ -40,6 +40,7 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
   const selection = useUi((s) => s.selection)
   const openId = useUi((s) => (s.panel.mode === 'item' ? s.panel.id : null))
   const liftedId = useUi((s) => s.showcase?.id ?? null)
+  const breaks = useUi((s) => s.platformBreak && s.filters.sort === 'platform')
   const wall = useSettings().data?.wall ?? DEFAULT_WALL
 
   const avail = Math.max(200, width - 2 * PAD)
@@ -55,8 +56,9 @@ export function ShelfView({ items }: { items: ItemSummary[] }) {
         spineMm: i.spineMm ?? DEFAULT_SIZE.spineMm,
         heightMm: i.heightMm ?? DEFAULT_SIZE.heightMm,
         depthMm: i.widthMm ?? DEFAULT_SIZE.widthMm,
+        ...(breaks && { group: i.platform }),
       })),
-    [items],
+    [items, breaks],
   )
   const layout = useMemo(() => layoutShelves(boxes, perRow, wall), [boxes, perRow, wall])
   const selected = useMemo(() => new Set(selection), [selection])

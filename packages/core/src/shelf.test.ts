@@ -52,6 +52,24 @@ describe('colocación en la estantería', () => {
     expect(l.gaps).toBe(1)
   })
 
+  it('una caja de otro grupo empieza balda, aunque quede sitio', () => {
+    const boxes = [
+      { ...sw(1), group: 'ps2' },
+      { ...sw(2), group: 'ps2' },
+      { ...sw(3), group: 'ps3' },
+      { ...sw(4), group: 'ps3' },
+    ]
+    const at = (c: WallConfigInput) =>
+      layoutShelves(boxes, 1, cfg(c)).placements.map((p) => [p.id, p.row * 10 + p.shelf])
+    for (const autoHeight of [true, false]) {
+      const rows = new Map(at({ autoHeight }).map(([id, r]) => [id, r]))
+      expect(rows.size).toBe(4)
+      expect(rows.get(1)).toBe(rows.get(2))
+      expect(rows.get(3)).toBe(rows.get(4))
+      expect(rows.get(3)).toBeGreaterThan(rows.get(2)!)
+    }
+  })
+
   it('por filas recorre la misma balda de todos los módulos antes de bajar', () => {
     const l = layoutShelves(many(PER_SHELF * 3), 3)
     const first = (col: number, shelf: number) =>
