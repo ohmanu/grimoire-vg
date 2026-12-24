@@ -31,6 +31,7 @@ export function collectionSnapshot(db: GrimoireDb): {
   count: number
 } {
   const sigils = listSigils(db)
+  // listItems trae el valor; getItem, la ficha.
   const rows = listItems(db, { sort: 'registry' }).flatMap((s) => {
     const d = getItem(db, s.id)
     if (!d) return []
@@ -41,6 +42,7 @@ export function collectionSnapshot(db: GrimoireDb): {
       titulo_original: d.originalTitle,
       plataforma: d.platform,
       region: d.region,
+      market: d.market,
       edicion: d.edition,
       año: d.year,
       fecha_edicion: d.releaseDate,
@@ -59,6 +61,7 @@ export function collectionSnapshot(db: GrimoireDb): {
           ? `${(d.acquiredPriceCents / 100).toFixed(2)} ${d.acquiredCurrency}`
           : null,
       acquiredFrom: d.acquiredFrom,
+      valor_eur: s.value?.cents != null ? s.value.cents / 100 : null,
       codigo_barras: d.barcode,
       notes: d.notes,
       imagenes: d.media.map((m) => m.kind),

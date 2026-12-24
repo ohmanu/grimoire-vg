@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { casePlastic, spineStyle, type ItemSummary } from '@grimoire/core'
+import { casePlastic, market, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { mediaUrl } from '../media'
@@ -324,7 +324,7 @@ function Stage({
           </b>
           <span className="muted">
             {p.name}
-            {item.region ? ` · ${item.region}` : ''}
+            {` · ${market(item.market).name}`}
             {item.year ? ` · ${item.year}` : ''} · {item.registry} · caja de {fmt(box.widthMm)} ×{' '}
             {fmt(box.heightMm)} × {fmt(box.spineMm)} mm
           </span>
@@ -572,7 +572,7 @@ function Front({
           style={{ background: MAKER_COLOR[p.maker] ?? 'var(--grm-tinta)', height: h * 0.08 }}
         >
           {p.short}
-          <span>{item.region ?? ''}</span>
+          <span>{market(item.market).short}</span>
         </span>
         <b style={{ fontSize: Math.max(14, w * 0.09) }}>{item.title}</b>
         <span className="foot">
@@ -621,7 +621,7 @@ function Back({
         <span className="foot">
           <span>
             {p.name}
-            {item.region ? ` · ${item.region}` : ''}
+            {` · ${market(item.market).name}`}
           </span>
           <span>{item.registry}</span>
         </span>

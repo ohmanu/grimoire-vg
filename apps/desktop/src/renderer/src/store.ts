@@ -11,7 +11,7 @@ import type {
 } from '@grimoire/core'
 import type { Origin, Rect } from './showcase-math'
 
-export type View = 'shelf' | 'grid' | 'list'
+export type View = 'shelf' | 'grid' | 'list' | 'value'
 export type Panel =
   | { mode: 'closed' }
   | { mode: 'item'; id: number }

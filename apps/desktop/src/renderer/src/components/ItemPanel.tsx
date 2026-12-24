@@ -18,7 +18,9 @@ import {
   boxFormat as boxFormatById,
   hasPlatinum,
   statusesFor,
-  REGIONS,
+  DEFAULT_MARKET,
+  market,
+  marketFor,
   casePlastic,
   defaultBoxFormat,
   resolveBoxSize,
@@ -26,12 +28,12 @@ import {
   type BoxSize,
   type ItemDetail,
   type ItemInput,
+  type MarketId,
   type MediaKind,
   type MetaGame,
   type PlatformId,
-  type Region,
 } from '@grimoire/core'
-import { COMPLETENESS_LABEL, CONDITION_LABEL, REGION_LABEL, STATUS_LABEL, plural } from '../labels'
+import { COMPLETENESS_LABEL, CONDITION_LABEL, STATUS_LABEL, plural } from '../labels'
 import { mediaUrl, tempUrl } from '../media'
 import {
   importTempImages,
@@ -51,6 +53,8 @@ import { platform as platformOf } from '@grimoire/core/platforms'
 import { SigilMark } from '@grimoire/ui'
 import { Cover, CoverArt } from './Cover'
 import { SigilInput } from './SigilInput'
+import { ItemValue } from './ItemValue'
+import { MarketOptions } from './MarketOptions'
 import { MetaSearch } from './MetaSearch'
 import { goToNeighbour, neighbour, showBox } from './selection'
 
@@ -65,7 +69,7 @@ type Form = {
   genres: string
   summary: string
   platform: PlatformId
-  region: string
+  market: string
   edition: string
   releaseDate: string
   barcode: string
@@ -101,7 +105,7 @@ function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
     genres: list(d?.genres ?? []),
     summary: str(d?.summary),
     platform: d?.platform ?? lastPlatform,
-    region: d ? str(d.region) : 'PAL',
+    market: d?.market ?? DEFAULT_MARKET,
     edition: str(d?.edition),
     releaseDate: str(d?.releaseDate),
     barcode: str(d?.barcode),
@@ -111,8 +115,9 @@ function toForm(d: ItemDetail | null, lastPlatform: PlatformId): Form {
     widthMm: str(d?.widthMm),
     heightMm: str(d?.heightMm),
     spineMm: str(d?.spineMm),
-    completeness: str(d?.completeness),
-    condition: str(d?.condition),
+    // Lo normal en esta colección: completo y como nuevo.
+    completeness: d ? str(d.completeness) : 'cib',
+    condition: d ? str(d.condition) : 'mint',
     acquiredAt: str(d?.acquiredAt),
     price: d?.acquiredPriceCents != null ? (d.acquiredPriceCents / 100).toFixed(2) : '',
     acquiredFrom: str(d?.acquiredFrom),
@@ -147,7 +152,7 @@ function toInput(f: Form, currency: string): ItemInput {
     genres: split(f.genres),
     summary: f.summary,
     platform: f.platform,
-    region: opt(f.region) as ItemInput['region'],
+    market: f.market as MarketId,
     edition: f.edition,
     releaseDate: opt(f.releaseDate.trim()),
     barcode: f.barcode,
@@ -205,7 +210,7 @@ function draftForm(d: Draft, m: MetaGame | null): Form {
     title: d.title,
     igdbId: d.igdbId,
     edition: d.edition ?? '',
-    region: d.region ?? 'PAL',
+    market: marketFor(d.region),
   }
   return m ? applyMeta(base, m, false) : base
 }
@@ -501,7 +506,7 @@ function ItemForm({
           <MetaSearch
             key={detail?.id ?? 'new'}
             platform={f.platform}
-            region={(f.region || null) as Region | null}
+            region={market(f.market as MarketId).region}
             initial={detail?.title ?? draft?.title ?? ''}
             autoFocus={!detail}
             onApply={onMeta}
@@ -554,12 +559,12 @@ function ItemForm({
                 ))}
               </select>
             </Field>
-            {select(
-              'region',
-              'Región',
-              REGIONS.map((r) => [r, REGION_LABEL[r]]),
-            )}
-            {text('edition', 'Edición', { placeholder: 'Platinum, Collector…' })}
+            <Field label="Versión">
+              <select value={f.market} onChange={(e) => set('market', e.target.value)}>
+                <MarketOptions />
+              </select>
+            </Field>
+            {text('edition', 'Edición', { placeholder: 'Regular' })}
             {select(
               'completeness',
               'Completitud',
@@ -758,6 +763,8 @@ function ItemRead({
     [
       'Ejemplar',
       rows([
+        ['Versión', market(d.market ?? DEFAULT_MARKET).name],
+        ['Edición', d.edition ?? 'Regular'],
         ['Completitud', d.completeness && COMPLETENESS_LABEL[d.completeness]],
         ['Estado', d.condition && CONDITION_LABEL[d.condition]],
         ['Caja', fmt?.name],
@@ -784,7 +791,7 @@ function ItemRead({
       ]),
     ],
   ]
-  const facts = [p.name, d.region && REGION_LABEL[d.region], d.edition, d.year].filter(Boolean)
+  const facts = [p.name, market(d.market ?? DEFAULT_MARKET).name, d.edition, d.year].filter(Boolean)
 
   return (
     <aside className="panel read" aria-label={`Ficha de ${d.title}`}>
@@ -863,6 +870,8 @@ function ItemRead({
             {d.notes}
           </blockquote>
         )}
+
+        <ItemValue key={d.id} detail={d} />
 
         {sections.map(
           ([title, list]) =>

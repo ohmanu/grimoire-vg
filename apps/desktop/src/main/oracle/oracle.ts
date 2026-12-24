@@ -5,10 +5,10 @@ import {
   COMPLETENESS,
   CONDITIONS,
   DomainError,
+  MARKETS,
   OracleChangeSchema,
   PLATFORMS,
   PLAY_STATUS,
-  REGIONS,
   type OracleChange,
   type OracleItemRef,
   type OracleReply,
@@ -43,8 +43,8 @@ Respondes a sus preguntas sobre su colección y preparas los cambios que te pida
 
 En la carpeta de trabajo tienes:
 - coleccion.jsonl: un ejemplar por línea (JSON). Campos: id (número interno), registro (GRM-0042), titulo,
-  plataforma, region, edicion, año, generos, desarrolla, edita, status, completeness, condition,
-  personalRating (1-10), playtimeH (horas), sigils (etiquetas), comprado, precio, acquiredFrom (dónde se compró),
+  plataforma, region, market (versión por país), edicion (si falta, la regular), año, generos, desarrolla, edita, status, completeness, condition,
+  personalRating (1-10), playtimeH (horas), sigils (etiquetas), comprado, precio (lo que costó), valor_eur (lo que vale hoy, según la última tasación), acquiredFrom (dónde se compró),
   notes, imagenes (caras que tiene: front, back, spine…), añadido. Los campos vacíos no aparecen.
 - sigils.json: las etiquetas («sigils») que existen y cuántos ejemplares las llevan.
 - resumen.txt: cuántos ejemplares hay.
@@ -54,7 +54,7 @@ Valores:
 - status (partida): ${PLAY_STATUS.join(', ')} = pendiente, jugando, terminado, completado, trofeo platino (solo PS3/PS4/PS5), abandonado, aparcado.
 - completeness: ${COMPLETENESS.join(', ')} = precintado, completo, caja y juego, solo juego, código digital.
 - condition: ${CONDITIONS.join(', ')} = como nuevo, muy bueno, bueno, aceptable, gastado.
-- region: ${REGIONS.join(', ')}.
+- market (versión por país; la región sale de ella): ${MARKETS.map((m) => `${m.id} (${m.name})`).join(', ')}.
 
 Cómo trabajar:
 1. Lee resumen.txt. Si la colección es pequeña, lee coleccion.jsonl entera con Read; si es grande, búscala
@@ -105,7 +105,7 @@ const SCHEMA = {
               'completeness',
               'condition',
               'personalRating',
-              'region',
+              'market',
               'edition',
               'playtimeH',
               'acquiredFrom',

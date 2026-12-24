@@ -12,7 +12,16 @@ import {
   safeStorage,
   shell,
 } from 'electron'
-import { allMediaFiles, listSigils, openDatabase, seedSample, type GrimoireDb } from '@grimoire/db'
+import {
+  addValuation,
+  allMediaFiles,
+  getItem,
+  listSigils,
+  openDatabase,
+  priceBasis,
+  seedSample,
+  type GrimoireDb,
+} from '@grimoire/db'
 import { createBackups } from './backup/backups'
 import { exportLibrary, extractArchive, swapDataDir } from './backup/library'
 import { createLibraryService } from './backup/service'
@@ -23,6 +32,8 @@ import { createMediaStore, IMAGE_EXTENSIONS, type MediaStore } from './media'
 import { createCoverFinder } from './covers/finder'
 import { collectionSnapshot, itemRefs, previewChanges } from './oracle/changes'
 import { createOracle } from './oracle/oracle'
+import { createAppraiser } from './prices/appraiser'
+import { createRates } from './prices/rates'
 import { createTempStore, type TempStore } from './metadata/http'
 import { createMetaService } from './metadata/service'
 import { createSecretStore } from './secrets'
@@ -263,6 +274,18 @@ if (!app.requestSingleInstanceLock()) {
       refs: (ids) => itemRefs(library, ids),
       preview: (changes) => previewChanges(library, changes),
     })
+    // Tasador: Claude busca lo que se paga por cada ejemplar; se guarda en euros.
+    const appraiser = createAppraiser({
+      run: claude,
+      workDir: scribeDir,
+      rates: createRates(globalThis.fetch),
+      item: (id) => getItem(library, id),
+      save: (a, item) =>
+        addValuation(library, {
+          ...a,
+          basis: priceBasis({ ...item, market: item.market ?? null }),
+        }),
+    })
     // Copias: .grimoire con la BBDD y las imágenes, fuera de la carpeta de datos.
     const writeLibrary = (out: string) =>
       exportLibrary({
@@ -331,6 +354,7 @@ if (!app.requestSingleInstanceLock()) {
       scribe,
       covers,
       oracle,
+      appraiser,
       log: createUsageLog(join(app.getPath('userData'), 'escriba-uso.jsonl')),
       send: (p) => win?.webContents.send('scribe:progress', p),
     })

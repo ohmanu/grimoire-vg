@@ -17,7 +17,7 @@ const fail = (e: unknown) =>
 export function invalidateCollection(): Promise<void> {
   return queryClient.invalidateQueries({
     predicate: (q) =>
-      ['items', 'item', 'facets', 'stats', 'sigils'].includes(q.queryKey[0] as string),
+      ['items', 'item', 'facets', 'stats', 'sigils', 'prices'].includes(q.queryKey[0] as string),
   })
 }
 
@@ -50,6 +50,18 @@ export const useSaveItem = () =>
       queryClient.setQueryData(['item', item.id], item)
       await invalidateCollection()
     },
+    onError: fail,
+  })
+
+/** Las tasaciones de un ejemplar; la primera es la que cuenta. */
+export const usePriceHistory = (id: number) =>
+  useQuery({ queryKey: ['prices', id], queryFn: () => call('prices:history', id) })
+
+/** Tu precio para un ejemplar; null vuelve al de Claude. */
+export const useSetValue = () =>
+  useMutation({
+    mutationFn: (v: IpcInput<'prices:manual'>) => call('prices:manual', v),
+    onSuccess: invalidateCollection,
     onError: fail,
   })
 

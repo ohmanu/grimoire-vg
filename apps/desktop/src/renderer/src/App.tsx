@@ -14,12 +14,14 @@ import { Showcase } from './components/Showcase'
 import { SigilManager } from './components/SigilManager'
 import { goToNeighbour } from './components/selection'
 import { TopBar } from './components/TopBar'
+import { ValueView } from './components/ValueView'
 import { WallPanel } from './components/WallPanel'
 import { ScribePanel } from './components/ScribePanel'
 import { OraclePanel } from './components/OraclePanel'
 import { listenScribeProgress } from './scribe'
 import { listenCoverProgress } from './covers'
 import { listenOracleProgress } from './oracle'
+import { listenPriceProgress } from './prices'
 import { SORT_LABEL, plural } from './labels'
 import { useItems, useSigils, useStats } from './queries'
 import { activeFilterCount, queryOf, requestPanel, useUi } from './store'
@@ -44,11 +46,17 @@ export function App() {
   const stats = useStats().data
   const list = useMemo(() => items.data ?? [], [items.data])
 
-  const order = useMemo(() => list.map((i) => i.id), [list])
+  // En la tasación, anterior y siguiente van del más caro al más barato, como se ve.
+  const order = useMemo(() => {
+    const cents = (i: (typeof list)[number]) => i.value?.cents ?? -1
+    const seen = view === 'value' ? [...list].sort((a, b) => cents(b) - cents(a)) : list
+    return seen.map((i) => i.id)
+  }, [list, view])
 
   useEffect(() => listenScribeProgress(), [])
   useEffect(() => listenCoverProgress(), [])
   useEffect(() => listenOracleProgress(), [])
+  useEffect(() => listenPriceProgress(), [])
   useEffect(() => listenIncomingArchive(), [])
   const theme = useUi((s) => s.theme)
   useEffect(() => {
@@ -78,9 +86,9 @@ export function App() {
       } else if ((e.ctrlKey || e.metaKey) && e.key === 'n') {
         e.preventDefault()
         requestPanel({ mode: 'new' })
-      } else if ((e.ctrlKey || e.metaKey) && ['1', '2', '3'].includes(e.key)) {
+      } else if ((e.ctrlKey || e.metaKey) && ['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault()
-        useUi.getState().setView(e.key === '1' ? 'shelf' : e.key === '2' ? 'grid' : 'list')
+        useUi.getState().setView((['shelf', 'grid', 'list', 'value'] as const)[Number(e.key) - 1]!)
       } else if (e.key === 'Escape' && !typing) {
         const s = useUi.getState()
         if (s.showcase) s.closeShowcase()
@@ -164,28 +172,32 @@ export function App() {
                 />
               </label>
             )}
-            <label className="sortby">
-              <span className="lbl">Orden</span>
-              <select
-                value={filters.sort}
-                onChange={(e) => setFilters({ sort: e.target.value as ItemSort, desc: false })}
-              >
-                {ItemSortSchema.options.map((s) => (
-                  <option key={s} value={s}>
-                    {SORT_LABEL[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="btn ghost dir"
-              aria-label={filters.desc ? 'Orden descendente' : 'Orden ascendente'}
-              title={filters.desc ? 'Descendente' : 'Ascendente'}
-              onClick={() => setFilters({ desc: !filters.desc })}
-            >
-              {filters.desc ? '↓' : '↑'}
-            </button>
+            {view !== 'value' && (
+              <>
+                <label className="sortby">
+                  <span className="lbl">Orden</span>
+                  <select
+                    value={filters.sort}
+                    onChange={(e) => setFilters({ sort: e.target.value as ItemSort, desc: false })}
+                  >
+                    {ItemSortSchema.options.map((s) => (
+                      <option key={s} value={s}>
+                        {SORT_LABEL[s]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="btn ghost dir"
+                  aria-label={filters.desc ? 'Orden descendente' : 'Orden ascendente'}
+                  title={filters.desc ? 'Descendente' : 'Ascendente'}
+                  onClick={() => setFilters({ desc: !filters.desc })}
+                >
+                  {filters.desc ? '↓' : '↑'}
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -217,6 +229,8 @@ export function App() {
           </div>
         ) : view === 'shelf' ? (
           <ShelfView items={list} />
+        ) : view === 'value' ? (
+          <ValueView items={list} />
         ) : view === 'list' ? (
           <ListView items={list} sigils={sigils} />
         ) : (

@@ -18,8 +18,10 @@ import {
   itemFacets,
   listItems,
   listSigils,
+  listValuations,
   statsSummary,
   setBoxFormats,
+  setManualValue,
   setWall,
   updateItem,
   updateSigil,
@@ -141,6 +143,13 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
 
     'oracle:ask': (req) => deps.scribe.oracle(req),
     'oracle:apply': (changes) => applyChanges(db, changes),
+
+    'prices:appraise': (req) => deps.scribe.appraise(req),
+    'prices:history': (id) => listValuations(db, id),
+    'prices:manual': ({ itemId, cents }) => {
+      setManualValue(db, itemId, cents)
+      return null
+    },
 
     'library:status': () => deps.library.status(),
     'library:config': (c) => deps.library.config(c),

@@ -3,6 +3,7 @@ import { PLATFORMS } from '@grimoire/core'
 import {
   MIGRATIONS,
   addMedia,
+  addValuation,
   bulkUpdate,
   createItem,
   createSigil,
@@ -14,13 +15,16 @@ import {
   itemFacets,
   listItems,
   listSigils,
+  listValuations,
   migrate,
   openDatabase,
+  priceBasis,
   refreshSortTitles,
   seedSample,
   statsSummary,
   toFtsQuery,
   setBoxFormats,
+  setManualValue,
   setWall,
   updateItem,
   updateSigil,
@@ -360,5 +364,99 @@ describe('ajustes', () => {
     // Las medidas propias del ejemplar siguen mandando.
     updateItem(db, id, { title: 'ICO', platform: 'ps2', spineMm: 20 })
     expect(listItems(db)[0]).toMatchObject({ heightMm: 191, spineMm: 20 })
+  })
+})
+
+describe('versión por país', () => {
+  it('sin decir nada es PAL España, y la región sale de la versión', () => {
+    const get = (input: object) =>
+      getItem(db, createItem(db, { title: 'Ico', platform: 'ps2', ...input }))
+    expect(get({})).toMatchObject({ market: 'pal-es', region: 'PAL' })
+    expect(get({ region: 'NTSC-J' })).toMatchObject({ market: 'ntsc-jp', region: 'NTSC-J' })
+    expect(get({ market: 'ntsc-us', region: 'PAL' })).toMatchObject({ region: 'NTSC-U' })
+  })
+
+  it('la migración pone PAL España a lo que ya había y respeta las otras regiones', () => {
+    const raw = db.$client
+    const a = createItem(db, { title: 'Ico', platform: 'ps2' })
+    const b = createItem(db, { title: 'Rez', platform: 'ps2' })
+    const c = createItem(db, { title: 'Okami', platform: 'ps2' })
+    // Vuelve al estado anterior a la migración.
+    raw.exec('DROP TABLE valuations; ALTER TABLE items DROP COLUMN market')
+    raw.exec(`UPDATE items SET region = 'NTSC-U' WHERE id = ${b}`)
+    raw.exec(`UPDATE items SET region = NULL WHERE id = ${c}`)
+    raw.exec("DELETE FROM __migrations WHERE name = '0006_market_valuations'")
+    expect(migrate(raw)).toEqual(['0006_market_valuations'])
+    expect([a, b, c].map((id) => getItem(db, id)!.market)).toEqual(['pal-es', 'ntsc-us', 'pal-es'])
+    expect(getItem(db, c)!.region).toBe('PAL')
+  })
+
+  it('se cambia en bloque con la completitud y el estado', () => {
+    const id = createItem(db, { title: 'Ico', platform: 'ps2' })
+    bulkUpdate(db, { ids: [id], market: 'pal-uk', completeness: 'cib', condition: 'mint' })
+    expect(getItem(db, id)).toMatchObject({
+      market: 'pal-uk',
+      region: 'PAL',
+      completeness: 'cib',
+      condition: 'mint',
+    })
+  })
+})
+
+describe('tasaciones', () => {
+  const setup = () => {
+    const id = createItem(db, { title: 'Ico', platform: 'ps2' })
+    const basis = () => priceBasis({ ...getItem(db, id)!, market: getItem(db, id)!.market ?? null })
+    const add = (valueCents: number | null) =>
+      addValuation(db, {
+        itemId: id,
+        valueCents,
+        lowCents: valueCents,
+        highCents: valueCents,
+        confidence: valueCents == null ? null : 'high',
+        note: '',
+        sources: [],
+        basis: basis(),
+      })
+    const value = () => listItems(db).find((i) => i.id === id)!.value
+    return { id, add, value }
+  }
+
+  it('cuenta la última, recuerda la primera y no pierde el precio si un día no se encuentra', () => {
+    const { add, value } = setup()
+    expect(value()).toBeNull()
+    add(2000)
+    expect(value()).toMatchObject({ cents: 2000, firstCents: null })
+    add(2500)
+    expect(value()).toMatchObject({ cents: 2500, firstCents: 2000 })
+    add(null)
+    expect(value()).toMatchObject({ cents: 2500 })
+  })
+
+  it('queda anticuada si cambia la edición o la versión, y entonces sí vale «sin precio»', () => {
+    const { id, add, value } = setup()
+    add(2000)
+    updateItem(db, id, { ...getItem(db, id)!, notes: 'nada que ver' })
+    expect(value()!.stale).toBe(false)
+    bulkUpdate(db, { ids: [id], market: 'pal-de' })
+    expect(value()!.stale).toBe(true)
+    add(null)
+    expect(value()).toMatchObject({ cents: null, stale: false })
+  })
+
+  it('tu precio manda hasta que lo quitas, y se ordena por valor', () => {
+    const { id, add, value } = setup()
+    const other = createItem(db, { title: 'Rez', platform: 'ps2' })
+    add(2000)
+    setManualValue(db, id, 9900)
+    add(2100)
+    expect(value()).toMatchObject({ cents: 9900, manual: true })
+    setManualValue(db, other, 5000)
+    expect(listItems(db, { sort: 'value', desc: true }).map((i) => i.id)).toEqual([id, other])
+    setManualValue(db, id, null)
+    expect(listItems(db, { sort: 'value', desc: true }).map((i) => i.id)).toEqual([other, id])
+    expect(value()).toMatchObject({ cents: 2100, manual: false })
+    deleteItems(db, [id])
+    expect(listValuations(db, id)).toEqual([])
   })
 })

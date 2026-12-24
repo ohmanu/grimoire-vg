@@ -1,9 +1,9 @@
 import { useMemo, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { ItemSort, ItemSummary, SigilWithCount } from '@grimoire/core'
+import { market, type ItemSort, type ItemSummary, type SigilWithCount } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { Sigil } from '@grimoire/ui'
-import { COMPLETENESS_LABEL, STATUS_LABEL } from '../labels'
+import { COMPLETENESS_LABEL, STATUS_LABEL, euros } from '../labels'
 import { useUi } from '../store'
 import { clickItem, toggleSelected } from './selection'
 
@@ -13,11 +13,12 @@ const COLUMNS: { label: string; sort?: ItemSort; className?: string }[] = [
   { label: 'Registro', sort: 'registry' },
   { label: 'Título', sort: 'title' },
   { label: 'Plataforma', sort: 'platform' },
-  { label: 'Región' },
+  { label: 'Versión' },
   { label: 'Año', sort: 'year', className: 'r' },
   { label: 'Partida' },
   { label: 'Completitud' },
   { label: 'Nota', sort: 'rating', className: 'r' },
+  { label: 'Valor', sort: 'value', className: 'r' },
   { label: 'Sigils' },
 ]
 
@@ -104,7 +105,7 @@ export function ListView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
               </span>
               <span role="cell">{platform(it.platform).name}</span>
               <span role="cell" className="muted">
-                {it.region ?? '—'}
+                {market(it.market).short}
               </span>
               <span role="cell" className="r">
                 {it.year ?? '—'}
@@ -115,6 +116,9 @@ export function ListView({ items, sigils }: { items: ItemSummary[]; sigils: Sigi
               </span>
               <span role="cell" className="r">
                 {it.personalRating ?? '—'}
+              </span>
+              <span role="cell" className="r">
+                {it.value?.cents != null ? euros(it.value.cents, 0) : '—'}
               </span>
               <SigilCell names={it.sigilIds.flatMap((id) => sigilById.get(id)?.name ?? [])} />
             </div>

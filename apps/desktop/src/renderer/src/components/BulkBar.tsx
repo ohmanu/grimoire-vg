@@ -1,9 +1,19 @@
 import { useState } from 'react'
-import { PLAY_STATUS, type PlayStatus } from '@grimoire/core'
+import {
+  COMPLETENESS,
+  CONDITIONS,
+  PLAY_STATUS,
+  market,
+  type Completeness,
+  type Condition,
+  type MarketId,
+  type PlayStatus,
+} from '@grimoire/core'
 import { coversInBackground } from '../covers'
-import { STATUS_LABEL, plural } from '../labels'
+import { COMPLETENESS_LABEL, CONDITION_LABEL, STATUS_LABEL, plural } from '../labels'
 import { useBulk, useDeleteItems, useScribeStatus, useSigils } from '../queries'
 import { useUi } from '../store'
+import { MarketOptions } from './MarketOptions'
 
 /** Acciones sobre la selección: sigils, estado de partida, completar con Claude y borrado. */
 export function BulkBar() {
@@ -78,6 +88,53 @@ export function BulkBar() {
           {PLAY_STATUS.map((s) => (
             <option key={s} value={s}>
               {s === 'platinum' ? `${STATUS_LABEL[s]} (PS3–PS5)` : STATUS_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sel">
+        <span>Versión</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const m = e.target.value as MarketId
+            if (m) apply({ market: m }, `Versión: ${market(m).name}`)
+          }}
+        >
+          <option value="">Versión…</option>
+          <MarketOptions />
+        </select>
+      </label>
+      <label className="sel">
+        <span>Completitud</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const c = e.target.value as Completeness
+            if (c) apply({ completeness: c }, `Completitud: ${COMPLETENESS_LABEL[c]}`)
+          }}
+        >
+          <option value="">Completitud…</option>
+          {COMPLETENESS.map((c) => (
+            <option key={c} value={c}>
+              {COMPLETENESS_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="sel">
+        <span>Estado</span>
+        <select
+          value=""
+          onChange={(e) => {
+            const c = e.target.value as Condition
+            if (c) apply({ condition: c }, `Estado: ${CONDITION_LABEL[c]}`)
+          }}
+        >
+          <option value="">Estado…</option>
+          {CONDITIONS.map((c) => (
+            <option key={c} value={c}>
+              {CONDITION_LABEL[c]}
             </option>
           ))}
         </select>

@@ -28,6 +28,7 @@ import {
   BackupStatusSchema,
   ExportResultSchema,
 } from './library'
+import { AppraiseRequestSchema, AppraiseResultSchema, ValuationSchema } from './prices'
 import { OracleApplySchema, OracleReplySchema, OracleRequestSchema } from './oracle'
 import {
   BoxFormatOverridesSchema,
@@ -36,6 +37,9 @@ import {
   ItemInputSchema,
   ItemQuerySchema,
   ItemSummarySchema,
+  MarketSchema,
+  CompletenessSchema,
+  ConditionSchema,
   MediaKindSchema,
   MediaSchema,
   PlayStatusSchema,
@@ -89,6 +93,9 @@ export const ipcContract = {
       addSigils: z.array(z.string().max(80)).max(32).optional(),
       removeSigils: z.array(Id).max(64).optional(),
       status: PlayStatusSchema.optional(),
+      market: MarketSchema.optional(),
+      completeness: CompletenessSchema.optional(),
+      condition: ConditionSchema.optional(),
     }),
     output: z.number().int(),
   },
@@ -145,6 +152,16 @@ export const ipcContract = {
   'oracle:ask': { input: OracleRequestSchema, output: OracleReplySchema },
   /** Aplica los cambios que propuso el Oráculo y aceptaste. Devuelve los ejemplares tocados. */
   'oracle:apply': { input: OracleApplySchema, output: z.number().int() },
+
+  /** Tasa hasta cinco ejemplares con Claude y guarda el resultado (progreso por scribe:progress). */
+  'prices:appraise': { input: AppraiseRequestSchema, output: AppraiseResultSchema },
+  /** Todas las tasaciones de un ejemplar; la primera es la que cuenta. */
+  'prices:history': { input: Id, output: z.array(ValuationSchema) },
+  /** Tu precio, en céntimos de euro; null vuelve a la tasación de Claude. */
+  'prices:manual': {
+    input: z.object({ itemId: Id, cents: z.number().int().min(0).max(100_000_000).nullable() }),
+    output: z.null(),
+  },
 
   /** Copias de la biblioteca (.grimoire): automáticas, exportar e importar. */
   'library:status': { input: z.void(), output: BackupStatusSchema },

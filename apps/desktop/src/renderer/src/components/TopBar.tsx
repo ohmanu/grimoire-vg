@@ -6,6 +6,7 @@ const VIEWS: { id: View; label: string; hint?: string }[] = [
   { id: 'shelf', label: 'Estantería' },
   { id: 'grid', label: 'Cuadrícula' },
   { id: 'list', label: 'Lista' },
+  { id: 'value', label: 'Tasación' },
 ]
 
 export const TopBar = forwardRef<HTMLInputElement>(function TopBar(_props, searchRef) {

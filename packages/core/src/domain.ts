@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { BOX_FORMATS, type BoxFormatId } from './box-formats'
 import { CASE_COLOR_IDS } from './box-styles'
+import { MARKET_IDS } from './markets'
 import { PLATFORM_IDS, type PlatformId } from './platforms'
+import { ItemValueSchema } from './prices'
 
 export const REGIONS = ['PAL', 'NTSC-U', 'NTSC-J', 'NTSC-K', 'NTSC-C', 'region-free'] as const
 export const COMPLETENESS = ['sealed', 'cib', 'box-game', 'loose', 'digital-code'] as const
@@ -20,6 +22,7 @@ export const BOX_FORMAT_IDS = BOX_FORMATS.map((f) => f.id) as [BoxFormatId, ...B
 
 export const PlatformIdSchema = z.enum(PLATFORM_IDS)
 export const RegionSchema = z.enum(REGIONS)
+export const MarketSchema = z.enum(MARKET_IDS)
 export const CompletenessSchema = z.enum(COMPLETENESS)
 export const PlayStatusSchema = z.enum(PLAY_STATUS)
 
@@ -217,6 +220,7 @@ export const ItemSummarySchema = z.object({
   sortTitle: z.string(),
   platform: PlatformIdSchema,
   region: RegionSchema.nullable(),
+  market: MarketSchema,
   edition: z.string().nullable(),
   year: z.number().int().nullable(),
   status: PlayStatusSchema,
@@ -234,11 +238,21 @@ export const ItemSummarySchema = z.object({
   /** Archivo de la foto del lomo, para la estantería. */
   spine: z.string().nullable(),
   sigilIds: z.array(Id),
+  /** Su valor actual en euros (null si nunca se ha tasado). */
+  value: ItemValueSchema.nullable(),
   addedAt: z.string(),
 })
 export type ItemSummary = z.infer<typeof ItemSummarySchema>
 
-export const ItemSortSchema = z.enum(['platform', 'title', 'year', 'registry', 'added', 'rating'])
+export const ItemSortSchema = z.enum([
+  'platform',
+  'title',
+  'year',
+  'registry',
+  'added',
+  'rating',
+  'value',
+])
 export type ItemSort = z.infer<typeof ItemSortSchema>
 
 export const ItemQuerySchema = z.object({
@@ -272,7 +286,11 @@ export const ItemInputSchema = z.object({
   summary: optText(4000),
   // El ejemplar
   platform: PlatformIdSchema,
+  /** Sale de la versión; solo cuenta si la versión no viene (el Escriba, datos antiguos). */
   region: RegionSchema.nullish().default(null),
+  /** Versión por país (PAL España, PAL Reino Unido…); sin ella ni región, la española. */
+  market: MarketSchema.nullish().default(null),
+  /** Vacía: la edición regular. */
   edition: optText(120),
   releaseDate: PartialDate.nullish().default(null),
   barcode: optText(32),

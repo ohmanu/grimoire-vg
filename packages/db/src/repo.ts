@@ -4,6 +4,8 @@ import {
   DomainError,
   PLATINUM_PLATFORMS,
   hasPlatinum,
+  market,
+  marketFor,
   WallConfigSchema,
   ItemInputSchema,
   ItemQuerySchema,
@@ -16,25 +18,30 @@ import {
   resolveBoxSize,
   sortTitle as toSortTitle,
   type BoxFormatOverrides,
+  type Completeness,
+  type Condition,
   type Facets,
   type ItemData,
   type ItemDetail,
   type ItemInput,
   type ItemQuery,
   type ItemSummary,
+  type ItemValue,
+  type MarketId,
   type Media,
   type MediaKind,
   type PlayStatus,
   type Sigil,
   type SigilInput,
   type SigilWithCount,
+  type Valuation,
   type WallConfig,
   type WallConfigInput,
   SigilNamesSchema,
   sigilKey,
 } from '@grimoire/core'
 import type { GrimoireDb } from './client'
-import { games, itemSigils, items, media, settings, sigils } from './schema'
+import { games, itemSigils, items, media, settings, sigils, valuations } from './schema'
 
 const now = sql`(strftime('%Y-%m-%dT%H:%M:%fZ','now'))`
 
@@ -92,6 +99,10 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
     registry: [sql`${items.registryNo} ${dir}`],
     added: [sql`${items.createdAt} ${dir}`, sql`${items.registryNo} ${dir}`],
     rating: [sql`${items.personalRating} ${dir} NULLS LAST`, title],
+    value: [
+      sql`(SELECT v.value_cents FROM ${valuations} v WHERE v.item_id = ${items.id} ORDER BY v.manual DESC, v.id DESC LIMIT 1) ${dir} NULLS LAST`,
+      title,
+    ],
   }[q.sort]
 
   const rows = db
@@ -103,6 +114,8 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       sortTitle: games.sortTitle,
       platform: items.platform,
       region: items.region,
+      market: items.market,
+      condition: items.condition,
       edition: items.edition,
       year,
       status: items.status,
@@ -131,7 +144,9 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
     .all()
 
   const calibrated = getBoxFormats(db)
-  return rows.map(({ registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, ...r }) => {
+  const values = valueReader(db)
+  return rows.map((row) => {
+    const { registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, condition, ...r } = row
     const size = boxSize(calibrated, r.platform, boxFormatId, widthMm, heightMm, spineMm)
     return {
       ...r,
@@ -141,6 +156,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       spineMm: size?.spineMm ?? null,
       boxFormat: boxFormatId ?? defaultBoxFormat(r.platform)?.id ?? null,
       sigilIds: sigilIds ? sigilIds.split(',').map(Number) : [],
+      value: values(r.id, priceBasis({ ...r, condition })),
     }
   })
 }
@@ -226,6 +242,7 @@ export function getItem(db: GrimoireDb, id: number): ItemDetail | null {
     summary: g.summary,
     platform: i.platform,
     region: i.region,
+    market: i.market,
     edition: i.edition,
     releaseDate: i.releaseDate,
     barcode: i.barcode,
@@ -271,9 +288,11 @@ function gameValues(d: ItemData) {
 function itemValues(d: ItemData) {
   if (d.status === 'platinum' && !hasPlatinum(d.platform))
     throw new DomainError('invalid', 'El trofeo platino solo existe en PS3, PS4 y PS5')
+  const version = d.market ?? marketFor(d.region)
   return {
     platform: d.platform,
-    region: d.region,
+    region: market(version).region,
+    market: version,
     edition: d.edition,
     releaseDate: d.releaseDate,
     barcode: d.barcode,
@@ -486,6 +505,9 @@ export function bulkUpdate(
     addSigils?: readonly string[] | undefined
     removeSigils?: readonly number[] | undefined
     status?: PlayStatus | undefined
+    market?: MarketId | undefined
+    completeness?: Completeness | undefined
+    condition?: Condition | undefined
   },
 ): number {
   return db.transaction((tx) => {
@@ -522,6 +544,17 @@ export function bulkUpdate(
           : inArray(items.id, existing)
       t.update(items).set({ status: input.status, updatedAt: now }).where(where).run()
     }
+    const { market: version, completeness, condition } = input
+    if (version || completeness || condition)
+      t.update(items)
+        .set({
+          ...(version && { market: version, region: market(version).region }),
+          ...(completeness && { completeness }),
+          ...(condition && { condition }),
+          updatedAt: now,
+        })
+        .where(inArray(items.id, existing))
+        .run()
     return existing.length
   })
 }
@@ -708,6 +741,107 @@ export function allMediaFiles(db: GrimoireDb): Set<string> {
       .all()
       .map((r) => r.path),
   )
+}
+
+// ─── Tasaciones ──────────────────────────────────────────────────────────────
+
+/** Los datos de los que depende el precio. Si cambian, la tasación de Claude queda anticuada. */
+export function priceBasis(d: {
+  title: string
+  platform: string
+  market: string | null
+  edition: string | null
+  completeness: string | null
+  condition: string | null
+}): string {
+  return [d.title, d.platform, d.market, d.edition, d.completeness, d.condition]
+    .map((v) => (v ?? '').trim().toLocaleLowerCase('es'))
+    .join('|')
+}
+
+/** Todas las tasaciones de un ejemplar; la primera es la que cuenta (la tuya, o la última). */
+export function listValuations(db: GrimoireDb, itemId: number): Valuation[] {
+  return db
+    .select()
+    .from(valuations)
+    .where(eq(valuations.itemId, itemId))
+    .orderBy(sql`${valuations.manual} DESC, ${valuations.id} DESC`)
+    .all()
+    .map(({ basis: _basis, createdAt, ...v }) => ({ ...v, at: createdAt }))
+}
+
+/** El valor actual de cada ejemplar, leído de una vez para toda la lista. */
+function valueReader(db: GrimoireDb): (id: number, basis: string) => ItemValue | null {
+  const byItem = new Map<number, (typeof valuations.$inferSelect)[]>()
+  for (const v of db
+    .select()
+    .from(valuations)
+    .orderBy(sql`${valuations.manual} DESC, ${valuations.id} DESC`)
+    .all())
+    byItem.set(v.itemId, [...(byItem.get(v.itemId) ?? []), v])
+  return (id, basis) => {
+    const all = byItem.get(id)
+    const cur = all?.[0]
+    if (!all || !cur) return null
+    const same = all.filter((v) => !v.manual && v.basis === cur.basis && v.valueCents != null)
+    return {
+      cents: cur.valueCents,
+      lowCents: cur.lowCents,
+      highCents: cur.highCents,
+      confidence: cur.confidence,
+      manual: cur.manual,
+      stale: cur.basis !== basis,
+      at: cur.createdAt,
+      firstCents: !cur.manual && same.length > 1 ? same.at(-1)!.valueCents : null,
+    }
+  }
+}
+
+/**
+ * Guarda una tasación de Claude. Si esta vez no encontró precio pero ya había uno de los mismos
+ * datos, se conserva el anterior. `basis` es la ficha que se tasó: puede haber cambiado entretanto.
+ */
+export function addValuation(
+  db: GrimoireDb,
+  v: Pick<
+    Valuation,
+    'itemId' | 'valueCents' | 'lowCents' | 'highCents' | 'confidence' | 'note' | 'sources'
+  > & { basis: string },
+): void {
+  if (!db.select({ id: items.id }).from(items).where(eq(items.id, v.itemId)).get()) return
+  if (v.valueCents == null) {
+    const last = db
+      .select({ basis: valuations.basis, cents: valuations.valueCents })
+      .from(valuations)
+      .where(and(eq(valuations.itemId, v.itemId), eq(valuations.manual, false)))
+      .orderBy(sql`${valuations.id} DESC`)
+      .get()
+    if (last?.cents != null && last.basis === v.basis) return
+  }
+  db.insert(valuations).values(v).run()
+}
+
+/** Pone tu precio (sustituye al que tuvieras) o, con null, lo quita. */
+export function setManualValue(db: GrimoireDb, itemId: number, cents: number | null): void {
+  db.transaction((tx) => {
+    const t = tx as unknown as Tx
+    const item = getItem(t, itemId)
+    if (!item) throw new DomainError('not_found', 'El ejemplar ya no existe')
+    t.delete(valuations)
+      .where(and(eq(valuations.itemId, itemId), eq(valuations.manual, true)))
+      .run()
+    if (cents != null)
+      t.insert(valuations)
+        .values({
+          itemId,
+          valueCents: cents,
+          lowCents: cents,
+          highCents: cents,
+          manual: true,
+          basis: priceBasis({ ...item, market: item.market ?? null }),
+        })
+        .run()
+  })
 }
 
 // ─── Ajustes ─────────────────────────────────────────────────────────────────

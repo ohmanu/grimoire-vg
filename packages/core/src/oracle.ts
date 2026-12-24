@@ -16,7 +16,7 @@ export const ORACLE_FIELDS = [
   'completeness',
   'condition',
   'personalRating',
-  'region',
+  'market',
   'edition',
   'playtimeH',
   'acquiredFrom',

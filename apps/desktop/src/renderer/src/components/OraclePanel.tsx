@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import type {
-  Completeness,
-  Condition,
-  OracleField,
-  OracleStep,
-  PlayStatus,
-  Region,
+import {
+  MARKETS,
+  type Completeness,
+  type Condition,
+  type OracleField,
+  type OracleStep,
+  type PlayStatus,
 } from '@grimoire/core'
 import { platform as platformInfo } from '@grimoire/core/platforms'
-import { COMPLETENESS_LABEL, CONDITION_LABEL, REGION_LABEL, STATUS_LABEL, plural } from '../labels'
+import { COMPLETENESS_LABEL, CONDITION_LABEL, STATUS_LABEL, plural } from '../labels'
 import {
   applyOracle,
   askOracle,
@@ -32,7 +32,7 @@ const FIELD_LABEL: Record<OracleField, string> = {
   completeness: 'Completitud',
   condition: 'Estado',
   personalRating: 'Nota',
-  region: 'Región',
+  market: 'Versión',
   edition: 'Edición',
   playtimeH: 'Horas',
   acquiredFrom: 'Comprado en',
@@ -48,8 +48,8 @@ function show(field: OracleField | null, v: string | number | null): string {
       return COMPLETENESS_LABEL[v as Completeness] ?? String(v)
     case 'condition':
       return CONDITION_LABEL[v as Condition] ?? String(v)
-    case 'region':
-      return REGION_LABEL[v as Region] ?? String(v)
+    case 'market':
+      return MARKETS.find((m) => m.id === v)?.name ?? String(v)
     case 'personalRating':
       return `${v}/10`
     case 'playtimeH':

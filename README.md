@@ -59,6 +59,13 @@ pnpm --filter @grimoire/desktop dist
   abierta) con esa misma confirmación.
 - Texto secundario y verde de estado con contraste AA en el modo claro.
 
+### Tasación
+
+- **Tasación** (barra superior): lo que vale la colección en euros, los juegos más caros y el valor por
+  plataforma. Claude busca el precio según la versión por país, la edición, la completitud y el estado, y
+  guarda sus fuentes; el precio que pongas tú en la ficha manda siempre.
+- Las cifras en otras monedas se convierten con el cambio diario del Banco Central Europeo.
+
 ### Fase 6: Oráculo
 
 - **Oráculo** (barra superior): pregúntale a tu colección en lenguaje natural («¿cuántos juegos de PS2

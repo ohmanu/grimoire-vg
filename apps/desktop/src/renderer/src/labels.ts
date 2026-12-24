@@ -1,4 +1,11 @@
-import type { Completeness, Condition, ItemSort, PlayStatus, Region } from '@grimoire/core'
+import type {
+  Completeness,
+  Condition,
+  ItemSort,
+  PlayStatus,
+  PriceConfidence,
+  Region,
+} from '@grimoire/core'
 
 export const STATUS_LABEL: Record<PlayStatus, string> = {
   backlog: 'Pendiente',
@@ -42,7 +49,24 @@ export const SORT_LABEL: Record<ItemSort, string> = {
   registry: 'Registro',
   added: 'Añadido',
   rating: 'Valoración',
+  value: 'Valor',
 }
+
+export const CONFIDENCE_LABEL: Record<PriceConfidence, string> = {
+  high: 'Fiable',
+  medium: 'Orientativo',
+  low: 'Poco fiable',
+}
+
+/** Céntimos en euros; los céntimos sueltos solo se enseñan si los hay (y nunca con `decimals` 0). */
+export const euros = (cents: number, decimals = cents % 100 ? 2 : 0) =>
+  (cents / 100).toLocaleString('es', {
+    style: 'currency',
+    currency: 'EUR',
+    useGrouping: 'always',
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })
 
 /** Color de la banda de plataforma en las portadas de reserva. */
 export const MAKER_COLOR: Record<string, string> = {

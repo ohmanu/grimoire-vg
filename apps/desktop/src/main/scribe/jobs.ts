@@ -2,6 +2,8 @@ import { appendFile, readFile } from 'node:fs/promises'
 import {
   DomainError,
   ScribeLogEntrySchema,
+  type AppraiseRequest,
+  type AppraiseResult,
   type CoverRequest,
   type CoverResult,
   type OracleReply,
@@ -15,6 +17,7 @@ import {
 } from '@grimoire/core'
 import type { CoverFinder } from '../covers/finder'
 import type { Oracle } from '../oracle/oracle'
+import type { Appraiser } from '../prices/appraiser'
 import type { Scribe } from './report'
 
 /** Registro de uso: una línea JSON por pregunta a Claude (fotos, carátulas y tokens), en la carpeta de usuario. */
@@ -71,6 +74,8 @@ export interface ScribeJobs {
   covers(req: CoverRequest): Promise<CoverResult>
   /** Una pregunta al Oráculo sobre la colección. */
   oracle(req: OracleRequest): Promise<OracleReply>
+  /** Tasa unos cuantos ejemplares y guarda el resultado. */
+  appraise(req: AppraiseRequest): Promise<AppraiseResult>
   cancel(jobId: string): boolean
   usage(): Promise<ScribeTotals>
 }
@@ -80,6 +85,7 @@ export function createScribeJobs(deps: {
   scribe: Scribe
   covers: CoverFinder
   oracle: Oracle
+  appraiser: Appraiser
   log: UsageLog
   send(p: ScribeProgress): void
 }): ScribeJobs {
@@ -146,6 +152,16 @@ export function createScribeJobs(deps: {
         (r) => ({
           file: `Oráculo · ${req.question}`.slice(0, 300),
           detections: r.items.length,
+        }),
+      ),
+    appraise: (req) =>
+      job(
+        req.jobId,
+        'Esa tasación ya está en marcha',
+        (signal, onStep) => deps.appraiser.appraise({ ...req, signal, onStep }),
+        (r) => ({
+          file: `Tasación · ${req.itemIds.length} ejemplares`,
+          detections: r.priced.length,
         }),
       ),
     cancel(jobId) {

@@ -26,6 +26,15 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   completa sigils, resumen en español y ficha.
 - **Oráculo**: pregúntale a tu colección o pídele cambios, que se aplican solo si los apruebas.
 
+**Tasación**
+
+- Sección nueva con lo que vale la colección en euros, los juegos más caros y el valor por plataforma.
+- Claude busca el precio de cada juego según su versión, edición, completitud y estado, y guarda las
+  fuentes. También puedes poner tú el precio, y exportar el listado a Excel.
+- Cada ejemplar lleva su **versión** por país (PAL España, PAL Reino Unido, NTSC-U Estados Unidos…); por
+  defecto, PAL España. Sin edición escrita, es la regular.
+- Versión, completitud y estado se cambian también en bloque.
+
 **Portabilidad**
 
 - Copias `.grimoire`, copia automática diaria, exportar, importar y restaurar.

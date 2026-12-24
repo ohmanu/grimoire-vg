@@ -1,6 +1,15 @@
 import { sql } from 'drizzle-orm'
 import { index, integer, primaryKey, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
-import type { Completeness, MediaKind, PlatformId, PlayStatus, Region } from '@grimoire/core'
+import type {
+  Completeness,
+  MarketId,
+  MediaKind,
+  PlatformId,
+  PlayStatus,
+  PriceConfidence,
+  PriceSource,
+  Region,
+} from '@grimoire/core'
 
 const timestamps = {
   createdAt: text('created_at')
@@ -49,6 +58,8 @@ export const items = sqliteTable(
       .references(() => games.id, { onDelete: 'cascade' }),
     platform: text('platform').$type<PlatformId>().notNull(),
     region: text('region').$type<Region>(),
+    /** Versión por país; la región sale de ella. */
+    market: text('market').$type<MarketId>().notNull().default('pal-es'),
     edition: text('edition'),
     releaseDate: text('release_date'),
     barcode: text('barcode'),
@@ -129,6 +140,28 @@ export const playLogs = sqliteTable(
     createdAt: timestamps.createdAt,
   },
   (t) => [index('play_logs_item_idx').on(t.itemId)],
+)
+
+/** Tasaciones en céntimos de euro. Se guardan todas: así se ve cómo cambia el valor. */
+export const valuations = sqliteTable(
+  'valuations',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    itemId: integer('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    valueCents: integer('value_cents'),
+    lowCents: integer('low_cents'),
+    highCents: integer('high_cents'),
+    confidence: text('confidence').$type<PriceConfidence>(),
+    manual: integer('manual', { mode: 'boolean' }).notNull().default(false),
+    /** Los datos con los que se tasó (juego, versión, edición, completitud, estado). */
+    basis: text('basis').notNull(),
+    note: text('note').notNull().default(''),
+    sources: json<PriceSource[]>('sources').notNull().default([]),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [index('valuations_item_idx').on(t.itemId)],
 )
 
 export const settings = sqliteTable('settings', {
