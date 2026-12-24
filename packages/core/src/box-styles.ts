@@ -107,9 +107,9 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
   },
   ps2: {
     case: CASE_COLORS.blue.color,
-    caseOptions: ['red', 'white', 'clear'],
+    caseOptions: ['black', 'red', 'white', 'clear'],
     spine: spine('#f4f4f2', '#111111', 62, '#111111'),
-    look: 'caja de DVD azul (algunas ediciones especiales la traen roja, blanca o transparente); el lomo es BLANCO con una franja negra arriba (el primer tercio, unos 60 mm) que lleva el logotipo PS, la etiqueta PAL blanca y «PlayStation 2» en blanco; debajo, el título en negro sobre blanco, la clasificación de edad y el código (SLES-…, SCES-…)',
+    look: 'caja de DVD azul (algunas ediciones especiales la traen negra, roja, blanca o transparente); el lomo es BLANCO con una franja negra arriba (el primer tercio, unos 60 mm) que lleva el logotipo PS, la etiqueta PAL blanca y «PlayStation 2» en blanco; debajo, el título en negro sobre blanco, la clasificación de edad y el código (SLES-…, SCES-…)',
     variants: [
       {
         name: 'Platinum',

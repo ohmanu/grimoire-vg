@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { casePlastic, spineStyle, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
+import { mediaUrl } from '../media'
 import { CoverArt } from './Cover'
 import { SpineArt, spinePad } from './SpineArt'
 import { goToNeighbour, neighbour } from './selection'
@@ -28,7 +29,7 @@ import {
 import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
 
 const AUTO_SPIN = 36 // °/s
-const HOLD_MS = 2600 // pausa tras voltear con ← →
+const HOLD_MS = 2600 // pausa tras voltear con Mayús + ← →
 /** El plástico transparente a los lados del lomo de la caja de CD, sobre la bandeja negra. */
 const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
@@ -54,8 +55,9 @@ export function Showcase({ items, order }: { items: ItemSummary[]; order: readon
 /** Zona libre: toda la ventana bajo la barra superior, salvo la ficha. */
 function freeArea(): Rect {
   const top = document.querySelector('.bar')?.getBoundingClientRect().bottom ?? 0
-  const panel = document.querySelector('.panel')?.getBoundingClientRect()
-  const right = panel && panel.width > 0 ? panel.left : window.innerWidth
+  // offsetLeft y no getBoundingClientRect: la ficha entra deslizándose y aún no está en su sitio.
+  const panel = document.querySelector<HTMLElement>('.panel')
+  const right = panel && panel.offsetWidth > 0 ? panel.offsetLeft : window.innerWidth
   return { left: 0, top, width: right, height: window.innerHeight - top }
 }
 
@@ -275,13 +277,13 @@ function Stage({
     }
   }, [sc.id, sc.origin, sc.rect, endShowcase])
 
-  // ← → voltean; si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
+  // Mayús + ← → voltean; si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
       if (document.querySelector('dialog[open]')) return
-      // Con Mayús pasan de ejemplar (lo hace App).
-      if (!e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      // Sin Mayús pasan de ejemplar (lo hace App).
+      if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
         e.preventDefault()
         live.current.turn(e.key === 'ArrowLeft' ? -1 : 1)
       }
@@ -317,7 +319,9 @@ function Stage({
         style={{ left: area.left + 24, width: area.width - 48, top: area.top + area.height - 24 }}
       >
         <div>
-          <b className="sc-title">{item.title}</b>
+          <b className="sc-title" title={item.title}>
+            {item.title}
+          </b>
           <span className="muted">
             {p.name}
             {item.region ? ` · ${item.region}` : ''}
@@ -326,22 +330,6 @@ function Stage({
           </span>
         </div>
         <div className="row">
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={neighbour(order, item.id, -1) == null}
-            onClick={() => goToNeighbour(order, item.id, -1)}
-          >
-            ‹ Anterior
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            disabled={neighbour(order, item.id, 1) == null}
-            onClick={() => goToNeighbour(order, item.id, 1)}
-          >
-            Siguiente ›
-          </button>
           {!detail && (
             <button
               type="button"
@@ -351,10 +339,20 @@ function Stage({
               Ver ficha
             </button>
           )}
-          <button type="button" className="btn ghost" onClick={() => live.current.turn(-1)}>
+          <button
+            type="button"
+            className="btn ghost"
+            title="Mayús + ←"
+            onClick={() => live.current.turn(-1)}
+          >
             ← Girar
           </button>
-          <button type="button" className="btn ghost" onClick={() => live.current.turn(1)}>
+          <button
+            type="button"
+            className="btn ghost"
+            title="Mayús + →"
+            onClick={() => live.current.turn(1)}
+          >
             Girar →
           </button>
           <button
@@ -367,6 +365,24 @@ function Stage({
           </button>
           <button type="button" className="btn" onClick={closeShowcase}>
             Guardar en la balda <kbd>Esc</kbd>
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title="Anterior (←)"
+            disabled={neighbour(order, item.id, -1) == null}
+            onClick={() => goToNeighbour(order, item.id, -1)}
+          >
+            ‹ Anterior
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title="Siguiente (→)"
+            disabled={neighbour(order, item.id, 1) == null}
+            onClick={() => goToNeighbour(order, item.id, 1)}
+          >
+            Siguiente ›
           </button>
         </div>
       </div>
@@ -539,7 +555,7 @@ function Front({
   if (item.cover)
     return (
       <CoverArt
-        file={item.cover}
+        src={mediaUrl(item.cover)}
         platform={item.platform}
         format={item.boxFormat}
         caseColor={item.caseColor}
@@ -578,7 +594,7 @@ function Back({
   if (file)
     return (
       <CoverArt
-        file={file}
+        src={mediaUrl(file)}
         platform={item.platform}
         format={item.boxFormat}
         caseColor={item.caseColor}

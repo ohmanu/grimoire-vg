@@ -219,34 +219,6 @@ function WallForm({ wall, formats }: { wall: WallConfig; formats: BoxFormatOverr
             />
           </Group>
 
-          <Group title="Recorrido">
-            <div className="field wide">
-              <div className="seg small" role="radiogroup" aria-label="Recorrido">
-                {(
-                  [
-                    ['rows', 'Por filas, como se lee'],
-                    ['columns', 'Módulo a módulo'],
-                  ] as const
-                ).map(([v, l]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    role="radio"
-                    aria-checked={wall.order === v}
-                    aria-selected={wall.order === v}
-                    onClick={() => set({ order: v })}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <span className="hint">
-                Las cajas siguen el orden de la colección. Si una no cabe, se deja el hueco y pasa a
-                la siguiente balda.
-              </span>
-            </div>
-          </Group>
-
           <Group title="Medidas del mueble" note="String Pocket: 9 travesaños cada 50 mm">
             <Mm
               label="Paso entre travesaños"

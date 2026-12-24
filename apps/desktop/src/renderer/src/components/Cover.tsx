@@ -18,7 +18,7 @@ import { mediaUrl } from '../media'
  * plástico de la caja (el de su plataforma o el especial del ejemplar).
  */
 export function CoverArt({
-  file,
+  src,
   platform: id,
   format,
   caseColor,
@@ -26,7 +26,8 @@ export function CoverArt({
   className,
   style,
 }: {
-  file: string
+  /** Dirección de la imagen (`mediaUrl` o `tempUrl`). */
+  src: string
   platform: PlatformId
   /** Formato de caja del ejemplar (si no, el de su plataforma). */
   format?: string | null
@@ -45,7 +46,7 @@ export function CoverArt({
       style={{ background: casePlastic(id, caseColor), ...style }}
     >
       <img
-        src={mediaUrl(file)}
+        src={src}
         alt=""
         loading="lazy"
         decoding="async"
@@ -83,7 +84,7 @@ export const Cover = memo(function Cover({
     return (
       <CoverArt
         className="cover"
-        file={item.cover}
+        src={mediaUrl(item.cover)}
         platform={item.platform}
         format={item.boxFormat}
         caseColor={item.caseColor}

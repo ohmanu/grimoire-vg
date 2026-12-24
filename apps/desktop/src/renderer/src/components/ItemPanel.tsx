@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import {
   BOX_FORMATS,
   CASE_COLORS,
@@ -11,7 +19,11 @@ import {
   hasPlatinum,
   statusesFor,
   REGIONS,
+  casePlastic,
   defaultBoxFormat,
+  resolveBoxSize,
+  spineStyle,
+  type BoxSize,
   type ItemDetail,
   type ItemInput,
   type MediaKind,
@@ -37,7 +49,7 @@ import { useScribe } from '../scribe'
 import { cancelCovers, coversInBackground, faceList, useCovers } from '../covers'
 import { platform as platformOf } from '@grimoire/core/platforms'
 import { SigilMark } from '@grimoire/ui'
-import { Cover } from './Cover'
+import { Cover, CoverArt } from './Cover'
 import { SigilInput } from './SigilInput'
 import { MetaSearch } from './MetaSearch'
 import { goToNeighbour, neighbour, showBox } from './selection'
@@ -342,6 +354,23 @@ function ItemForm({
     'el de la plataforma'
   const box = BOX_FORMATS.find((b) => b.id === (f.boxFormatId || fmt?.id))
 
+  // La caja tal como está en el formulario: cambia al momento con la plataforma, el formato o las medidas.
+  const own = (k: 'widthMm' | 'heightMm' | 'spineMm') => {
+    const n = num(f[k])
+    return n != null && n > 0 ? { [k]: n } : {}
+  }
+  const look: BoxLook = {
+    platform: f.platform,
+    format: box?.id ?? null,
+    caseColor: f.caseColor || null,
+    capMm: spineStyle(f.platform, f.edition, f.title).capMm ?? 0,
+    size: resolveBoxSize({ ...own('widthMm'), ...own('heightMm'), ...own('spineMm') }, box) ?? {
+      widthMm: 135,
+      heightMm: 190,
+      spineMm: 14,
+    },
+  }
+
   function submit() {
     const input = toInput(f, detail?.acquiredCurrency ?? 'EUR')
     const parsed = ItemInputSchema.safeParse(input)
@@ -498,6 +527,7 @@ function ItemForm({
           {!detail && Object.keys(pending).length > 0 && (
             <PendingImages
               pending={pending}
+              look={look}
               onRemove={(k) =>
                 setPending((p) => {
                   const { [k]: _gone, ...rest } = p
@@ -641,7 +671,7 @@ function ItemForm({
           {detail && (
             <fieldset className="group">
               <legend>Carátulas</legend>
-              <Images detail={detail} />
+              <Images detail={detail} look={look} />
               <CoverSearch detail={detail} />
             </fieldset>
           )}
@@ -760,28 +790,6 @@ function ItemRead({
     <aside className="panel read" aria-label={`Ficha de ${d.title}`}>
       <header className="panel-head">
         <span className="eyebrow">{d.registry}</span>
-        <span className="pager">
-          <button
-            type="button"
-            className="icon"
-            aria-label="Ejemplar anterior"
-            title="Anterior (←)"
-            disabled={neighbour(order, d.id, -1) == null}
-            onClick={() => goToNeighbour(order, d.id, -1)}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="icon"
-            aria-label="Ejemplar siguiente"
-            title="Siguiente (→)"
-            disabled={neighbour(order, d.id, 1) == null}
-            onClick={() => goToNeighbour(order, d.id, 1)}
-          >
-            ›
-          </button>
-        </span>
         <button
           type="button"
           className="btn ghost panel-box"
@@ -892,6 +900,28 @@ function ItemRead({
         <button type="button" className="btn primary" onClick={onEdit}>
           Editar
         </button>
+        <span className="pager">
+          <button
+            type="button"
+            className="icon"
+            aria-label="Ejemplar anterior"
+            title="Anterior (←)"
+            disabled={neighbour(order, d.id, -1) == null}
+            onClick={() => goToNeighbour(order, d.id, -1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="icon"
+            aria-label="Ejemplar siguiente"
+            title="Siguiente (→)"
+            disabled={neighbour(order, d.id, 1) == null}
+            onClick={() => goToNeighbour(order, d.id, 1)}
+          >
+            ›
+          </button>
+        </span>
       </footer>
     </aside>
   )
@@ -937,22 +967,71 @@ function Field({
   )
 }
 
+/** Cómo es la caja del ejemplar, para dibujar sus caras con su proporción y su plástico. */
+interface BoxLook {
+  platform: PlatformId
+  format: string | null
+  caseColor: string | null
+  /** Cabecera de plástico sin carátula (PS3). */
+  capMm: number
+  size: BoxSize
+}
+
+/** Las tres caras en fila y a la misma escala: cada hueco tiene la proporción de esa cara de la caja. */
+function Slots({ look, children }: { look: BoxLook; children: ReactNode }) {
+  const { widthMm, heightMm, spineMm } = look.size
+  const vars = { '--w': widthMm, '--h': heightMm, '--s': spineMm } as CSSProperties
+  return (
+    <div className="slots-box" style={vars}>
+      <div className="slots">{children}</div>
+    </div>
+  )
+}
+
+/** La imagen de una cara, entera y sin deformar; lo que no cubre es el plástico de la caja. */
+function FaceArt({ kind, src, look }: { kind: MediaKind; src: string; look: BoxLook }) {
+  const { platform, format, caseColor, capMm, size } = look
+  if (kind !== 'spine')
+    return (
+      <CoverArt
+        src={src}
+        platform={platform}
+        format={format}
+        caseColor={caseColor}
+        side={kind === 'back' ? 'back' : 'front'}
+      />
+    )
+  const cap = `${(capMm / size.heightMm) * 100}%`
+  return (
+    <span className="cover-art" style={{ background: casePlastic(platform, caseColor) }}>
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={{ left: 0, top: cap, width: '100%', height: `calc(100% - ${cap})` }}
+      />
+    </span>
+  )
+}
+
 /** Imágenes de la búsqueda, a la espera del alta. */
 function PendingImages({
   pending,
+  look,
   onRemove,
 }: {
   pending: Pending
+  look: BoxLook
   onRemove: (kind: keyof Pending) => void
 }) {
   return (
-    <div className="slots">
+    <Slots look={look}>
       {SLOTS.map(([kind, label]) => {
         const tmp = pending[kind as keyof Pending]
         return (
           <div key={kind} className="slot" data-kind={kind}>
             <div className="drop" data-pending>
-              {tmp ? <img src={tempUrl(tmp)} alt={label} draggable={false} /> : <span>—</span>}
+              {tmp ? <FaceArt kind={kind} src={tempUrl(tmp)} look={look} /> : <span>—</span>}
             </div>
             <span className="slot-label">
               {label}
@@ -970,7 +1049,7 @@ function PendingImages({
           </div>
         )
       })}
-    </div>
+    </Slots>
   )
 }
 
@@ -981,11 +1060,11 @@ const SLOTS: [MediaKind, string][] = [
 ]
 
 /** Portada, contraportada y lomo: suelta una imagen encima o haz clic para elegirla. */
-function Images({ detail }: { detail: ItemDetail }) {
+function Images({ detail, look }: { detail: ItemDetail; look: BoxLook }) {
   const media = useMedia()
   const [over, setOver] = useState<MediaKind | null>(null)
   return (
-    <div className="slots">
+    <Slots look={look}>
       {SLOTS.map(([kind, label]) => {
         const m = detail.media.find((x) => x.kind === kind)
         const busy =
@@ -1013,7 +1092,7 @@ function Images({ detail }: { detail: ItemDetail }) {
                 if (path) media.mutate({ via: 'path', itemId: detail.id, kind, path })
               }}
             >
-              {m ? <img src={mediaUrl(m.file)} alt={label} draggable={false} /> : <span>+</span>}
+              {m ? <FaceArt kind={kind} src={mediaUrl(m.file)} look={look} /> : <span>+</span>}
             </button>
             <span className="slot-label">
               {label}
@@ -1031,7 +1110,7 @@ function Images({ detail }: { detail: ItemDetail }) {
           </div>
         )
       })}
-    </div>
+    </Slots>
   )
 }
 

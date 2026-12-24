@@ -15,7 +15,7 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 **Estantería String® Pocket**
 
 - Módulos a escala real, con ganchos y travesaños, que se recolocan según el ancho de la ventana.
-- Baldas automáticas módulo a módulo y colores de rack, balda y pared.
+- Baldas automáticas que se llenan en horizontal, y colores de rack, balda y pared.
 - Lomos por defecto con los colores reales de cada plataforma y sombras del sol.
 - La caja sale de la balda y gira en 3D; «Ver ficha» abre el detalle.
 
@@ -66,12 +66,18 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Las sagas se ordenan por su número, también en romanos: Final Fantasy VII, VIII, IX y X.
 - **Configuración › Apariencia › Cada plataforma empieza balda**: con el orden por plataforma, salta de
   balda al cambiar de una a otra.
-- **Anterior** y **Siguiente** en la ficha y en la caja 3D, también con las flechas del teclado (con
-  Mayús si la caja está fuera).
+- **Anterior** y **Siguiente** en la ficha y en la caja 3D, también con las flechas del teclado, y
+  siempre en la esquina inferior derecha aunque el título sea largo. Con Mayús, las flechas giran la caja.
 - En la caja 3D, el canto, la tapa y la base son del plástico de cada caja.
 - El buscador de carátulas comprueba el país: en PAL solo guarda la española o la inglesa, nunca la
   alemana, la australiana, la rusa ni otras. La norteamericana, solo la portada y de último recurso.
 - Si solo hay una foto de la caja tomada de frente, el buscador recorta el plástico y el fondo.
+- Las baldas se llenan siempre en horizontal, de un módulo al de al lado; ya no hay recorrido «módulo a
+  módulo».
+- Minimizar, maximizar y cerrar van dentro de la barra de la app, sin la barra de título de Windows.
+- Al editar la ficha, la portada, la contraportada y el lomo se ven con la proporción de la caja de su
+  plataforma.
+- Las cajas de PS2 también pueden ser negras.
 
 **Notas**
 

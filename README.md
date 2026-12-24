@@ -113,7 +113,8 @@ pnpm --filter @grimoire/desktop dist
   al centro y gira despacio en 3D sobre una niebla cálida; **Ver ficha**, debajo, abre el detalle.
 - Es un prisma a escala real (ancho, alto y grosor del lomo) con la portada, la contraportada y el
   lomo del ejemplar; sin fotos, caras generadas con los colores de su plataforma.
-- Arrastra para girarla (la suelta con inercia), `←` `→` para voltearla cara a cara y `Esc` o clic en
+- Arrastra para girarla (la suelta con inercia), `Mayús`+`←` `→` para voltearla cara a cara, `←` `→` para pasar
+  al ejemplar anterior o siguiente y `Esc` o clic en
   la niebla para devolverla a su hueco con el movimiento inverso. **Ver caja** en la ficha la abre
   desde cualquier vista.
 - Desdoblamiento RGB solo mientras gira deprisa. Con «reducir movimiento» del sistema aparece sin
@@ -124,7 +125,7 @@ pnpm --filter @grimoire/desktop dist
 - Pared con módulos String Pocket a escala real (mm → px). La app decide cuántos módulos van en
   cada fila según el ancho de la ventana y el zoom, y recoloca las cajas con una transición.
 - Las cajas siguen el orden y los filtros de la colección: si una no cabe, se deja el hueco y pasa
-  a la siguiente balda (por filas, como se lee, o módulo a módulo). Algoritmo puro en
+  a la siguiente balda (en horizontal, de un módulo al de al lado, como se lee). Algoritmo puro en
   `packages/core/src/shelf.ts`.
 - Altura automática: cada módulo lleva las baldas que necesita, cada una justo por debajo de su caja más alta (dos módulos de la misma pared pueden tener distinto número de baldas), o baldas fijas.
 - Colores de rack, balda y pared, para todo el mueble o por módulo.
@@ -148,7 +149,8 @@ pnpm --filter @grimoire/desktop dist
   En la selección múltiple se añaden escribiendo el nombre.
 
 Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+1`/`2`/`3`
-estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `←` `→` voltear la caja · `Esc`
+estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `←` `→` ejemplar anterior o
+siguiente · `Mayús`+`←` `→` voltear la caja · `Esc`
 cerrar la caja, deseleccionar o cerrar la ficha.
 
 ## Estructura

@@ -41,6 +41,7 @@ describe('cajas por plataforma', () => {
     for (const p of ['ps2', 'ps4', 'ps5'] as const)
       expect(casePlastic(p, null)).toBe(CASE_COLORS.blue.color)
     expect(casePlastic('ps2', 'red')).toBe(CASE_COLORS.red.color)
+    expect(casePlastic('ps2', 'black')).toBe(CASE_COLORS.black.color)
     expect(casePlastic('ps2', 'clear')).toBe(CASE_COLORS.clear.color)
     // Un plástico que la plataforma no tiene no cuenta.
     expect(casePlastic('ps4', 'red')).toBe(CASE_COLORS.blue.color)

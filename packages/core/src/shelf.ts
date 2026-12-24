@@ -89,8 +89,6 @@ export const WallConfigSchema = z.object({
   insetMm: z.number().min(0).max(60).default(6),
   /** Pared libre sobre el panel (lo que cabe encima de la balda de arriba, además del panel). */
   headroomMm: z.number().min(130).max(600).default(250),
-  /** Recorrido: por filas a lo largo de todos los módulos (como se lee) o módulo a módulo. */
-  order: z.enum(['rows', 'columns']).default('rows'),
 })
 export type WallConfig = z.output<typeof WallConfigSchema>
 export type WallConfigInput = z.input<typeof WallConfigSchema>
@@ -193,7 +191,8 @@ export function manualShelfPositions(c: WallConfig): number[] {
  * Coloca las cajas en la pared respetando el orden recibido (ya filtrado y ordenado).
  * Si la siguiente caja no cabe a lo ancho, se deja el hueco y se pasa a la siguiente balda;
  * si no cabe a lo alto, también: nunca se rellena un hueco anterior. Si se acaban las baldas,
- * se añade otra fila de módulos. Una caja de otro grupo (`group`) empieza siempre balda. Función pura, O(n).
+ * se añade otra fila de módulos. Las baldas se llenan en horizontal, como se lee: la de arriba de
+ * todos los módulos de la fila, luego la segunda de todos… Una caja de otro grupo (`group`) empieza siempre balda. Función pura, O(n).
  *
  * Con altura automática cada módulo lleva las baldas que necesita: cada una se cuelga en el
  * travesaño más alto que deja pasar su caja más alta, y se añaden baldas mientras quepa la caja
@@ -359,22 +358,15 @@ export function layoutShelves(
     }
   }
 
-  // Recorrido de baldas: (fila, balda, módulo) por filas o (fila, módulo, balda) por columnas.
+  // Recorrido de baldas: fila, balda, módulo.
   let row = 0
   skipOverflow()
   while (i < boxes.length) {
     const placed = placements.length
-    if (c.order === 'rows') {
-      for (let j = 0; j < levels && i < boxes.length; j++) {
-        let any = false
-        for (let col = 0; col < perRow; col++) if (visit(row, col, j)) any = true
-        if (!any) break
-      }
-    } else {
-      for (let col = 0; col < perRow && i < boxes.length; col++) {
-        let j = 0
-        while (j < levels && visit(row, col, j)) j++
-      }
+    for (let j = 0; j < levels && i < boxes.length; j++) {
+      let any = false
+      for (let col = 0; col < perRow; col++) if (visit(row, col, j)) any = true
+      if (!any) break
     }
     if (i < boxes.length && placements.length === placed) {
       // Una fila entera sin colocar nada: esa caja no cabe bajo ningún módulo de abajo.

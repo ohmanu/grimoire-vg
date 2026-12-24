@@ -70,14 +70,42 @@ function resolveDataDir(): string {
   return dir
 }
 
+/** Alto de la barra superior de la interfaz (.bar en app.css): los botones de la ventana la ocupan entera. */
+const BAR_HEIGHT = 60
+
+/** Fondo de la ventana y botones de minimizar, maximizar y cerrar, según el tema claro u oscuro. */
+const windowColors = () => {
+  const dark = nativeTheme.shouldUseDarkColors
+  return {
+    background: dark ? '#12110F' : '#F3F0E9',
+    // Fondo transparente: se ve la barra de la app (o la niebla de la caja 3D) detrás de los botones.
+    overlay: {
+      color: '#00000000',
+      symbolColor: dark ? '#ECE7DE' : '#141312',
+      height: BAR_HEIGHT - 1,
+    },
+  }
+}
+
+function paintWindow(): void {
+  if (!win || win.isDestroyed()) return
+  const c = windowColors()
+  win.setBackgroundColor(c.background)
+  win.setTitleBarOverlay(c.overlay)
+}
+
 function createWindow(): void {
+  const colors = windowColors()
   win = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 720,
     minHeight: 520,
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#12110F' : '#F3F0E9',
+    backgroundColor: colors.background,
+    // Sin barra de título de Windows: los botones de la ventana van dentro de la barra de la app.
+    titleBarStyle: 'hidden',
+    titleBarOverlay: colors.overlay,
     title: 'Grimoire.vg',
     icon,
     autoHideMenuBar: true,
@@ -321,7 +349,7 @@ if (!app.requestSingleInstanceLock()) {
           pickImage,
           setTheme: (theme) => {
             nativeTheme.themeSource = theme
-            win?.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#12110F' : '#F3F0E9')
+            paintWindow()
           },
           meta,
           temp,
@@ -331,6 +359,8 @@ if (!app.requestSingleInstanceLock()) {
       ),
     )
     createWindow()
+    // Con el tema del sistema, los botones cambian cuando cambia Windows.
+    nativeTheme.on('updated', paintWindow)
     // Copia automática: un minuto después de abrir (para no frenar el arranque) y, con la app
     // abierta, cada pocas horas se mira si ya toca.
     const autoBackup = () =>

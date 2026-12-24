@@ -80,9 +80,10 @@ describe('colocación en la estantería', () => {
     expect(first(0, 1)).toBeUndefined()
   })
 
-  it('por columnas llena un módulo entero antes del siguiente', () => {
-    const l = layoutShelves(many(PER_SHELF * 2), 3, cfg({ order: 'columns' }))
-    expect(l.placements.find((p) => p.id === PER_SHELF + 1)).toMatchObject({ col: 0, shelf: 1 })
+  it('llena en horizontal aunque la pared se guardara con el antiguo recorrido por módulos', () => {
+    const saved = WallConfigSchema.parse({ order: 'columns' })
+    const l = layoutShelves(many(PER_SHELF * 2), 3, saved)
+    expect(l.placements.find((p) => p.id === PER_SHELF + 1)).toMatchObject({ col: 1, shelf: 0 })
   })
 
   it('añade filas de módulos cuando se acaban las baldas', () => {
@@ -126,19 +127,8 @@ describe('colocación en la estantería', () => {
   })
 
   it('con altura automática cada módulo lleva las baldas que necesita', () => {
-    // Por columnas: el primer módulo, solo Switch (170 mm), cabe en tres baldas; el segundo, con
-    // DVD (190 mm), solo en dos. El tercero lleva una DVD arriba y, debajo, baldas libres.
     const swShelf = 47
-    const l = layoutShelves(
-      [...many(swShelf * 3, sw), ...many(PER_SHELF * 2 + 1, dvd, 1000)],
-      3,
-      cfg({ order: 'columns' }),
-    )
-    expect(l.modules.map((m) => m.shelves.length)).toEqual([3, 2, 3])
-    expect(l.modules[0]!.shelves.map((s) => s.yMm)).toEqual([50, 250, 450])
-    expect(l.modules[1]!.shelves.map((s) => s.yMm)).toEqual([50, 300])
-    expect(l.modules[2]!.shelves.map((s) => s.yMm)).toEqual([50, 200, 450])
-    // Por filas pasa lo mismo: bajo la balda de DVD de 300 no cabe una Switch y ese módulo se
+    // Bajo la balda de DVD de 300 no cabe una Switch y ese módulo se
     // queda en dos baldas, mientras el de al lado cuelga la tercera.
     const r = layoutShelves(
       [

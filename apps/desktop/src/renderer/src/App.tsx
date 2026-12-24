@@ -92,7 +92,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // ← → pasan de ficha; con la caja 3D fuera la giran, y pasan de ejemplar con Mayús.
+  // ← → pasan de ejemplar, en la ficha y con la caja 3D fuera (con Mayús la giran: lo hace Showcase).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -101,7 +101,7 @@ export function App() {
       // Editando la ficha las flechas no hacen nada: solo pasa la de lectura.
       if (document.querySelector('dialog[open], .panel-form')) return
       const { showcase, panel } = useUi.getState()
-      if (showcase && !e.shiftKey) return
+      if (showcase && e.shiftKey) return
       const id = showcase?.id ?? (panel.mode === 'item' ? panel.id : null)
       if (id == null) return
       e.preventDefault()
