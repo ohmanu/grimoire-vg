@@ -30,6 +30,7 @@ export function SpineArt({
   fontSize,
   min = 3,
   photo = true,
+  sync = false,
 }: {
   item: Pick<ItemSummary, 'platform' | 'edition' | 'title' | 'spine' | 'boxFormat' | 'caseColor'>
   /** Píxeles por milímetro. */
@@ -39,6 +40,8 @@ export function SpineArt({
   min?: number
   /** Si hay foto del lomo, usarla (si no, el lomo por defecto). */
   photo?: boolean
+  /** Pintar la cara ya con la foto (la caja 3D). */
+  sync?: boolean
 }) {
   const s = spineStyle(item.platform, item.edition, item.title)
   const cap = s.capMm ? <i className="spine-cap" style={{ height: s.capMm * k }} /> : null
@@ -59,6 +62,7 @@ export function SpineArt({
         className="spine-photo"
         src={mediaUrl(item.spine!)}
         alt=""
+        decoding={sync ? 'sync' : 'auto'}
         draggable={false}
         style={plastic}
       />

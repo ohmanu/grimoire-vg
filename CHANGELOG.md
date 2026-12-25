@@ -91,6 +91,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   tienen el tuyo.
 - El buscador de carátulas mide el lomo antes de guardarlo: ya no se cuela la franja negra «PLAYSTATION 3»
   de las primeras portadas de PS3.
+- La caja 3D ya no parpadea: al pasar al anterior o al siguiente la niebla se queda puesta, la portada y la
+  contraportada salen con su imagen desde el principio, y el borde de color no tiembla al arrastrar.
 
 **Notas**
 

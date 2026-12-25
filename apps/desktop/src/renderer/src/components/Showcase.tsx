@@ -49,7 +49,77 @@ export function Showcase({ items, order }: { items: ItemSummary[]; order: readon
   }, [sc, item, endShowcase])
 
   if (!sc || !item) return null
-  return <Stage key={sc.id} sc={sc} item={item} order={order} />
+  return <Fog sc={sc} item={item} items={items} order={order} />
+}
+
+const faces = (item: ItemSummary) =>
+  [item.cover, item.spine].flatMap((f) => (f ? [mediaUrl(f)] : []))
+
+/** Espera a que las imágenes estén descodificadas, con un tope: nunca deja la caja parada. */
+function decoded(urls: readonly string[], maxMs = 400): Promise<unknown> {
+  const all = urls.map((src) => {
+    const img = new Image()
+    img.src = src
+    return img.decode().catch(() => undefined)
+  })
+  return Promise.race([Promise.all(all), new Promise((r) => setTimeout(r, maxMs))])
+}
+
+/**
+ * La niebla y la caja que se ve. La niebla se queda puesta al pasar de un ejemplar a otro, y la caja
+ * anterior no se va hasta que la siguiente tiene sus imágenes: si no, la estantería daba un fogonazo.
+ */
+function Fog({
+  sc,
+  item,
+  items,
+  order,
+}: {
+  sc: ShowcaseState
+  item: ItemSummary
+  items: ItemSummary[]
+  order: readonly number[]
+}) {
+  const closeShowcase = useUi((s) => s.closeShowcase)
+  const [visible, setVisible] = useState(false)
+  const [stage, setStage] = useState({ sc, item, swap: false })
+  const current = stage.sc.id === sc.id
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setVisible(true))
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  useEffect(() => {
+    if (current) return
+    let live = true
+    void decoded(faces(item)).then(() => {
+      if (live) setStage({ sc, item, swap: true })
+    })
+    return () => {
+      live = false
+    }
+  }, [current, sc, item])
+
+  // Los de al lado, preparados: Anterior y Siguiente cambian la caja al momento.
+  useEffect(() => {
+    if (!current) return
+    const near = [neighbour(order, sc.id, 1), neighbour(order, sc.id, -1)]
+    void decoded(items.filter((i) => near.includes(i.id)).flatMap(faces))
+  }, [current, sc.id, items, order])
+
+  return (
+    <div className="showcase" data-vis={(visible && !sc.closing) || undefined}>
+      <div className="sc-fog" onClick={closeShowcase} aria-hidden="true" />
+      <Stage
+        key={stage.sc.id}
+        sc={current ? sc : stage.sc}
+        item={current ? item : stage.item}
+        swap={stage.swap}
+        order={order}
+      />
+    </div>
+  )
 }
 
 /** Zona libre: toda la ventana bajo la barra superior, salvo la ficha. */
@@ -79,10 +149,13 @@ const prefersReduced = () => window.matchMedia('(prefers-reduced-motion: reduce)
 function Stage({
   sc,
   item,
+  swap,
   order,
 }: {
   sc: ShowcaseState
   item: ItemSummary
+  /** Sustituye a otra caja que ya estaba fuera. */
+  swap: boolean
   order: readonly number[]
 }) {
   const endShowcase = useUi((s) => s.endShowcase)
@@ -95,13 +168,20 @@ function Stage({
   }
   const [area, setArea] = useState(freeArea)
   const [auto, setAuto] = useState(() => !prefersReduced())
-  const [visible, setVisible] = useState(false)
   const k = fitScale(box, area)
 
   const boxRef = useRef<HTMLDivElement>(null)
   const splitRef = useRef<HTMLDivElement>(null)
   // Lo que el bucle de animación lee en cada fotograma sin volver a montar el efecto.
-  const live = useRef({ area, k, auto, box, closing: false, turn: (_dir: number) => {} })
+  const live = useRef({
+    area,
+    k,
+    auto,
+    box,
+    closing: false,
+    faces: faces(item),
+    turn: (_dir: number) => {},
+  })
 
   useEffect(() => {
     live.current.area = area
@@ -113,15 +193,17 @@ function Stage({
   useEffect(() => {
     const onResize = () => setArea(freeArea())
     window.addEventListener('resize', onResize)
-    const raf = requestAnimationFrame(() => {
-      setArea(freeArea())
-      setVisible(true)
-    })
+    const raf = requestAnimationFrame(() => setArea(freeArea()))
     return () => {
       window.removeEventListener('resize', onResize)
       cancelAnimationFrame(raf)
     }
   }, [])
+
+  // La contraportada llega con la ficha: se prepara antes de que el giro la enseñe.
+  useEffect(() => {
+    if (back) void decoded([mediaUrl(back)])
+  }, [back])
 
   // El bucle: vuelo de salida, giro (automático, arrastre con inercia, volteo) y vuelta a su sitio.
   useEffect(() => {
@@ -141,6 +223,10 @@ function Stage({
     let prev: Pose | null = null
     let last = 0
     let raf = 0
+    let split = 0
+    // La caja espera en su sitio, de lomo, hasta que la portada se puede pintar.
+    let ready = false
+    void decoded(L.faces).then(() => (ready = true))
 
     const fly = (from: Pose, legs: Leg[], then: () => void) => {
       flight = { from, legs, t0: performance.now(), then }
@@ -160,7 +246,8 @@ function Stage({
         () => (a = end.a),
       )
     } else {
-      pose = reduce ? { ...end, o: 0 } : ghostPose(end)
+      // Al cambiar de ejemplar la caja no se apaga: la nueva ocupa el sitio de la otra.
+      pose = swap ? { ...end, s: reduce ? 1 : 0.95 } : reduce ? { ...end, o: 0 } : ghostPose(end)
       fly(pose, [{ to: end, ms: reduce ? 180 : 380, ease: easeOut }], () => (a = end.a))
     }
 
@@ -197,6 +284,7 @@ function Stage({
       last = now
       if (useUi.getState().showcase?.closing && !L.closing) close()
 
+      if (flight && !ready && !L.closing) flight.t0 = now
       if (flight) {
         const r = sample(flight.from, flight.legs, now - flight.t0)
         pose = r.pose
@@ -229,9 +317,12 @@ function Stage({
       el.style.transform = poseTransform(pose)
       el.style.opacity = String(pose.o)
       const d = reduce ? 0 : splitPx(drag ? Math.max(Math.abs(v), 120) : spinV, flyV)
+      // Suavizado: con la velocidad tal cual, el borde de color temblaba al arrastrar.
+      split += (d - split) * Math.min(1, dt * 8)
+      const px = split < 0.5 ? 0 : Math.round(split * 10) / 10
       if (splitRef.current)
-        splitRef.current.style.filter = d
-          ? `drop-shadow(${d}px 0 0 var(--sc-r)) drop-shadow(${-d}px 0 0 var(--sc-c))`
+        splitRef.current.style.filter = px
+          ? `drop-shadow(${px}px 0 0 var(--sc-r)) drop-shadow(${-px}px 0 0 var(--sc-c))`
           : ''
       raf = requestAnimationFrame(tick)
     }
@@ -275,7 +366,7 @@ function Stage({
       el.removeEventListener('pointerup', up)
       el.removeEventListener('pointercancel', up)
     }
-  }, [sc.id, sc.origin, sc.rect, endShowcase])
+  }, [sc.id, sc.origin, sc.rect, swap, endShowcase])
 
   // Mayús + ← → voltean; si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
   useEffect(() => {
@@ -303,10 +394,8 @@ function Stage({
 
   const p = platform(item.platform)
   const detail = useUi((s) => s.panel.mode === 'item' && s.panel.id === item.id)
-  const closing = sc.closing
   return (
-    <div className="showcase" data-vis={(visible && !closing) || undefined}>
-      <div className="sc-fog" onClick={closeShowcase} aria-hidden="true" />
+    <>
       <div className="sc-split" ref={splitRef}>
         <div className="sc-scene" style={{ perspective: Math.max(1600, box.heightMm * k * 3) }}>
           <div className="sc-box" ref={boxRef} title="Arrastra para girarla">
@@ -386,7 +475,7 @@ function Stage({
           </button>
         </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -481,7 +570,7 @@ const Prism = memo(function Prism({
         D,
         H,
         at.spine,
-        <SpineArt item={item} k={k} fontSize={Math.min(15, (D - 2 * pad.x) * 0.58)} min={4} />,
+        <SpineArt item={item} k={k} fontSize={Math.min(15, (D - 2 * pad.x) * 0.58)} min={4} sync />,
         side ? SIDE_PLASTIC : below(body),
         side ? 'sc-side' : '',
         side ? { padding: `${pad.y}px ${pad.x}px`, boxSizing: 'border-box' } : undefined,
@@ -559,6 +648,7 @@ function Front({
         platform={item.platform}
         format={item.boxFormat}
         caseColor={item.caseColor}
+        sync
       />
     )
   const p = platform(item.platform)
@@ -599,6 +689,7 @@ function Back({
         format={item.boxFormat}
         caseColor={item.caseColor}
         side="back"
+        sync
       />
     )
   const p = platform(item.platform)

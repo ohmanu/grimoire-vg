@@ -23,6 +23,7 @@ export function CoverArt({
   format,
   caseColor,
   side = 'front',
+  sync = false,
   className,
   style,
 }: {
@@ -34,6 +35,8 @@ export function CoverArt({
   /** Plástico especial del ejemplar (una PS2 roja…). */
   caseColor?: string | null
   side?: 'front' | 'back'
+  /** Pintar la cara ya con la imagen (la caja 3D): si no, sale un instante del color del plástico. */
+  sync?: boolean
   className?: string
   style?: CSSProperties
 }) {
@@ -48,8 +51,8 @@ export function CoverArt({
       <img
         src={src}
         alt=""
-        loading="lazy"
-        decoding="async"
+        loading={sync ? 'eager' : 'lazy'}
+        decoding={sync ? 'sync' : 'async'}
         draggable={false}
         style={{
           left: pct(win.x),
