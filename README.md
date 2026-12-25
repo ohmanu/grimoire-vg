@@ -63,7 +63,8 @@ pnpm --filter @grimoire/desktop dist
 
 - **Tasación** (barra superior): lo que vale la colección en euros, los juegos más caros y el valor por
   plataforma. Claude busca el precio según la versión por país, la edición, la completitud y el estado, y
-  guarda sus fuentes; el precio que pongas tú en la ficha manda siempre.
+  guarda sus fuentes; el precio que pongas tú manda siempre. Las fuentes y los
+  botones de tasar salen en la ficha solo dentro de esta sección; en las demás, la ficha enseña la cifra.
 - Las cifras en otras monedas se convierten con el cambio diario del Banco Central Europeo.
 
 ### Fase 6: Oráculo

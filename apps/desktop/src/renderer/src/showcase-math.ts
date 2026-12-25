@@ -130,6 +130,35 @@ export function sample(
 export const poseTransform = (p: Pose) =>
   `translate3d(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px, ${p.z.toFixed(2)}px) scale(${p.s.toFixed(4)}) rotateY(${p.a.toFixed(2)}deg)`
 
+/**
+ * Cuánto se ve de ancha una cara vertical respecto a su ancho real (1 de frente, 0 de canto, negativo
+ * de espaldas), con la perspectiva: `angle` es hacia dónde mira en el prisma (0 portada, -90 lomo),
+ * `half` lo que dista del centro y `cx` el centro de la vista.
+ */
+export function foreshorten(
+  p: Pose,
+  angle: number,
+  half: number,
+  perspective: number,
+  cx: number,
+): number {
+  const t = ((p.a + angle) * Math.PI) / 180
+  const nx = Math.sin(t)
+  const nz = Math.cos(t)
+  const x = p.x - cx + p.s * half * nx
+  const depth = perspective - p.z - p.s * half * nz
+  return (p.s * perspective * (depth * nz - x * nx)) / depth ** 2
+}
+
+/**
+ * Suavizado a lo ancho, en px de la cara, para que al encogerse no baile lo que lleva impreso: el
+ * navegador se salta columnas enteras y las letras parpadean. De frente no hace falta.
+ */
+export function smoothPx(shrink: number, dpr = 1): number {
+  if (shrink <= 0 || shrink >= 0.8) return 0
+  return Math.min(40, (0.5 * Math.sqrt((0.8 / shrink) ** 2 - 1)) / dpr)
+}
+
 /** Desdoblamiento RGB en px según la velocidad de giro (°/s) y de vuelo (px/s). */
 export function splitPx(spinDegPerS: number, flyPxPerS: number): number {
   const d = Math.abs(spinDegPerS) * 0.012 + Math.abs(flyPxPerS) * 0.002

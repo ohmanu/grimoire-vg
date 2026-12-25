@@ -557,7 +557,7 @@ select,
 }
 /* La ficha de un juego, algo más ancha que los demás paneles. */
 .panel.detail {
-  width: min(540px, 46vw);
+  width: min(580px, 48vw);
 }
 @keyframes panel-in {
   from {

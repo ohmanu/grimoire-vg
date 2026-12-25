@@ -3,11 +3,28 @@ import { ItemInputSchema, type ItemDetail } from '@grimoire/core'
 import { CONFIDENCE_LABEL, euros } from '../labels'
 import { appraise, isAppraising, stopAppraisal, usePrices } from '../prices'
 import { usePriceHistory, useScribeStatus, useSetValue } from '../queries'
+import { useUi } from '../store'
 
 const day = (at: string) => new Date(at).toLocaleDateString('es')
 
-/** El valor de un ejemplar en su ficha: la cifra, de dónde sale, y tu precio si prefieres ponerlo. */
-export function ItemValue({ detail: d }: { detail: ItemDetail }) {
+/** El valor de un ejemplar en su ficha: solo la cifra; de dónde sale y cómo cambiarla, en la Tasación. */
+export function ItemValue({ detail }: { detail: ItemDetail }) {
+  const full = useUi((s) => s.view === 'value')
+  const cents = usePriceHistory(detail.id).data?.[0]?.valueCents
+  if (full) return <Appraisal detail={detail} />
+  if (cents == null) return null
+  return (
+    <section className="read-section item-value">
+      <h2 className="lbl">Valor</h2>
+      <p className="item-price">
+        <b>{euros(cents)}</b>
+      </p>
+    </section>
+  )
+}
+
+/** La cifra con su horquilla, sus fuentes y tu precio si prefieres ponerlo. */
+function Appraisal({ detail: d }: { detail: ItemDetail }) {
   const history = usePriceHistory(d.id).data
   const claude = useScribeStatus().data
   const running = usePrices((s) => s.running.find((r) => r.ids.includes(d.id)))

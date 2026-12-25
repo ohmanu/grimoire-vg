@@ -3,10 +3,12 @@ import {
   centerPose,
   easeOut,
   fitScale,
+  foreshorten,
   liftedPose,
   nearestTurn,
   restPose,
   sample,
+  smoothPx,
   splitPx,
 } from './showcase-math'
 
@@ -60,5 +62,20 @@ describe('caja 3D', () => {
     expect(splitPx(40, 0)).toBe(0)
     expect(splitPx(300, 0)).toBeGreaterThan(3)
     expect(splitPx(5000, 0)).toBe(5)
+  })
+
+  it('una cara de canto se ve sin ancho y se suaviza más cuanto más se aplasta', () => {
+    const at = (a: number, angle: number, x = 600) =>
+      foreshorten({ x, y: 0, z: 0, s: 1, a, o: 1 }, angle, 16, 1600, 600)
+    expect(at(0, 0)).toBeCloseTo(1, 1)
+    expect(at(90, -90)).toBeCloseTo(1, 1)
+    expect(at(0, 180)).toBeLessThan(0)
+    expect(Math.abs(at(90, 0))).toBeLessThan(0.02)
+    // A la izquierda de la vista, la portada aún se ve algo con la caja a 90°.
+    expect(at(90, 0, 300)).toBeGreaterThan(0.1)
+    expect(smoothPx(1)).toBe(0)
+    expect(smoothPx(-0.5)).toBe(0)
+    expect(smoothPx(0.05)).toBeGreaterThan(smoothPx(0.2))
+    expect(smoothPx(0.0001)).toBe(40)
   })
 })

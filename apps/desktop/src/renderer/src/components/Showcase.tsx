@@ -13,12 +13,14 @@ import {
   easeInOut,
   easeOut,
   fitScale,
+  foreshorten,
   ghostPose,
   liftedPose,
   nearestTurn,
   poseTransform,
   restPose,
   sample,
+  smoothPx,
   splitPx,
   type BoxMm,
   type Leg,
@@ -38,6 +40,12 @@ const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
 const LIP = 1
 /** Medida par en píxeles enteros: los bordes de la cara caen justo en los de su capa. */
 const even = (px: number) => 2 * Math.round(px / 2)
+/** Las caras con dibujo y hacia dónde mira cada una en el prisma. */
+const PRINTED = [
+  ['front', 0],
+  ['back', 180],
+  ['spine', -SPINE_ANGLE],
+] as const
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
 
 /** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
@@ -171,14 +179,17 @@ function Stage({
   }
   const [area, setArea] = useState(freeArea)
   const k = fitScale(box, area)
+  const perspective = Math.max(1600, box.heightMm * k * 3)
 
   const boxRef = useRef<HTMLDivElement>(null)
   const splitRef = useRef<HTMLDivElement>(null)
+  const smoothRef = useRef<SVGSVGElement>(null)
   // Lo que el bucle de animación lee en cada fotograma sin volver a montar el efecto.
   const live = useRef({
     area,
     k,
     box,
+    perspective,
     closing: false,
     faces: faces(item),
   })
@@ -187,6 +198,7 @@ function Stage({
     live.current.area = area
     live.current.k = k
     live.current.box = box
+    live.current.perspective = perspective
   })
 
   useEffect(() => {
@@ -269,6 +281,22 @@ function Stage({
       }
     }
 
+    // Cada cara, suavizada a lo ancho según lo aplastada que se ve.
+    const smooth = () => {
+      for (const [key, angle] of PRINTED) {
+        const half = ((key === 'spine' ? L.box.widthMm : L.box.spineMm) * L.k) / 2
+        const seen = foreshorten(pose, angle, half, L.perspective, window.innerWidth / 2)
+        const px = smoothPx(seen, window.devicePixelRatio)
+        const face = el.querySelector<HTMLElement>(`.sc-${key}`)
+        if (!face) continue
+        if (px)
+          smoothRef.current
+            ?.querySelector(`#sc-smooth-${key} feGaussianBlur`)
+            ?.setAttribute('stdDeviation', `${px.toFixed(2)} 0`)
+        face.style.filter = px ? `url(#sc-smooth-${key})` : ''
+      }
+    }
+
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - (last || now)) / 1000)
       last = now
@@ -298,6 +326,7 @@ function Stage({
       prev = pose
       el.style.transform = poseTransform(pose)
       el.style.opacity = String(pose.o)
+      smooth()
       const d = reduce ? 0 : splitPx(drag ? Math.max(Math.abs(v), 120) : spinV, flyV)
       // Suavizado: con la velocidad tal cual, el borde de color temblaba al arrastrar.
       split += (d - split) * Math.min(1, dt * 8)
@@ -359,11 +388,33 @@ function Stage({
   }, [sc.id])
 
   const p = platform(item.platform)
+  const clear = !!spineStyle(item.platform, item.edition, item.title).capMm
   const detail = useUi((s) => s.panel.mode === 'item' && s.panel.id === item.id)
   return (
     <>
+      <svg ref={smoothRef} width="0" height="0" aria-hidden="true">
+        {PRINTED.map(([key]) => (
+          <filter
+            key={key}
+            id={`sc-smooth-${key}`}
+            x="0"
+            y="0"
+            width="1"
+            height="1"
+            colorInterpolationFilters="sRGB"
+          >
+            <feGaussianBlur stdDeviation="0" />
+            {/* El borde se queda opaco; con cabecera transparente (PS3) no se puede. */}
+            {!clear && (
+              <feComponentTransfer>
+                <feFuncA type="linear" slope="100" />
+              </feComponentTransfer>
+            )}
+          </filter>
+        ))}
+      </svg>
       <div className="sc-split" ref={splitRef}>
-        <div className="sc-scene" style={{ perspective: Math.max(1600, box.heightMm * k * 3) }}>
+        <div className="sc-scene" style={{ perspective }}>
           <div className="sc-box" ref={boxRef} title="Arrastra para girarla">
             <Prism item={item} box={box} k={k} back={back} />
           </div>

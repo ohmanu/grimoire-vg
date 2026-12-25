@@ -145,7 +145,7 @@ export function ValueView({ items }: { items: ItemSummary[] }) {
           <h2>Todavía no hay precios</h2>
           <p className="muted">
             Claude busca lo que se paga por cada juego según su versión, edición, completitud y
-            estado. También puedes poner tú el precio en la ficha.
+            estado. También puedes poner tú el precio: abre su ficha y vuelve a esta sección.
           </p>
         </div>
       )}
