@@ -45,14 +45,17 @@ export function ValueView({ items }: { items: ItemSummary[] }) {
       weak: priced.filter((i) => i.value.confidence === 'low'),
       unpriced: items.filter((i) => i.value && i.value.cents == null),
       pending: pendingAppraisal(items),
+      // Todos menos los que tienen tu precio, que manda siempre.
+      again: items.filter((i) => !i.value?.manual),
+      tried: items.some((i) => i.value && !i.value.manual),
       old: priced.filter((i) => !i.value.manual && Date.parse(i.value.at) < limit),
     }
   }, [items, limit])
 
-  const confirm = (list: readonly ItemSummary[], title: string) =>
+  const confirm = (list: readonly ItemSummary[], title: string, extra = '') =>
     ask({
       title,
-      message: `Claude busca en internet lo que se paga por cada uno según su versión, edición, completitud y estado: ${plural(Math.ceil(list.length / APPRAISE_BATCH), 'consulta', 'consultas')} de tu plan, de cinco en cinco juegos. Puedes parar cuando quieras: lo ya tasado se queda.`,
+      message: `Claude busca en internet lo que se paga por cada uno según su versión, edición, completitud y estado: ${plural(Math.ceil(list.length / APPRAISE_BATCH), 'consulta', 'consultas')} de tu plan, de cinco en cinco juegos. Puedes parar cuando quieras: lo ya tasado se queda.${extra && ` ${extra}`}`,
       confirmLabel: 'Tasar',
       onConfirm: () => appraise(list),
     })
@@ -105,6 +108,23 @@ export function ValueView({ items }: { items: ItemSummary[] }) {
                 Actualizar {plural(d.old.length, 'precio antiguo', 'precios antiguos')}
               </button>
             )}
+            {d.tried && d.again.length > d.pending.length && (
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!claude?.loggedIn}
+                title="Vuelve a buscar el precio de todos los que se ven, aunque ya lo tengan"
+                onClick={() =>
+                  confirm(
+                    d.again,
+                    `¿Retasar ${plural(d.again.length, 'ejemplar', 'ejemplares')}?`,
+                    'Van todos los que se ven con los filtros de ahora, también los que ya tienen precio; los precios que has puesto tú no se tocan.',
+                  )
+                }
+              >
+                Retasar todo
+              </button>
+            )}
             {d.priced.length > 0 && (
               <button type="button" className="btn ghost" onClick={() => exportCsv(d.priced)}>
                 Exportar a Excel (CSV)
@@ -146,7 +166,7 @@ export function ValueView({ items }: { items: ItemSummary[] }) {
           {d.moved.length > 0 && (
             <Total
               label="Desde la primera tasación"
-              note={`en los ${d.moved.length} tasados más de una vez`}
+              note={`en ${plural(d.moved.length, 'ejemplar tasado', 'ejemplares tasados')} más de una vez`}
             >
               {signed(d.change)}
             </Total>

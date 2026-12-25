@@ -312,7 +312,12 @@ Reglas:
   pegatina, etiquetas de tienda o de precio, alquiler, promoción. Aunque sea algo más pequeña, si
   llega al mínimo de resolución. Solo si la edición pedida es justo esa (o no hay otra) vale la que
   lleva pegatinas, y dilo en la nota.
-- El lomo suelto debe ser una tira vertical (más alta que ancha).
+- El lomo suelto debe ser una tira vertical (más alta que ancha) y llevar SOLO el lomo: si trae pegado un
+  trozo de la portada o de la contraportada, no vale.
+- En las primeras carátulas de PS3 (2006-2009), la portada lleva a la izquierda una franja negra vertical con
+  el logotipo de PlayStation y «PLAYSTATION 3» en gris. Esa franja es de la PORTADA, no del lomo: el lomo es
+  la tira de al lado, con el título. No la incluyas entre "spineFrom" y "spineTo" ni la quites con
+  "artFrom".
 - Para la carátula completa da dónde empieza y acaba el lomo, en fracción del ancho de la imagen
   (de 0 a 1, medido desde la izquierda), y si la contraportada está a la izquierda (lo normal).
 - Portada y contraportada sueltas: muchos escaneos llevan pegadas a los lados las tiras del lomo (las
@@ -591,9 +596,27 @@ export interface ImageTool {
   pixels?(bytes: Uint8Array): Pixels | null
 }
 
+/** Ancho del lomo entre el alto del papel, según las medidas de la caja. */
+function spineRatio(platform: PlatformId): number {
+  const fmt = defaultBoxFormat(platform)
+  return fmt ? fmt.spineMm / (fmt.art?.h ?? fmt.heightMm) : 14 / 170
+}
+
+/** Cuánto puede pasarse un lomo de lo que mide el de su caja (los escaneos varían un poco). */
+const SPINE_SLACK = 1.35
+
+/**
+ * ¿Es demasiado ancho para ser solo el lomo? Entonces lleva pegado un trozo de otra cara, como la franja
+ * negra «PLAYSTATION 3» de las primeras portadas de PS3.
+ */
+export function spineTooWide(width: number, height: number, platform: PlatformId): boolean {
+  return width > height * spineRatio(platform) * SPINE_SLACK
+}
+
 /**
  * Corta una carátula completa en contraportada, lomo y portada. Usa dónde ve Claude el lomo si es
- * razonable; si no, reparte el ancho según las medidas de la caja.
+ * razonable; si no, reparte el ancho según las medidas de la caja. Si lo ve demasiado ancho, se queda con
+ * el borde que cuadra con el centro de la carátula, donde siempre está el lomo, y mide desde ahí.
  */
 export function splitCover(
   width: number,
@@ -608,6 +631,12 @@ export function splitCover(
   if (seen && seen.spineFrom > 0.3 && seen.spineTo < 0.7 && w > 0.015 && w < 0.2) {
     from = Math.round(seen.spineFrom * width)
     to = Math.round(seen.spineTo * width)
+    if (spineTooWide(to - from, height, platform)) {
+      const spine = Math.round(height * spineRatio(platform))
+      const centred = (width - spine) / 2
+      if (Math.abs(from - centred) <= Math.abs(to - spine - centred)) to = from + spine
+      else from = to - spine
+    }
   } else {
     const spine = Math.max(1, Math.round((width * fmt.spineMm) / (2 * fmt.widthMm + fmt.spineMm)))
     from = Math.floor((width - spine) / 2)
@@ -945,6 +974,11 @@ export function createCoverFinder(deps: {
           (k) => pick.data[k]?.flatScan === false,
         )
         for (const k of photos) pick.data[k] = null
+        // Un lomo suelto con un trozo de otra cara pegado tampoco: se saca de la carátula completa o se
+        // queda el genérico.
+        const loose = pick.data.spine && byName.get(pick.data.spine.file)
+        const wide = !!loose && spineTooWide(loose.width, loose.height, platform)
+        if (wide) pick.data.spine = null
         const full = pick.data.full
         const sheet = full && byName.get(full.file)
         const chosen = (['front', 'back', 'spine'] as const).map((k) => {
@@ -989,7 +1023,11 @@ export function createCoverFinder(deps: {
             const trim = k === 'spine' ? null : trimFace(f.width, f.height, p.artFrom, p.artTo)
             if (trim) {
               images[k] = await save(deps.images.crop(f.bytes, trim.face), 'jpg', p.region)
-              if (trim.strip && (!strip || (exact && !strip.exact)))
+              if (
+                trim.strip &&
+                !spineTooWide(trim.strip.width, trim.strip.height, platform) &&
+                (!strip || (exact && !strip.exact))
+              )
                 strip = {
                   bytes: deps.images.crop(f.bytes, trim.strip),
                   exact,
@@ -1018,6 +1056,8 @@ export function createCoverFinder(deps: {
           details.doubleCase = true
           notes.push('La portada es de caja doble: va en la caja gruesa.')
         }
+        if (wide && !images.spine)
+          notes.push('El lomo encontrado traía pegado un trozo de otra cara: va el genérico.')
         if (edition && images.front && !frontExact)
           notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
         if (!images.front && photos.includes('front'))

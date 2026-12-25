@@ -13,6 +13,7 @@ import {
   isPublicHttps,
   faceRegionOk,
   spineLangOk,
+  spineTooWide,
   splitCover,
   trimFace,
   type ImageTool,
@@ -83,6 +84,38 @@ describe('splitCover', () => {
     expect(r.spine).toEqual({ x: 470, y: 0, width: 60, height: 600 })
     expect(r.back.x).toBe(0)
     expect(r.front.x).toBe(530)
+  })
+
+  it('no mete en el lomo la franja negra de las primeras portadas de PS3', () => {
+    // Uncharted: el lomo mide unos 100 px de 1080 y Claude vio 176, con la franja de la portada.
+    const seen = { spineFrom: 950 / 2002, spineTo: 1126 / 2002, backOnLeft: true }
+    const r = splitCover(2002, 1080, 'ps3', seen)
+    expect(r.spine).toEqual({ x: 950, y: 0, width: 98, height: 1080 })
+    expect(r.front.x).toBe(1048)
+    // Con la contraportada a la derecha, la franja queda al otro lado.
+    const flipped = splitCover(2002, 1080, 'ps3', {
+      spineFrom: 876 / 2002,
+      spineTo: 1052 / 2002,
+      backOnLeft: false,
+    })
+    expect(flipped.spine.x + flipped.spine.width).toBe(1052)
+    expect(spineTooWide(176, 1080, 'ps3')).toBe(true)
+  })
+
+  it('acepta los lomos normales de cada plataforma', () => {
+    for (const [p, ratio] of [
+      ['ps1', 0.107],
+      ['ps2', 0.08],
+      ['ps3', 0.1],
+      ['ps4', 0.095],
+      ['ps5', 0.091],
+      ['switch', 0.064],
+      ['3ds', 0.128],
+      ['wii', 0.087],
+      ['vita', 0.09],
+      ['psp', 0.081],
+    ] as const)
+      expect(spineTooWide(ratio * 1000, 1000, p), p).toBe(false)
   })
 
   it('reparte por las medidas de la caja si no', () => {
@@ -175,8 +208,8 @@ describe('buscador de carátulas', () => {
               full: {
                 file: 'c2.jpg',
                 region: 'eu',
-                spineFrom: 0.46,
-                spineTo: 0.54,
+                spineFrom: 0.475,
+                spineTo: 0.525,
                 backOnLeft: true,
               },
               notes: 'PAL España',
@@ -230,7 +263,7 @@ describe('buscador de carátulas', () => {
     expect(r.images.front).toMatchObject({ source: 'web', region: 'eu' })
     expect(saved[0]).toEqual(new Uint8Array([1]))
     // Contraportada y lomo salen de la carátula completa, con el lomo donde lo vio Claude.
-    expect(crops).toContainEqual({ x: 1104, y: 0, width: 192, height: 1500 })
+    expect(crops).toContainEqual({ x: 1140, y: 0, width: 120, height: 1500 })
     expect(r.images.back && r.images.spine).toBeTruthy()
     expect(r.notes).toContain('PAL España')
     expect(r.usage.outputTokens).toBe(200)
@@ -264,8 +297,8 @@ describe('buscador de carátulas', () => {
               file: 'c2.jpg',
               region: 'eu',
               exactEdition: true,
-              spineFrom: 0.46,
-              spineTo: 0.54,
+              spineFrom: 0.475,
+              spineTo: 0.525,
               backOnLeft: true,
             },
             notes: '',
@@ -298,7 +331,7 @@ describe('buscador de carátulas', () => {
     expect(prompts).toHaveLength(3)
     expect(prompts[1]).toContain('250×320 px')
     // La portada sale de la carátula completa (a la derecha del lomo), no de la miniatura.
-    expect(crops.map((c) => c.x)).toContain(1296)
+    expect(crops.map((c) => c.x)).toContain(1260)
     expect(r.images.front).toBeTruthy()
     expect(r.notes).not.toMatch(/borrosa/)
   })

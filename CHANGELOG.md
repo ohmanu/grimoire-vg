@@ -87,6 +87,10 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Al editar la ficha, la portada, la contraportada y el lomo se ven con la proporción de la caja de su
   plataforma.
 - Las cajas de PS2 también pueden ser negras.
+- **Retasar todo** en la Tasación: vuelve a buscar el precio de todos los juegos que se ven, menos los que
+  tienen el tuyo.
+- El buscador de carátulas mide el lomo antes de guardarlo: ya no se cuela la franja negra «PLAYSTATION 3»
+  de las primeras portadas de PS3.
 
 **Notas**
 

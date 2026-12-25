@@ -125,7 +125,7 @@ export const PLATFORM_BOXES: Record<PlatformId, PlatformBox> = {
       line: { color: '#c8102e', mm: 0.8 },
       capMm: 15,
     }),
-    look: 'caja Blu-ray TRANSPARENTE con una cabecera de plástico arriba (unos 17 mm, con «Blu-ray Disc» en relieve) que no lleva carátula. La carátula PAL lleva arriba una banda negra con «PS3» y «PlayStation Network» y una línea roja fina debajo. El lomo es negro: arriba «PS3» y la línea roja, el título en claro y abajo el logotipo de PlayStation Network y el código (BLES-…, BCES-…)',
+    look: 'caja Blu-ray TRANSPARENTE con una cabecera de plástico arriba (unos 17 mm, con «Blu-ray Disc» en relieve) que no lleva carátula. La carátula PAL lleva arriba una banda negra con «PS3» y «PlayStation Network» y una línea roja fina debajo. El lomo es negro: arriba «PS3» y la línea roja, el título en claro y abajo el logotipo de PlayStation Network y el código (BLES-…, BCES-…). Las primeras (2006-2009) son distintas: el lomo lleva arriba un recuadro rojo con «PS3», y la portada, a la izquierda, una franja negra vertical con «PLAYSTATION 3» que es parte de la portada, no del lomo',
     variants: [
       {
         name: 'Platinum',
