@@ -7,8 +7,8 @@ let anchor: number | null = null
 /**
  * Clic en un ejemplar: abre su ficha (o, con `lift`, solo saca su caja). Ctrl/Cmd suma o quita de la selección
  * y Mayús selecciona el tramo desde el último marcado (en el orden visible).
- * Con `lift`, la caja sale de su sitio (el lomo o la portada pulsados) y gira en 3D; la ficha se
- * abre después desde «Ver ficha», bajo la caja.
+ * Con `lift`, la caja sale de su sitio (el lomo o la portada pulsados) y gira en 3D; si no hay una
+ * ficha abierta, se abre después desde «Ver ficha», bajo la caja.
  */
 export function clickItem(
   e: MouseEvent<HTMLElement>,
@@ -36,9 +36,10 @@ export function clickItem(
   const r = (face ?? e.currentTarget).getBoundingClientRect()
   const rect = { left: r.left, top: r.top, width: r.width, height: r.height }
   const { panel } = useUi.getState()
-  const keep = panel.mode === 'closed' || (panel.mode === 'item' && panel.id === id)
-  if (keep) return useUi.getState().openShowcase(id, lift, rect)
-  requestPanel({ mode: 'closed' }, () => useUi.getState().openShowcase(id, lift, rect))
+  const open = () => useUi.getState().openShowcase(id, lift, rect)
+  // Con una ficha abierta, sigue abierta y pasa a ser la del ejemplar que sale.
+  if (panel.mode === 'closed' || (panel.mode === 'item' && panel.id === id)) open()
+  else requestPanel(panel.mode === 'item' ? { mode: 'item', id } : { mode: 'closed' }, open)
 }
 
 /** Saca la caja desde donde se vea ahora (lomo o portada) o, si no está a la vista, desde el centro. */

@@ -118,6 +118,7 @@ pnpm --filter @grimoire/desktop dist
 
 - Al pulsar un lomo de la estantería o una portada de la cuadrícula, la caja sale de su sitio, viaja
   al centro y gira despacio en 3D sobre una niebla cálida; **Ver ficha**, debajo, abre el detalle.
+  Con una ficha ya abierta, sigue abierta y pasa a ser la del juego que sale.
 - Es un prisma a escala real (ancho, alto y grosor del lomo) con la portada, la contraportada y el
   lomo del ejemplar; sin fotos, caras generadas con los colores de su plataforma.
 - Arrastra para girarla (la suelta con inercia), `←` `→` para pasar

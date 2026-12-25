@@ -97,6 +97,9 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Los botones principales y las opciones marcadas van en el rojo del símbolo de Grimoire.vg.
 - El buscador de carátulas descarta las portadas Platinum, Essentials, PlayStation Hits y otras reediciones
   si la ficha no dice que el juego es de esa edición.
+- Con la ficha abierta en la Estantería, al sacar otro juego la ficha sigue abierta y pasa a ser la suya.
+- La ficha del juego es más ancha.
+- En la caja 3D ya no asoma una línea oscura entre la portada y el lomo mientras gira.
 
 **Notas**
 

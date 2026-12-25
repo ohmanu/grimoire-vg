@@ -225,24 +225,32 @@ export function ItemPanel() {
   const panel = useUi((s) => s.panel)
   const id = panel.mode === 'item' ? panel.id : null
   const q = useItem(id)
+  // Al pasar a otro ejemplar, la ficha sigue abierta con el anterior hasta que llega el nuevo.
+  const [last, setLast] = useState<ItemDetail | null>(null)
+  const next = id == null ? null : q.isPending ? last : (q.data ?? null)
+  if (next !== last) setLast(next)
 
   if (panel.mode !== 'item' && panel.mode !== 'new') return null
-  if (id != null && q.isPending) return <aside className="panel" aria-busy="true" />
-  if (id != null && !q.data)
+  if (id != null && !next)
     return (
-      <aside className="panel">
-        <p className="muted pad">Este ejemplar ya no existe.</p>
+      <aside className="panel detail" aria-busy={q.isPending || undefined}>
+        {!q.isPending && <p className="muted pad">Este ejemplar ya no existe.</p>}
       </aside>
     )
-  const detail = q.data ?? null
+  const detail = next
   // La clave reinicia el formulario al cambiar de ejemplar; los cambios de fuera se mezclan dentro.
   const draft = panel.mode === 'new' ? (panel.draft ?? null) : null
   return (
-    <ItemForm
-      key={detail ? `item:${detail.id}` : `new:${JSON.stringify(draft)}`}
-      detail={detail}
-      draft={draft}
-    />
+    <aside
+      className="panel detail"
+      aria-label={detail ? `Ficha de ${detail.title}` : 'Nuevo ejemplar'}
+    >
+      <ItemForm
+        key={detail ? `item:${detail.id}` : `new:${JSON.stringify(draft)}`}
+        detail={detail}
+        draft={draft}
+      />
+    </aside>
   )
 }
 
@@ -454,7 +462,7 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
     return <ItemRead detail={detail} onEdit={() => setEditing(true)} onRemove={remove} />
 
   return (
-    <aside className="panel" aria-label={detail ? `Ficha de ${detail.title}` : 'Nuevo ejemplar'}>
+    <>
       <form
         ref={formRef}
         className="panel-form"
@@ -698,7 +706,7 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
           </button>
         </footer>
       </form>
-    </aside>
+    </>
   )
 }
 
@@ -770,7 +778,7 @@ function ItemRead({
   const facts = [p.name, market(d.market ?? DEFAULT_MARKET).name, d.edition, d.year].filter(Boolean)
 
   return (
-    <aside className="panel read" aria-label={`Ficha de ${d.title}`}>
+    <div className="read">
       <header className="panel-head">
         <span className="eyebrow">{d.registry}</span>
         <button
@@ -878,7 +886,7 @@ function ItemRead({
           Editar
         </button>
       </footer>
-    </aside>
+    </div>
   )
 }
 

@@ -31,6 +31,13 @@ import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
 const AUTO_SPIN = 36 // °/s
 /** El plástico transparente a los lados del lomo de la caja de CD, sobre la bandeja negra. */
 const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
+/**
+ * Lo que la portada y la contraportada pasan de la arista, en px, para tapar la junta con el lomo y el
+ * canto. Con las caras a ras, el fondo asomaba entre ellas en una línea que iba y venía al girar.
+ */
+const LIP = 1
+/** Medida par en píxeles enteros: los bordes de la cara caen justo en los de su capa. */
+const even = (px: number) => 2 * Math.round(px / 2)
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
 
 /** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
@@ -410,8 +417,8 @@ const Prism = memo(function Prism({
   k: number
   back: string | null
 }) {
-  const W = box.widthMm * k
-  const H = box.heightMm * k
+  const W = even(box.widthMm * k)
+  const H = even(box.heightMm * k)
   const D = Math.max(2, box.spineMm * k)
   const { body, capMm } = spineStyle(item.platform, item.edition, item.title)
   const face = (
@@ -468,16 +475,16 @@ const Prism = memo(function Prism({
     <>
       {face(
         'front',
-        W,
-        H,
+        W + 2 * LIP,
+        H + 2 * LIP,
         at.front,
         <Front item={item} w={W} h={H} cap={C} plastic={plastic} />,
         below(body),
       )}
       {face(
         'back',
-        W,
-        H,
+        W + 2 * LIP,
+        H + 2 * LIP,
         at.back,
         <Back item={item} w={W} file={back} cap={C} plastic={plastic} />,
         below(body),

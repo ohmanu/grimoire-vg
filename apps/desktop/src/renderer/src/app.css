@@ -555,13 +555,18 @@ select,
   flex-direction: column;
   animation: panel-in 0.28s var(--grm-ease-out);
 }
+/* La ficha de un juego, algo más ancha que los demás paneles. */
+.panel.detail {
+  width: min(540px, 46vw);
+}
 @keyframes panel-in {
   from {
     transform: translateX(24px);
     opacity: 0;
   }
 }
-.panel-form {
+.panel-form,
+.panel .read {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1517,7 +1522,8 @@ select,
   .main {
     grid-column: 1;
   }
-  .panel {
+  .panel,
+  .panel.detail {
     grid-column: 2;
     width: min(420px, 60vw);
   }
