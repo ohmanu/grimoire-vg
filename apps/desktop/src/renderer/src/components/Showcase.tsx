@@ -5,7 +5,7 @@ import { MAKER_COLOR } from '../labels'
 import { mediaUrl } from '../media'
 import { CoverArt } from './Cover'
 import { SpineArt, spinePad } from './SpineArt'
-import { goToNeighbour, neighbour } from './selection'
+import { neighbour } from './selection'
 import { useItem } from '../queries'
 import {
   SPINE_ANGLE,
@@ -29,7 +29,6 @@ import {
 import { requestPanel, useUi, type Showcase as ShowcaseState } from '../store'
 
 const AUTO_SPIN = 36 // °/s
-const HOLD_MS = 2600 // pausa tras voltear con Mayús + ← →
 /** El plástico transparente a los lados del lomo de la caja de CD, sobre la bandeja negra. */
 const SIDE_PLASTIC = 'rgb(120 124 130 / 0.55)'
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
@@ -101,7 +100,7 @@ function Fog({
     }
   }, [current, sc, item])
 
-  // Los de al lado, preparados: Anterior y Siguiente cambian la caja al momento.
+  // Los de al lado, preparados: ← y → cambian la caja al momento.
   useEffect(() => {
     if (!current) return
     const near = [neighbour(order, sc.id, 1), neighbour(order, sc.id, -1)]
@@ -116,7 +115,6 @@ function Fog({
         sc={current ? sc : stage.sc}
         item={current ? item : stage.item}
         swap={stage.swap}
-        order={order}
       />
     </div>
   )
@@ -150,13 +148,11 @@ function Stage({
   sc,
   item,
   swap,
-  order,
 }: {
   sc: ShowcaseState
   item: ItemSummary
   /** Sustituye a otra caja que ya estaba fuera. */
   swap: boolean
-  order: readonly number[]
 }) {
   const endShowcase = useUi((s) => s.endShowcase)
   const closeShowcase = useUi((s) => s.closeShowcase)
@@ -167,7 +163,6 @@ function Stage({
     spineMm: item.spineMm ?? DEFAULT_BOX.spineMm,
   }
   const [area, setArea] = useState(freeArea)
-  const [auto, setAuto] = useState(() => !prefersReduced())
   const k = fitScale(box, area)
 
   const boxRef = useRef<HTMLDivElement>(null)
@@ -176,17 +171,14 @@ function Stage({
   const live = useRef({
     area,
     k,
-    auto,
     box,
     closing: false,
     faces: faces(item),
-    turn: (_dir: number) => {},
   })
 
   useEffect(() => {
     live.current.area = area
     live.current.k = k
-    live.current.auto = auto
     live.current.box = box
   })
 
@@ -205,7 +197,7 @@ function Stage({
     if (back) void decoded([mediaUrl(back)])
   }, [back])
 
-  // El bucle: vuelo de salida, giro (automático, arrastre con inercia, volteo) y vuelta a su sitio.
+  // El bucle: vuelo de salida, giro (automático o arrastre con inercia) y vuelta a su sitio.
   useEffect(() => {
     const el = boxRef.current
     if (!el) return
@@ -216,8 +208,6 @@ function Stage({
     let flight: { from: Pose; legs: Leg[]; t0: number; then: () => void } | null = null
     let a = 0 // ángulo durante el giro libre
     let v = 0 // velocidad angular (°/s)
-    let target: number | null = null
-    let holdUntil = 0
     let drag = false
     let pose: Pose
     let prev: Pose | null = null
@@ -253,7 +243,6 @@ function Stage({
 
     const close = () => {
       L.closing = true
-      target = null
       drag = false
       const rect = reduce ? null : sourceRect(sc.id, sc.origin)
       if (sc.origin && rect) {
@@ -273,12 +262,6 @@ function Stage({
       }
     }
 
-    L.turn = (dir) => {
-      if (flight) return
-      target = Math.round((target ?? a) / 90) * 90 + dir * 90
-      v = 0
-    }
-
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - (last || now)) / 1000)
       last = now
@@ -295,16 +278,8 @@ function Stage({
           if (L.closing) return
         }
       } else {
-        if (target != null) {
-          const d = target - a
-          a += d * Math.min(1, dt * 7)
-          if (Math.abs(d) < 0.3) {
-            a = target
-            target = null
-            holdUntil = now + HOLD_MS
-          }
-        } else if (!drag) {
-          const goal = L.auto && !reduce && now > holdUntil ? AUTO_SPIN * Math.sign(v || 1) : 0
+        if (!drag) {
+          const goal = reduce ? 0 : AUTO_SPIN * Math.sign(v || 1)
           v += (goal - v) * Math.min(1, dt * 1.6)
           a += v * dt
         }
@@ -335,7 +310,6 @@ function Stage({
     const down = (e: PointerEvent) => {
       if (flight || e.button !== 0) return
       drag = true
-      target = null
       px = e.clientX
       pt = performance.now()
       el.setPointerCapture(e.pointerId)
@@ -353,7 +327,6 @@ function Stage({
       if (!drag) return
       drag = false
       v = Math.max(-480, Math.min(480, v))
-      holdUntil = 0
     }
     el.addEventListener('pointerdown', down)
     el.addEventListener('pointermove', move)
@@ -368,28 +341,14 @@ function Stage({
     }
   }, [sc.id, sc.origin, sc.rect, swap, endShowcase])
 
-  // Mayús + ← → voltean; si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
+  // Si se abre otra ficha u otro panel, la caja vuelve. Su propia ficha le deja sitio.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
-      if (document.querySelector('dialog[open]')) return
-      // Sin Mayús pasan de ejemplar (lo hace App).
-      if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        e.preventDefault()
-        live.current.turn(e.key === 'ArrowLeft' ? -1 : 1)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    const unsub = useUi.subscribe((s, prev) => {
+    return useUi.subscribe((s, prev) => {
       if (s.showcase?.id !== sc.id) return
       const ok = s.panel.mode === 'closed' || (s.panel.mode === 'item' && s.panel.id === sc.id)
       if (!ok) s.closeShowcase()
       else if (s.panel !== prev.panel) requestAnimationFrame(() => setArea(freeArea()))
     })
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      unsub()
-    }
   }, [sc.id])
 
   const p = platform(item.platform)
@@ -428,50 +387,8 @@ function Stage({
               Ver ficha
             </button>
           )}
-          <button
-            type="button"
-            className="btn ghost"
-            title="Mayús + ←"
-            onClick={() => live.current.turn(-1)}
-          >
-            ← Girar
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title="Mayús + →"
-            onClick={() => live.current.turn(1)}
-          >
-            Girar →
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            aria-pressed={auto}
-            onClick={() => setAuto((x) => !x)}
-          >
-            {auto ? 'Pausar giro' : 'Girar solo'}
-          </button>
           <button type="button" className="btn" onClick={closeShowcase}>
             Guardar en la balda <kbd>Esc</kbd>
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title="Anterior (←)"
-            disabled={neighbour(order, item.id, -1) == null}
-            onClick={() => goToNeighbour(order, item.id, -1)}
-          >
-            ‹ Anterior
-          </button>
-          <button
-            type="button"
-            className="btn ghost"
-            title="Siguiente (→)"
-            disabled={neighbour(order, item.id, 1) == null}
-            onClick={() => goToNeighbour(order, item.id, 1)}
-          >
-            Siguiente ›
           </button>
         </div>
       </div>

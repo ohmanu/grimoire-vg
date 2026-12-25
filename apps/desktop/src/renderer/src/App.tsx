@@ -46,7 +46,7 @@ export function App() {
   const stats = useStats().data
   const list = useMemo(() => items.data ?? [], [items.data])
 
-  // En la tasación, anterior y siguiente van del más caro al más barato, como se ve.
+  // En la tasación, ← y → van del más caro al más barato, como se ve.
   const order = useMemo(() => {
     const cents = (i: (typeof list)[number]) => i.value?.cents ?? -1
     const seen = view === 'value' ? [...list].sort((a, b) => cents(b) - cents(a)) : list
@@ -100,16 +100,15 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // ← → pasan de ejemplar, en la ficha y con la caja 3D fuera (con Mayús la giran: lo hace Showcase).
+  // ← → pasan de ejemplar, en la ficha y con la caja 3D fuera.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
       // Editando la ficha las flechas no hacen nada: solo pasa la de lectura.
       if (document.querySelector('dialog[open], .panel-form')) return
       const { showcase, panel } = useUi.getState()
-      if (showcase && e.shiftKey) return
       const id = showcase?.id ?? (panel.mode === 'item' ? panel.id : null)
       if (id == null) return
       e.preventDefault()
@@ -238,7 +237,7 @@ export function App() {
         )}
       </main>
       <Showcase items={list} order={order} />
-      <ItemPanel order={order} />
+      <ItemPanel />
       <WallPanel />
       <ScribePanel />
       <OraclePanel />

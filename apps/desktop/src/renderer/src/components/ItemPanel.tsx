@@ -56,7 +56,7 @@ import { SigilInput } from './SigilInput'
 import { ItemValue } from './ItemValue'
 import { MarketOptions } from './MarketOptions'
 import { MetaSearch } from './MetaSearch'
-import { goToNeighbour, neighbour, showBox } from './selection'
+import { showBox } from './selection'
 
 /** Estado del formulario: todo texto, como lo escribe la persona. Se convierte al guardar. */
 type Form = {
@@ -221,7 +221,7 @@ export function draftInput(d: Draft, m: MetaGame | null): ItemInput {
 }
 
 /** Ficha lateral: alta y edición de un ejemplar y de su obra. */
-export function ItemPanel({ order }: { order: readonly number[] }) {
+export function ItemPanel() {
   const panel = useUi((s) => s.panel)
   const id = panel.mode === 'item' ? panel.id : null
   const q = useItem(id)
@@ -242,7 +242,6 @@ export function ItemPanel({ order }: { order: readonly number[] }) {
       key={detail ? `item:${detail.id}` : `new:${JSON.stringify(draft)}`}
       detail={detail}
       draft={draft}
-      order={order}
     />
   )
 }
@@ -259,15 +258,7 @@ function mergeForm(was: Form, cur: Form, next: Form): Form {
   return out
 }
 
-function ItemForm({
-  detail,
-  draft,
-  order,
-}: {
-  detail: ItemDetail | null
-  draft: Draft | null
-  order: readonly number[]
-}) {
+function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft | null }) {
   const initial = useMemo(
     () => (draft && !detail ? draftForm(draft, null) : toForm(detail, lastPlatform)),
     [detail, draft],
@@ -460,9 +451,7 @@ function ItemForm({
   )
 
   if (detail && !editing)
-    return (
-      <ItemRead detail={detail} order={order} onEdit={() => setEditing(true)} onRemove={remove} />
-    )
+    return <ItemRead detail={detail} onEdit={() => setEditing(true)} onRemove={remove} />
 
   return (
     <aside className="panel" aria-label={detail ? `Ficha de ${detail.title}` : 'Nuevo ejemplar'}>
@@ -482,16 +471,6 @@ function ItemForm({
       >
         <header className="panel-head">
           <span className="eyebrow">{detail ? detail.registry : 'Nuevo ejemplar'}</span>
-          {detail && (
-            <button
-              type="button"
-              className="btn ghost panel-box"
-              title="Ver la caja en 3D"
-              onClick={() => showBox(detail.id)}
-            >
-              Ver caja
-            </button>
-          )}
           <button
             type="button"
             className="icon"
@@ -726,13 +705,10 @@ function ItemForm({
 /** La ficha para leer: la portada, el título y lo que se sabe del ejemplar, sin campos. */
 function ItemRead({
   detail: d,
-  order,
   onEdit,
   onRemove,
 }: {
   detail: ItemDetail
-  /** Los ejemplares a la vista, en su orden: por ahí se pasa al anterior y al siguiente. */
-  order: readonly number[]
   onEdit: () => void
   onRemove: () => void
 }) {
@@ -797,14 +773,6 @@ function ItemRead({
     <aside className="panel read" aria-label={`Ficha de ${d.title}`}>
       <header className="panel-head">
         <span className="eyebrow">{d.registry}</span>
-        <button
-          type="button"
-          className="btn ghost panel-box"
-          title="Ver la caja en 3D"
-          onClick={() => showBox(d.id)}
-        >
-          Ver caja
-        </button>
         <button
           type="button"
           className="icon"
@@ -909,28 +877,6 @@ function ItemRead({
         <button type="button" className="btn primary" onClick={onEdit}>
           Editar
         </button>
-        <span className="pager">
-          <button
-            type="button"
-            className="icon"
-            aria-label="Ejemplar anterior"
-            title="Anterior (←)"
-            disabled={neighbour(order, d.id, -1) == null}
-            onClick={() => goToNeighbour(order, d.id, -1)}
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="icon"
-            aria-label="Ejemplar siguiente"
-            title="Siguiente (→)"
-            disabled={neighbour(order, d.id, 1) == null}
-            onClick={() => goToNeighbour(order, d.id, 1)}
-          >
-            ›
-          </button>
-        </span>
       </footer>
     </aside>
   )

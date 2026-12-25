@@ -146,7 +146,7 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
   const calibrated = getBoxFormats(db)
   const values = valueReader(db)
   return rows.map((row) => {
-    const { registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, condition, ...r } = row
+    const { registryNo, sigilIds, boxFormatId, widthMm, heightMm, spineMm, ...r } = row
     const size = boxSize(calibrated, r.platform, boxFormatId, widthMm, heightMm, spineMm)
     return {
       ...r,
@@ -156,7 +156,8 @@ export function listItems(db: GrimoireDb, input: ItemQuery = {}): ItemSummary[] 
       spineMm: size?.spineMm ?? null,
       boxFormat: boxFormatId ?? defaultBoxFormat(r.platform)?.id ?? null,
       sigilIds: sigilIds ? sigilIds.split(',').map(Number) : [],
-      value: values(r.id, priceBasis({ ...r, condition })),
+      condition: r.condition as ItemSummary['condition'],
+      value: values(r.id, priceBasis(r)),
     }
   })
 }

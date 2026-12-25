@@ -8,6 +8,8 @@ import {
   PLATFORM_BOXES,
   boxGuide,
   defaultBoxFormat,
+  isReissue,
+  reissueOk,
   sigilKey,
   similarSigil,
   splitEdition,
@@ -63,6 +65,15 @@ const REGION_RULES = `- PAL es la edición europea que se vendió en ESPAÑA. Or
 - El lomo PAL de Switch es rojo entero con el título en blanco: el de Splatoon 2 con dibujos es el
   norteamericano.`
 
+/** Las reediciones baratas llevan otra portada; va en la búsqueda y en la elección, y la app lo comprueba. */
+const REISSUE_RULES = `- Reediciones baratas: Platinum (PS1, PS2, PS3, PSP: marco plateado, y en PS3 banda amarilla «PLATINUM · THE
+  BEST OF PLAYSTATION 3» y franja lateral amarilla), Essentials, PlayStation Hits (PS4: banda roja), Greatest
+  Hits, Player's Choice, Nintendo Selects. Su portada NO es la del juego normal. Si la edición pedida no es
+  justo esa reedición, no valen para ninguna cara: la app las descarta aunque las elijas, porque sin edición
+  escrita el ejemplar es el de salida. Ojo con GameTDB, que bajo el código del juego a veces tiene la Platinum.
+  Pon en "reissue" el nombre de la reedición si la imagen es de una, y null si no. «Classics HD» y las
+  ediciones GOTY no son reediciones baratas: null.`
+
 /** Lo que distingue un escaneo de una foto de producto; va en la búsqueda y en la elección. */
 const SCAN_RULES = `Solo escaneos planos del papel de la carátula (esto importa más que nada):
 - Vale: el papel impreso de la carátula, escaneado o recortado de frente, de borde a borde: lo primero
@@ -99,6 +110,7 @@ Cómo trabajar:
 - La región manda: PAL → sellos PEGI y textos europeos; NTSC-U → ESRB; NTSC-J → CERO. Si no encuentras
   la región exacta, da la más cercana y dilo en "note".
 ${REGION_RULES}
+${REISSUE_RULES}
 - Carátulas limpias: busca la de la venta normal, sin pegatinas añadidas. Evita las de packs y
   consolas («Not to be sold separately», «Bundle copy», «Solo con la consola»), las de demo o
   promoción, las de alquiler y las que llevan etiquetas de tienda, precios o pegatinas de regalo
@@ -127,7 +139,8 @@ fiables (IGDB, MobyGames, Wikipedia, PSX Datacenter, GameTDB, tiendas). Lo que n
 déjalo en null o en lista vacía: mejor vacío que inventado.
 - edition: la edición de la caja si no es la normal (Platinum, PlayStation Hits, Essentials, Launch Edition,
   Coleccionista…), o null. Si te dieron una edición, repítela tal cual. Si no, mira también la portada:
-  una pegatina o un texto impreso («Limited edition», «Platinum»…) indica la edición.
+  un texto impreso («Limited edition», «Day One»…) indica la edición. Nunca pongas aquí una reedición barata
+  que no te hayan pedido.
 - discs: cuántos discos hay en la caja de esa edición y región, contando los de regalo (Final Fantasy VII
   de PS1 lleva 3), o null. No te fíes de un número de discos que no veas en los escaneos de esa región.
   Fíjate en los escaneos: el icono «2 DISCS» de la contraportada o una caja doble lo delatan.
@@ -157,6 +170,11 @@ déjalo en null o en lista vacía: mejor vacío que inventado.
 
 ${boxGuide()}`
 
+const REISSUE_FIELD = {
+  anyOf: [{ type: 'string' }, { type: 'null' }],
+  description: 'Reedición barata de la imagen (Platinum, PlayStation Hits…), o null si no lo es.',
+}
+
 const SEARCH_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -167,12 +185,13 @@ const SEARCH_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['url', 'kind', 'page', 'region', 'note'],
+        required: ['url', 'kind', 'page', 'region', 'reissue', 'note'],
         properties: {
           url: { type: 'string', description: 'URL directa de la imagen (https).' },
           kind: { type: 'string', enum: [...KINDS] },
           page: { type: 'string', description: 'Página donde la encontraste.' },
           region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          reissue: REISSUE_FIELD,
           note: { type: 'string', description: 'Edición, región, dudas.' },
         },
       },
@@ -283,6 +302,7 @@ const SearchOutput = z.object({
         kind: z.enum(KINDS),
         page: z.string().max(2048),
         region: z.string().max(40).nullable(),
+        reissue: text(60),
         note: z.string().max(500),
       }),
     )
@@ -333,6 +353,7 @@ Reglas:
 - Edición pedida: prefiere siempre sus imágenes. Si no hay portada o contraportada de esa edición, elige
   la de la edición normal (con "exactEdition": false) antes que dejar la cara vacía.
 ${REGION_RULES}
+${REISSUE_RULES}
 - Resolución: junto a cada imagen va su tamaño en píxeles. Entre imágenes válidas de la misma cara y
   edición, elige SIEMPRE la más grande. Si la portada suelta es mucho más pequeña que la carátula
   completa (full), deja la portada en null y da la completa: la app recortará la portada de ella.
@@ -381,6 +402,7 @@ const face = {
         'exactEdition',
         'flatScan',
         'rating',
+        'reissue',
         'artFrom',
         'artTo',
       ],
@@ -388,6 +410,7 @@ const face = {
         file: { type: 'string' },
         flatScan: { type: 'boolean', description: FLAT_SCAN },
         rating: { type: 'string', enum: [...RATINGS] },
+        reissue: REISSUE_FIELD,
         region: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         lang: { anyOf: [{ type: 'string' }, { type: 'null' }] },
         exactEdition: { type: 'boolean' },
@@ -425,6 +448,7 @@ const PICK_SCHEMA = {
             'exactEdition',
             'flatScan',
             'rating',
+            'reissue',
             'spineFrom',
             'spineTo',
             'backOnLeft',
@@ -436,6 +460,7 @@ const PICK_SCHEMA = {
             exactEdition: { type: 'boolean' },
             flatScan: { type: 'boolean', description: FLAT_SCAN },
             rating: { type: 'string', enum: [...RATINGS] },
+            reissue: REISSUE_FIELD,
             spineFrom: { type: 'number' },
             spineTo: { type: 'number' },
             backOnLeft: { type: 'boolean' },
@@ -456,6 +481,7 @@ const Face = z
     exactEdition: z.boolean().default(true),
     flatScan: z.boolean().default(true),
     rating: z.enum(RATINGS).catch('none').default('none'),
+    reissue: text(60),
     artFrom: z.number().default(0),
     artTo: z.number().default(1),
   })
@@ -472,6 +498,7 @@ const PickOutput = z.object({
       exactEdition: z.boolean().default(true),
       flatScan: z.boolean().default(true),
       rating: z.enum(RATINGS).catch('none').default('none'),
+      reissue: text(60),
       spineFrom: z.number(),
       spineTo: z.number(),
       backOnLeft: z.boolean(),
@@ -820,17 +847,19 @@ export function createCoverFinder(deps: {
           )
         if (search.data.notes) notes.push(search.data.notes)
         const details = cleanDetails(search.data.details, existing)
-        const urls = [...new Map(search.data.candidates.map((c) => [c.url, c])).values()].slice(
-          0,
-          MAX_CANDIDATES,
-        )
+        // Sin edición escrita el ejemplar es el normal, aunque se haya visto la reedición.
+        if (details && !edition && isReissue(details.edition)) details.edition = null
+        const found = [...new Map(search.data.candidates.map((c) => [c.url, c])).values()]
+        // Las de una reedición que no se ha pedido ni se descargan.
+        const urls = found.filter((c) => reissueOk(edition, c.reissue)).slice(0, MAX_CANDIDATES)
+        const reissues = found.filter((c) => !reissueOk(edition, c.reissue))
 
         // 2. Descargar.
         onStep?.(
           urls.length ? `Descargando ${urls.length} imágenes` : 'No hay imágenes que descargar',
         )
         const files: Downloaded[] = []
-        const tried: string[] = []
+        const tried = reissues.map((c) => `- ${c.kind} · no vale, es de ${c.reissue} · ${c.url}`)
         const download = (list: readonly { url: string; kind: string }[]) =>
           Promise.all(
             list.map(async (c) => {
@@ -868,17 +897,17 @@ export function createCoverFinder(deps: {
           // La contraportada solo cuenta si se encontró alguna (pequeña); la portada, siempre.
           return edge < GOOD_EDGE && (k === 'front' || edge > 0)
         })
-        if (urls.length && small.length) {
+        if (found.length && small.length) {
           onStep?.('Buscando versiones más grandes')
           const again = await askClaude({
             run: deps.run,
             cwd: dir,
             prompt: [
-              `Busca versiones MÁS GRANDES de la ${small.map((k) => (k === 'front' ? 'portada (front)' : 'contraportada (back)')).join(' y la ')} de esta caja, o la carátula completa (full).`,
+              `Busca versiones MÁS GRANDES (o de la edición buena) de la ${small.map((k) => (k === 'front' ? 'portada (front)' : 'contraportada (back)')).join(' y la ')} de esta caja, o la carátula completa (full).`,
               what,
               '',
               tried.length
-                ? `Lo que ya tengo es demasiado pequeño (quiero ${GOOD_EDGE} px de alto o más):\n${tried.join('\n')}`
+                ? `Lo que ya tengo no vale o es demasiado pequeño (quiero ${GOOD_EDGE} px de alto o más):\n${tried.join('\n')}`
                 : 'No tengo ninguna imagen todavía.',
               '',
               'Esta vez no hace falta la ficha ("details"): solo imágenes nuevas, más grandes que esas.',
@@ -898,9 +927,9 @@ export function createCoverFinder(deps: {
           const more = again && SearchOutput.safeParse(again.output)
           if (again) usage = addUsage(usage, again.usage)
           if (more?.success) {
-            const seen = new Set(urls.map((u) => u.url))
+            const seen = new Set(found.map((u) => u.url))
             const fresh = more.data.candidates
-              .filter((c) => !seen.has(c.url))
+              .filter((c) => !seen.has(c.url) && reissueOk(edition, c.reissue))
               .slice(0, MAX_CANDIDATES)
             if (fresh.length) {
               onStep?.(`Descargando ${fresh.length} imágenes más`)
@@ -966,6 +995,11 @@ export function createCoverFinder(deps: {
         }
         const sheetPick = pick.data.full
         if (sheetPick && !faceRegionOk(region, 'back', sheetPick)) pick.data.full = null
+        // Ni la de una reedición barata (Platinum, PlayStation Hits…) si la ficha no dice que lo sea.
+        const cheap = (['front', 'back', 'spine', 'full'] as const).filter(
+          (k) => !reissueOk(edition, pick.data[k]?.reissue),
+        )
+        for (const k of cheap) pick.data[k] = null
         // Un lomo de otra edición, o con el título en otro idioma, no vale: mejor el genérico de la app.
         const strict = (exact: boolean, k: 'front' | 'back' | 'spine', lang?: string | null) =>
           k !== 'spine' || ((!edition || exact) && spineLangOk(region, lang))
@@ -1062,6 +1096,10 @@ export function createCoverFinder(deps: {
           notes.push(`No hay portada de la ${edition}: va la de la edición normal.`)
         if (!images.front && photos.includes('front'))
           notes.push('Solo había fotos de la caja, no escaneos de la portada: se queda sin ella.')
+        else if (!images.front && (cheap.length || reissues.length))
+          notes.push(
+            'Solo había portadas de una reedición (Platinum, PlayStation Hits…) y la ficha es de la edición normal: se queda sin ella.',
+          )
         else if (foreign.some((k) => !images[k]))
           notes.push('Lo que había era de la edición de otro país: esa cara se queda vacía.')
         else if (!images.front && !images.back && !images.spine)

@@ -59,3 +59,16 @@ export const CoverResultSchema = z.object({
   ms: z.number(),
 })
 export type CoverResult = z.infer<typeof CoverResultSchema>
+
+/** Reediciones baratas: la misma obra con otra portada (banda plateada o amarilla, roja…). */
+const REISSUE =
+  /\b(platinum|platino|essentials|(playstation|greatest|platinum) hits|player.?s choice|nintendo selects)\b/i
+
+export const isReissue = (edition: string | null | undefined) => REISSUE.test(edition ?? '')
+
+/**
+ * ¿Vale una imagen de la reedición `seen` (null si es de la edición de salida) para la edición de la
+ * ficha? Solo si la ficha dice que es una reedición: sin edición escrita, el ejemplar es el normal.
+ */
+export const reissueOk = (edition: string | null | undefined, seen: string | null | undefined) =>
+  !seen || isReissue(edition)

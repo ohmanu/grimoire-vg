@@ -75,8 +75,7 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Las sagas se ordenan por su número, también en romanos: Final Fantasy VII, VIII, IX y X.
 - **Configuración › Apariencia › Cada plataforma empieza balda**: con el orden por plataforma, salta de
   balda al cambiar de una a otra.
-- **Anterior** y **Siguiente** en la ficha y en la caja 3D, también con las flechas del teclado, y
-  siempre en la esquina inferior derecha aunque el título sea largo. Con Mayús, las flechas giran la caja.
+- En la ficha y en la caja 3D, las flechas ← y → del teclado pasan al ejemplar anterior y al siguiente.
 - En la caja 3D, el canto, la tapa y la base son del plástico de cada caja.
 - El buscador de carátulas comprueba el país: en PAL solo guarda la española o la inglesa, nunca la
   alemana, la australiana, la rusa ni otras. La norteamericana, solo la portada y de último recurso.
@@ -93,6 +92,11 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
   de las primeras portadas de PS3.
 - La caja 3D ya no parpadea: al pasar al anterior o al siguiente la niebla se queda puesta, la portada y la
   contraportada salen con su imagen desde el principio, y el borde de color no tiembla al arrastrar.
+- La Tasación enseña también el estado de cada juego, en la lista y en el Excel.
+- Menos botones: la caja 3D se abre desde la portada y se gira con el ratón.
+- Los botones principales y las opciones marcadas van en el rojo del símbolo de Grimoire.vg.
+- El buscador de carátulas descarta las portadas Platinum, Essentials, PlayStation Hits y otras reediciones
+  si la ficha no dice que el juego es de esa edición.
 
 **Notas**
 

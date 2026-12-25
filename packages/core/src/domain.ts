@@ -225,6 +225,7 @@ export const ItemSummarySchema = z.object({
   year: z.number().int().nullable(),
   status: PlayStatusSchema,
   completeness: CompletenessSchema.nullable(),
+  condition: ConditionSchema.nullable(),
   personalRating: z.number().int().nullable(),
   widthMm: z.number().nullable(),
   heightMm: z.number().nullable(),

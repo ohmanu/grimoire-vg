@@ -120,10 +120,10 @@ pnpm --filter @grimoire/desktop dist
   al centro y gira despacio en 3D sobre una niebla cálida; **Ver ficha**, debajo, abre el detalle.
 - Es un prisma a escala real (ancho, alto y grosor del lomo) con la portada, la contraportada y el
   lomo del ejemplar; sin fotos, caras generadas con los colores de su plataforma.
-- Arrastra para girarla (la suelta con inercia), `Mayús`+`←` `→` para voltearla cara a cara, `←` `→` para pasar
+- Arrastra para girarla (la suelta con inercia), `←` `→` para pasar
   al ejemplar anterior o siguiente y `Esc` o clic en
-  la niebla para devolverla a su hueco con el movimiento inverso. **Ver caja** en la ficha la abre
-  desde cualquier vista.
+  la niebla para devolverla a su hueco con el movimiento inverso. La portada de la ficha también
+  la abre, desde cualquier vista.
 - Desdoblamiento RGB solo mientras gira deprisa. Con «reducir movimiento» del sistema aparece sin
   vuelo ni giro automático.
 
@@ -157,8 +157,7 @@ pnpm --filter @grimoire/desktop dist
 
 Atajos: `/` o `Ctrl+F` buscar · `Ctrl+N` añadir · `Ctrl+S` guardar la ficha · `Ctrl+1`/`2`/`3`
 estantería/cuadrícula/lista · `Ctrl`/`Mayús`+clic seleccionar · `←` `→` ejemplar anterior o
-siguiente · `Mayús`+`←` `→` voltear la caja · `Esc`
-cerrar la caja, deseleccionar o cerrar la ficha.
+siguiente · `Esc` cerrar la caja, deseleccionar o cerrar la ficha.
 
 ## Estructura
 

@@ -61,8 +61,8 @@ dialog,
   border-left: var(--grm-hairline);
 }
 .seg button[aria-selected='true'] {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
+  background: var(--grm-action);
+  color: var(--grm-on-action);
 }
 .seg button:disabled {
   cursor: default;
@@ -82,8 +82,9 @@ dialog,
   white-space: nowrap;
 }
 .btn.primary {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
+  background: var(--grm-action);
+  color: var(--grm-on-action);
+  border-color: var(--grm-action);
 }
 .btn.ghost {
   border-color: var(--grm-rule);
@@ -242,8 +243,8 @@ dialog,
   font-variant-numeric: tabular-nums;
 }
 .facet[aria-pressed='true'] {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
+  background: var(--grm-action);
+  color: var(--grm-on-action);
 }
 .facet[aria-pressed='true'] .n {
   color: inherit !important;
@@ -675,9 +676,9 @@ select,
   cursor: pointer;
 }
 .chip[aria-pressed='true'] {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
-  border-color: var(--grm-ink);
+  background: var(--grm-action);
+  color: var(--grm-on-action);
+  border-color: var(--grm-action);
 }
 /* Portada, contraportada y lomo en una fila y a la misma escala: --w, --h y --s son los mm de la caja. */
 .slots-box {
@@ -1378,8 +1379,8 @@ select,
   padding: 6px 12px;
 }
 .seg.small button[aria-checked='true'] {
-  background: var(--grm-ink);
-  color: var(--grm-bg);
+  background: var(--grm-action);
+  color: var(--grm-on-action);
 }
 .unit {
   display: flex;
@@ -1745,21 +1746,6 @@ select,
     transition-duration: 0.15s;
     transition-delay: 0s;
   }
-}
-/* Pase al ejemplar anterior y al siguiente. */
-.panel-foot .pager {
-  display: flex;
-}
-.panel-foot .pager .icon:disabled {
-  opacity: 0.3;
-  pointer-events: none;
-}
-.panel-head .panel-box {
-  margin-left: auto;
-  margin-right: 8px;
-  padding: 4px 10px;
-  min-height: 0;
-  font-size: 12px;
 }
 
 /* ─── Metadatos ──────────────────────────────────────────────────────────── */
@@ -2176,7 +2162,7 @@ select,
     background 0.15s;
 }
 .switch input:checked + .switch-track {
-  background: var(--grm-ink);
+  background: var(--grm-action);
 }
 .switch input:checked + .switch-track::after {
   transform: translateX(16px);
@@ -2479,7 +2465,7 @@ select,
   gap: 2px;
   min-width: 0;
 }
-.value-name > * {
+.value-name > b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

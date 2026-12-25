@@ -389,6 +389,60 @@ describe('buscador de carátulas', () => {
     expect(r.notes).toMatch(/fotos de la caja/)
   })
 
+  it.each([
+    [null, false],
+    ['Platinum', true],
+  ])('la portada Platinum solo vale si la ficha lo es (edición %s)', async (edition, ok) => {
+    const prompts: string[] = []
+    const cand = (name: string, reissue: string | null) => ({
+      url: `https://scan.example/${name}.jpg`,
+      kind: 'front',
+      page: '',
+      region: 'eu',
+      reissue,
+      note: '',
+    })
+    const run: Runner = async (o) => {
+      prompts.push(o.stdin ?? '')
+      const tools = o.args[o.args.indexOf('--tools') + 1]!
+      const out = tools.includes('WebSearch')
+        ? {
+            // La segunda se cuela sin decirlo; la caza la elección.
+            candidates: [cand(`avisada${prompts.length}`, 'Platinum'), cand('colada', null)],
+            details: { edition: 'Platinum' },
+            notes: '',
+          }
+        : {
+            front: { file: 'c1.jpg', region: 'eu', exactEdition: ok, reissue: 'Platinum' },
+            back: null,
+            spine: null,
+            full: null,
+            notes: '',
+          }
+      return { code: 0, lines: [result(out)], stderr: '' }
+    }
+    const fetched: string[] = []
+    const finder = createCoverFinder({
+      run,
+      workDir: mkdtempSync(join(tmpdir(), 'covers-')),
+      fetch: async (url) => (fetched.push(String(url)), image([1])),
+      temp: { save: async () => `${'d'.repeat(24)}.jpg` } as unknown as TempStore,
+      images: { size: () => ({ width: 928, height: 1080 }), crop: () => new Uint8Array([9]) },
+      resolve: publicDns,
+    })
+    const r = await finder.find({
+      jobId: 'cov-test5',
+      title: 'Gran Turismo 5 Prologue',
+      platform: 'ps3',
+      region: 'PAL',
+      edition,
+    })
+    expect(!!r.images.front).toBe(ok)
+    expect(fetched.some((u) => u.includes('avisada'))).toBe(ok)
+    expect(r.details?.edition ?? null).toBe(edition)
+    if (!ok) expect(r.notes).toMatch(/reedición/)
+  })
+
   it('sin imágenes descargables no pregunta a Claude por segunda vez', async () => {
     const work = mkdtempSync(join(tmpdir(), 'covers-'))
     let runs = 0

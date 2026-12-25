@@ -126,7 +126,7 @@ La vista es frontal, así que el String se dibuja como líneas. Pero el mueble t
 Referencia acordada: la caja sale de la estantería y **gira sobre su eje vertical en 3D**, enseñando portada, lomo y contraportada, flotando sobre un fondo neblinoso con un leve **desdoblamiento RGB** (aberración cromática) en los bordes.
 1. La caja **se desliza hacia fuera** de la balda (eje Z), con las vecinas inmóviles.
 2. Viaja al centro y crece; el resto de la app se desvanece en una niebla cálida.
-3. **Gira en bucle lento** sobre el eje Y (portada → lomo → contraportada → lomo). Arrastrar con el ratón la controla y la suelta con inercia; ← → la voltea.
+3. **Gira en bucle lento** sobre el eje Y (portada → lomo → contraportada → lomo). Arrastrar con el ratón la controla y la suelta con inercia.
 4. **Solo sale la caja.** La ficha no se abre a la vez: debajo hay un botón **Ver ficha**.
 5. Al cerrar (Esc o clic en la niebla), vuelve a su hueco con el movimiento inverso.
 

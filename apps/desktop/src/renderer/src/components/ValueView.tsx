@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { APPRAISE_BATCH, market, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
-import { COMPLETENESS_LABEL, CONFIDENCE_LABEL, euros, plural } from '../labels'
+import { COMPLETENESS_LABEL, CONDITION_LABEL, CONFIDENCE_LABEL, euros, plural } from '../labels'
 import { appraise, pendingAppraisal, stopAppraisal, usePrices } from '../prices'
 import { useScribeStatus } from '../queries'
 import { requestPanel, useUi } from '../store'
@@ -275,6 +275,7 @@ function Row({ item: i }: { item: ItemSummary }) {
     market(i.market).name,
     i.edition ?? 'Regular',
     i.completeness && COMPLETENESS_LABEL[i.completeness],
+    i.condition && CONDITION_LABEL[i.condition],
   ]
   return (
     <li>
@@ -311,6 +312,7 @@ function exportCsv(items: readonly Priced[]): void {
     market(i.market).name,
     i.edition ?? 'Regular',
     i.completeness ? COMPLETENESS_LABEL[i.completeness] : '',
+    i.condition ? CONDITION_LABEL[i.condition] : '',
     money(i.value.cents),
     money(i.value.lowCents),
     money(i.value.highCents),
@@ -324,6 +326,7 @@ function exportCsv(items: readonly Priced[]): void {
     'Versión',
     'Edición',
     'Completitud',
+    'Estado',
     'Valor (€)',
     'Mínimo (€)',
     'Máximo (€)',
