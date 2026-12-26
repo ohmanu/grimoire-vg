@@ -38,6 +38,7 @@ export const IPC_CHANNEL_NAMES = [
   'oracle:apply',
   'prices:appraise',
   'prices:history',
+  'prices:timeline',
   'prices:manual',
   'library:status',
   'library:config',

@@ -28,7 +28,12 @@ import {
   BackupStatusSchema,
   ExportResultSchema,
 } from './library'
-import { AppraiseRequestSchema, AppraiseResultSchema, ValuationSchema } from './prices'
+import {
+  AppraiseRequestSchema,
+  AppraiseResultSchema,
+  ValuationSchema,
+  ValuePointSchema,
+} from './prices'
 import { OracleApplySchema, OracleReplySchema, OracleRequestSchema } from './oracle'
 import {
   BoxFormatOverridesSchema,
@@ -157,6 +162,8 @@ export const ipcContract = {
   'prices:appraise': { input: AppraiseRequestSchema, output: AppraiseResultSchema },
   /** Todas las tasaciones de un ejemplar; la primera es la que cuenta. */
   'prices:history': { input: Id, output: z.array(ValuationSchema) },
+  /** Las tasaciones de toda la colección, para ver su valor en el tiempo. */
+  'prices:timeline': { input: z.void(), output: z.array(ValuePointSchema) },
   /** Tu precio, en céntimos de euro; null vuelve a la tasación de Claude. */
   'prices:manual': {
     input: z.object({ itemId: Id, cents: z.number().int().min(0).max(100_000_000).nullable() }),

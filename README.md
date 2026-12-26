@@ -65,6 +65,8 @@ pnpm --filter @grimoire/desktop dist
   plataforma. Claude busca el precio según la versión por país, la edición, la completitud y el estado, y
   guarda sus fuentes; el precio que pongas tú manda siempre. Las fuentes y los
   botones de tasar salen en la ficha solo dentro de esta sección; en las demás, la ficha enseña la cifra.
+- **Valor en el tiempo**: una gráfica con el valor total de los juegos que se ven, día a día, a partir de
+  las tasaciones guardadas.
 - Las cifras en otras monedas se convierten con el cambio diario del Banco Central Europeo.
 
 ### Fase 6: Oráculo

@@ -19,6 +19,7 @@ import {
   listItems,
   listSigils,
   listValuations,
+  valueTimeline,
   statsSummary,
   setBoxFormats,
   setManualValue,
@@ -146,6 +147,7 @@ export function createHandlers(db: GrimoireDb, info: AppInfo, deps: HandlerDeps)
 
     'prices:appraise': (req) => deps.scribe.appraise(req),
     'prices:history': (id) => listValuations(db, id),
+    'prices:timeline': () => valueTimeline(db),
     'prices:manual': ({ itemId, cents }) => {
       setManualValue(db, itemId, cents)
       return null

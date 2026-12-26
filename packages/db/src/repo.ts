@@ -36,6 +36,7 @@ import {
   type SigilInput,
   type SigilWithCount,
   type Valuation,
+  type ValuePoint,
   type WallConfig,
   type WallConfigInput,
   SigilNamesSchema,
@@ -764,6 +765,21 @@ export function listValuations(db: GrimoireDb, itemId: number): Valuation[] {
     .orderBy(sql`${valuations.manual} DESC, ${valuations.id} DESC`)
     .all()
     .map(({ basis: _basis, createdAt, ...v }) => ({ ...v, at: createdAt }))
+}
+
+/** Todas las tasaciones de la colección, sin notas ni fuentes, por orden de llegada. */
+export function valueTimeline(db: GrimoireDb): ValuePoint[] {
+  return db
+    .select({
+      id: valuations.id,
+      itemId: valuations.itemId,
+      cents: valuations.valueCents,
+      manual: valuations.manual,
+      at: valuations.createdAt,
+    })
+    .from(valuations)
+    .orderBy(valuations.id)
+    .all()
 }
 
 /** El valor actual de cada ejemplar, leído de una vez para toda la lista. */

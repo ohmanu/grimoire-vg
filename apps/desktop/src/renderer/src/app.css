@@ -2470,6 +2470,81 @@ select,
   margin: 0;
   font-size: var(--grm-small);
 }
+/* La gráfica del valor en el tiempo. */
+.value-time {
+  margin: 0 0 var(--grm-space-4);
+}
+.value-time h2 {
+  margin: 0 0 var(--grm-space-2);
+}
+.value-plot {
+  position: relative;
+  height: 220px;
+  border-radius: var(--grm-radius);
+}
+.value-plot svg {
+  display: block;
+}
+.value-plot text {
+  font-size: 12px;
+  fill: var(--grm-muted);
+  font-variant-numeric: tabular-nums;
+}
+.value-plot .grid {
+  stroke: var(--grm-rule);
+}
+.value-plot .cross {
+  stroke: var(--grm-muted);
+}
+.value-plot .line {
+  fill: none;
+  stroke: var(--grm-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.value-plot .day {
+  fill: var(--grm-accent);
+}
+.value-plot .dot {
+  fill: var(--grm-accent);
+  stroke: var(--grm-bg);
+  stroke-width: 2;
+}
+.value-tip {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  background: var(--grm-card);
+  border: var(--grm-hairline);
+  border-radius: var(--grm-radius);
+}
+.value-tip b {
+  font-size: var(--grm-text);
+  font-weight: 500;
+}
+.value-days {
+  border-collapse: collapse;
+  font-size: var(--grm-small);
+  font-variant-numeric: tabular-nums;
+}
+.value-days th,
+.value-days td {
+  padding: 6px 24px 6px 0;
+  text-align: right;
+  border-bottom: var(--grm-hairline);
+}
+.value-days th {
+  font-weight: 400;
+  color: var(--grm-muted);
+}
+.value-days :is(th, td):first-child {
+  text-align: left;
+}
 .value-cols {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

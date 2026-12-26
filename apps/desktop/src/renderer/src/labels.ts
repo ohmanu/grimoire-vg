@@ -67,6 +67,8 @@ export const euros = (cents: number, decimals = cents % 100 ? 2 : 0) =>
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })
+/** Un cambio de valor, con su signo y sin céntimos. */
+export const signedEuros = (cents: number) => `${cents > 0 ? '+' : ''}${euros(cents, 0)}`
 
 /** Color de la banda de plataforma en las portadas de reserva. */
 export const MAKER_COLOR: Record<string, string> = {

@@ -57,6 +57,10 @@ export const useSaveItem = () =>
 export const usePriceHistory = (id: number) =>
   useQuery({ queryKey: ['prices', id], queryFn: () => call('prices:history', id) })
 
+/** Las tasaciones de toda la colección, para la gráfica del valor en el tiempo. */
+export const useValueTimeline = () =>
+  useQuery({ queryKey: ['prices', 'timeline'], queryFn: () => call('prices:timeline') })
+
 /** Tu precio para un ejemplar; null vuelve al de Claude. */
 export const useSetValue = () =>
   useMutation({

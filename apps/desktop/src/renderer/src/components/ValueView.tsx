@@ -1,11 +1,19 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { APPRAISE_BATCH, market, type ItemSummary } from '@grimoire/core'
 import { platform } from '@grimoire/core/platforms'
-import { COMPLETENESS_LABEL, CONDITION_LABEL, CONFIDENCE_LABEL, euros, plural } from '../labels'
+import {
+  COMPLETENESS_LABEL,
+  CONDITION_LABEL,
+  CONFIDENCE_LABEL,
+  euros,
+  plural,
+  signedEuros,
+} from '../labels'
 import { appraise, pendingAppraisal, stopAppraisal, usePrices } from '../prices'
 import { useScribeStatus } from '../queries'
 import { requestPanel, useUi } from '../store'
 import { Cover } from './Cover'
+import { ValueChart } from './ValueChart'
 
 const TOP = 15
 const OLD_DAYS = 90
@@ -168,12 +176,13 @@ export function ValueView({ items }: { items: ItemSummary[] }) {
               label="Desde la primera tasación"
               note={`en ${plural(d.moved.length, 'ejemplar tasado', 'ejemplares tasados')} más de una vez`}
             >
-              {signed(d.change)}
+              {signedEuros(d.change)}
             </Total>
           )}
         </dl>
       )}
 
+      {d.priced.length > 0 && <ValueChart items={items} />}
       {d.priced.length > 0 && (
         <div className="value-cols">
           <section>
@@ -298,8 +307,6 @@ function Row({ item: i }: { item: ItemSummary }) {
     </li>
   )
 }
-
-const signed = (cents: number) => `${cents > 0 ? '+' : ''}${euros(cents, 0)}`
 
 /** Listado para el seguro: punto y coma, coma decimal y UTF-8 con marca, como lo abre Excel en español. */
 function exportCsv(items: readonly Priced[]): void {
