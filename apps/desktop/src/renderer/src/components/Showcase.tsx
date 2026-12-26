@@ -3,7 +3,7 @@ import { casePlastic, market, spineStyle, type ItemSummary } from '@grimoire/cor
 import { platform } from '@grimoire/core/platforms'
 import { MAKER_COLOR } from '../labels'
 import { mediaUrl } from '../media'
-import { CoverArt } from './Cover'
+import { CoverArt, Film } from './Cover'
 import { SpineArt, spinePad } from './SpineArt'
 import { neighbour } from './selection'
 import { useItem } from '../queries'
@@ -15,6 +15,7 @@ import {
   fitScale,
   foreshorten,
   ghostPose,
+  glint,
   liftedPose,
   nearestTurn,
   poseTransform,
@@ -46,6 +47,15 @@ const PRINTED = [
   ['back', 180],
   ['spine', -SPINE_ANGLE],
 ] as const
+/** Las caras que cubre el precinto y hacia dónde miran; la tapa y la base no cambian al girar. */
+const FILMED: Record<string, number | undefined> = {
+  front: 0,
+  back: 180,
+  spine: -SPINE_ANGLE,
+  edge: SPINE_ANGLE,
+  top: undefined,
+  bottom: undefined,
+}
 const DEFAULT_BOX: BoxMm = { widthMm: 135, heightMm: 190, spineMm: 14 }
 
 /** La caja 3D del ejemplar abierto, encima de una niebla que cubre todo menos la ficha. */
@@ -297,6 +307,15 @@ function Stage({
       }
     }
 
+    // La luz del precinto cruza cada cara según gira la caja.
+    const shine = () => {
+      for (const film of el.querySelectorAll<HTMLElement>('.film[data-angle]'))
+        film.style.setProperty(
+          '--glint',
+          `${glint(pose.a, Number(film.dataset.angle)).toFixed(1)}%`,
+        )
+    }
+
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - (last || now)) / 1000)
       last = now
@@ -327,6 +346,7 @@ function Stage({
       el.style.transform = poseTransform(pose)
       el.style.opacity = String(pose.o)
       smooth()
+      shine()
       const d = reduce ? 0 : splitPx(drag ? Math.max(Math.abs(v), 120) : spinV, flyV)
       // Suavizado: con la velocidad tal cual, el borde de color temblaba al arrastrar.
       split += (d - split) * Math.min(1, dt * 8)
@@ -472,6 +492,7 @@ const Prism = memo(function Prism({
   const H = even(box.heightMm * k)
   const D = Math.max(2, box.spineMm * k)
   const { body, capMm } = spineStyle(item.platform, item.edition, item.title)
+  const sealed = item.completeness === 'sealed'
   const face = (
     key: string,
     w: number,
@@ -495,6 +516,7 @@ const Prism = memo(function Prism({
       }}
     >
       {child}
+      {sealed && key in FILMED && <Film angle={FILMED[key]} />}
     </div>
   )
   const edge = `color-mix(in srgb, ${body} 82%, #000)`

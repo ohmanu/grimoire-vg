@@ -89,8 +89,8 @@ export const BOX_FORMATS = [
   {
     id: 'ds',
     name: 'Caja DS / 3DS',
-    widthMm: 125,
-    heightMm: 137,
+    widthMm: 137,
+    heightMm: 125,
     spineMm: 14,
     platforms: ['ds', '3ds'],
   },
@@ -159,6 +159,15 @@ export interface BoxSize {
   widthMm: number
   heightMm: number
   spineMm: number
+}
+
+/** Formato con las medidas que calibraste en Montaje, si las hay. */
+export function calibratedFormat(
+  format: BoxFormat | undefined,
+  calibrated: Partial<Record<string, BoxSize>> | undefined,
+): BoxFormat | undefined {
+  const own = format && calibrated?.[format.id]
+  return own ? { ...format, ...own } : format
 }
 
 /** Medidas efectivas: las del ejemplar si las tiene, si no las de su formato. */

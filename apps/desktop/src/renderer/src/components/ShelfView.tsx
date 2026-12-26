@@ -19,6 +19,7 @@ import { plural } from '../labels'
 import { useSettings } from '../queries'
 import { requestPanel, useUi } from '../store'
 import { SHELF_BG, isDarkWall, rackColor, wallColor } from '../wall-styles'
+import { Film } from './Cover'
 import { SpineArt, spinePad } from './SpineArt'
 import { clickItem } from './selection'
 
@@ -348,6 +349,7 @@ const Spine = memo(function Spine({
         style={pad.x + pad.y > 0 ? { padding: `${pad.y}px ${pad.x}px` } : undefined}
       >
         <SpineArt item={item} k={k} fontSize={fs} photo={!plain} />
+        {item.completeness === 'sealed' && <Film />}
       </span>
     </button>
   )

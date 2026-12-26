@@ -15,6 +15,7 @@ import {
   boxFormat,
   defaultBoxFormat,
   formatRegistry,
+  calibratedFormat,
   resolveBoxSize,
   sortTitle as toSortTitle,
   type BoxFormatOverrides,
@@ -176,14 +177,8 @@ function boxSize(
       ...(heightMm != null && { heightMm }),
       ...(spineMm != null && { spineMm }),
     },
-    calibratedFormat(calibrated, formatId ? boxFormat(formatId) : defaultBoxFormat(platform)),
+    calibratedFormat(formatId ? boxFormat(formatId) : defaultBoxFormat(platform), calibrated),
   )
-}
-
-/** Formato con las medidas calibradas por ti, si las hay. */
-function calibratedFormat(calibrated: BoxFormatOverrides, f: ReturnType<typeof boxFormat>) {
-  const own = f ? calibrated[f.id as keyof BoxFormatOverrides] : undefined
-  return f && own ? { ...f, ...own } : f
 }
 
 /** Recuentos de la colección entera para el panel de filtros. */

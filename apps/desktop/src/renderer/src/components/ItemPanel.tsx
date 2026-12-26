@@ -23,6 +23,7 @@ import {
   marketFor,
   casePlastic,
   defaultBoxFormat,
+  calibratedFormat,
   resolveBoxSize,
   spineStyle,
   type BoxSize,
@@ -43,6 +44,7 @@ import {
   useMetaStatus,
   useSaveItem,
   useScribeStatus,
+  useSettings,
   useSigils,
 } from '../queries'
 import { call } from '../api'
@@ -356,7 +358,8 @@ function ItemForm({ detail, draft }: { detail: ItemDetail | null; draft: Draft |
   const caseDefault =
     Object.values(CASE_COLORS).find((c) => c.color === PLATFORM_BOXES[f.platform].case)?.name ??
     'el de la plataforma'
-  const box = BOX_FORMATS.find((b) => b.id === (f.boxFormatId || fmt?.id))
+  const calibrated = useSettings().data?.boxFormats
+  const box = calibratedFormat(f.boxFormatId ? boxFormatById(f.boxFormatId) : fmt, calibrated)
 
   // La caja tal como está en el formulario: cambia al momento con la plataforma, el formato o las medidas.
   const own = (k: 'widthMm' | 'heightMm' | 'spineMm') => {
@@ -720,7 +723,12 @@ function ItemRead({
   onEdit: () => void
   onRemove: () => void
 }) {
-  const fmt = (d.boxFormatId && boxFormatById(d.boxFormatId)) || defaultBoxFormat(d.platform)
+  const calibrated = useSettings().data?.boxFormats
+  const fmt = calibratedFormat(
+    (d.boxFormatId && boxFormatById(d.boxFormatId)) || defaultBoxFormat(d.platform),
+    calibrated,
+  )
+  // La misma caja que en la estantería y en 3D: medidas del ejemplar o, si no, las calibradas.
   const w = d.widthMm ?? fmt?.widthMm ?? 135
   const h = d.heightMm ?? fmt?.heightMm ?? 190
   const front = d.media.find((m) => m.kind === 'front')?.file ?? null
@@ -809,6 +817,7 @@ function ItemRead({
                 registry: d.registry,
                 boxFormat: fmt?.id ?? null,
                 caseColor: d.caseColor,
+                completeness: d.completeness ?? null,
               }}
               scale={Math.min(240 / w, 300 / h)}
             />

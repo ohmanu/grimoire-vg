@@ -12,6 +12,14 @@ import { MAKER_COLOR } from '../labels'
 import { mediaUrl } from '../media'
 
 /**
+ * El plástico de un juego precintado sobre una cara: una franja de luz y los bordes con brillo. En la
+ * caja 3D, `angle` es hacia dónde mira la cara y la luz la cruza al girar (`--glint`).
+ */
+export function Film({ angle }: { angle?: number | undefined }) {
+  return <i className="film" data-angle={angle} aria-hidden="true" />
+}
+
+/**
  * La imagen de la portada (o de la contraportada) dentro de la caja: en su ventana (el librito del
  * CD va a la derecha de la bisagra; en PS3, bajo la cabecera de plástico) y entera, sin recortar,
  * centrada a lo ancho y a lo alto y sin deformarse nunca; lo que no cubre (arriba y abajo, o a los lados) se ve del
@@ -24,6 +32,7 @@ export function CoverArt({
   caseColor,
   side = 'front',
   sync = false,
+  sealed = false,
   className,
   style,
 }: {
@@ -37,6 +46,8 @@ export function CoverArt({
   side?: 'front' | 'back'
   /** Pintar la cara ya con la imagen (la caja 3D): si no, sale un instante del color del plástico. */
   sync?: boolean
+  /** Precintado: con su plástico por encima. */
+  sealed?: boolean
   className?: string
   style?: CSSProperties
 }) {
@@ -61,6 +72,7 @@ export function CoverArt({
           height: pct(win.h),
         }}
       />
+      {sealed && <Film />}
     </span>
   )
 }
@@ -75,7 +87,15 @@ export const Cover = memo(function Cover({
 }: {
   item: Pick<
     ItemSummary,
-    'title' | 'platform' | 'cover' | 'widthMm' | 'heightMm' | 'registry' | 'boxFormat' | 'caseColor'
+    | 'title'
+    | 'platform'
+    | 'cover'
+    | 'widthMm'
+    | 'heightMm'
+    | 'registry'
+    | 'boxFormat'
+    | 'caseColor'
+    | 'completeness'
   >
   scale: number
 }) {
@@ -83,6 +103,7 @@ export const Cover = memo(function Cover({
     width: Math.round((item.widthMm ?? 135) * scale),
     height: Math.round((item.heightMm ?? 190) * scale),
   }
+  const sealed = item.completeness === 'sealed'
   if (item.cover)
     return (
       <CoverArt
@@ -91,6 +112,7 @@ export const Cover = memo(function Cover({
         platform={item.platform}
         format={item.boxFormat}
         caseColor={item.caseColor}
+        sealed={sealed}
         style={style}
       />
     )
@@ -102,6 +124,7 @@ export const Cover = memo(function Cover({
       </span>
       <span className="t">{item.title}</span>
       <span className="r">{item.registry}</span>
+      {sealed && <Film />}
     </div>
   )
 })

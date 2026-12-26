@@ -4,6 +4,7 @@ import {
   easeOut,
   fitScale,
   foreshorten,
+  glint,
   liftedPose,
   nearestTurn,
   restPose,
@@ -62,6 +63,15 @@ describe('caja 3D', () => {
     expect(splitPx(40, 0)).toBe(0)
     expect(splitPx(300, 0)).toBeGreaterThan(3)
     expect(splitPx(5000, 0)).toBe(5)
+  })
+
+  it('la luz del precinto se centra de frente y cruza la cara al girar', () => {
+    expect(glint(0, 0)).toBe(50)
+    expect(glint(720, 0)).toBe(50)
+    expect(glint(180, 180)).toBe(50)
+    expect(glint(90, -90)).toBe(50)
+    expect(glint(-60, 0)).toBeGreaterThan(80)
+    expect(glint(60, 0)).toBeLessThan(20)
   })
 
   it('una cara de canto se ve sin ancho y se suaviza más cuanto más se aplasta', () => {

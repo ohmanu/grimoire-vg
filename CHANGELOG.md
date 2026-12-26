@@ -100,6 +100,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - Con la ficha abierta en la Estantería, al sacar otro juego la ficha sigue abierta y pasa a ser la suya.
 - La ficha del juego es más ancha.
 - En la caja 3D ya no asoma una línea oscura entre la portada y el lomo mientras gira.
+- Los juegos precintados brillan: el plástico refleja la luz en la portada, en el lomo y al girar en 3D.
+- La ficha dibuja la caja con tus medidas calibradas, y la de DS y 3DS es más ancha que alta.
 - En la caja 3D, la portada, la contraportada y el lomo ya no parpadean al quedar casi de canto.
 - En la ficha, el valor es solo la cifra; la horquilla, las fuentes y los botones de tasar salen al abrirla
   desde la Tasación.

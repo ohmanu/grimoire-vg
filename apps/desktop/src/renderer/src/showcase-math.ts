@@ -159,6 +159,15 @@ export function smoothPx(shrink: number, dpr = 1): number {
   return Math.min(40, (0.5 * Math.sqrt((0.8 / shrink) ** 2 - 1)) / dpr)
 }
 
+/**
+ * Dónde cae la luz del precinto en una cara (`background-position`, en %), según el ángulo de la caja
+ * y hacia dónde mira la cara: centrada de frente, y pasa de un lado al otro mientras la cara se ve.
+ */
+export function glint(a: number, angle: number): number {
+  const seen = ((((a + angle + 180) % 360) + 360) % 360) - 180
+  return 50 - seen * 0.62
+}
+
 /** Desdoblamiento RGB en px según la velocidad de giro (°/s) y de vuelo (px/s). */
 export function splitPx(spinDegPerS: number, flyPxPerS: number): number {
   const d = Math.abs(spinDegPerS) * 0.012 + Math.abs(flyPxPerS) * 0.002
