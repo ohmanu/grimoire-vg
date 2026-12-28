@@ -824,37 +824,52 @@ function ItemRead({
           </button>
           <h1 className="read-title">{d.title}</h1>
           <p className="read-facts">{facts.join(' · ')}</p>
-          <div className="read-play">
-            <span className="read-status" data-status={d.status}>
-              {STATUS_LABEL[d.status]}
-            </span>
-            {d.playtimeH != null && <span>{d.playtimeH} h</span>}
-            {d.personalRating != null && (
-              <span className="read-rating" title="Tu valoración">
-                {d.personalRating}
-                <small>/10</small>
-              </span>
-            )}
-          </div>
-          {d.sigils.length > 0 && (
-            <ul className="read-sigils">
-              {d.sigils.map((s) => (
-                <li key={s}>
-                  <SigilMark />
-                  {s}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
 
         {d.summary && <p className="read-summary">{d.summary}</p>}
-        {d.notes && (
-          <blockquote className="read-notes">
-            <span className="lbl">Tus notas</span>
-            {d.notes}
-          </blockquote>
-        )}
+
+        <section className="read-section">
+          <h2>Tu partida</h2>
+          <dl>
+            <div>
+              <dt>Partida</dt>
+              <dd>
+                <span className="read-status" data-status={d.status}>
+                  {STATUS_LABEL[d.status]}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt>Horas</dt>
+              <dd>{d.playtimeH != null ? `${d.playtimeH.toLocaleString('es')} h` : '—'}</dd>
+            </div>
+            <div>
+              <dt>Valoración</dt>
+              <dd>{d.personalRating != null ? `${d.personalRating} / 10` : '—'}</dd>
+            </div>
+            {d.sigils.length > 0 && (
+              <div className="wide">
+                <dt>Sigils</dt>
+                <dd>
+                  <ul className="read-sigils">
+                    {d.sigils.map((s) => (
+                      <li key={s}>
+                        <SigilMark />
+                        {s}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
+            {d.notes && (
+              <div className="wide">
+                <dt>Notas</dt>
+                <dd className="read-notes">{d.notes}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
 
         <ItemValue key={d.id} detail={d} />
 
@@ -862,7 +877,7 @@ function ItemRead({
           ([title, list]) =>
             list.length > 0 && (
               <section key={title} className="read-section">
-                <h2 className="lbl">{title}</h2>
+                <h2>{title}</h2>
                 <dl>
                   {list.map(([k, v]) => (
                     <div key={k}>

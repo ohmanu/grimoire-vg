@@ -106,6 +106,8 @@ Tu biblioteca de videojuegos registrada en tiempo y espacio, como app de escrito
 - En la ficha, el valor es solo la cifra; la horquilla, las fuentes y los botones de tasar salen al abrirla
   desde la Tasación.
 - La Tasación tiene una gráfica con el valor total en el tiempo, que respeta los filtros.
+- La ficha tiene la sección «Tu partida» (partida, horas, valoración, sigils y notas) y títulos de sección
+  más visibles.
 
 **Notas**
 

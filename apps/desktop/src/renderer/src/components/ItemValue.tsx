@@ -15,7 +15,7 @@ export function ItemValue({ detail }: { detail: ItemDetail }) {
   if (cents == null) return null
   return (
     <section className="read-section item-value">
-      <h2 className="lbl">Valor</h2>
+      <h2>Valor</h2>
       <p className="item-price">
         <b>{euros(cents)}</b>
       </p>
@@ -46,7 +46,7 @@ function Appraisal({ detail: d }: { detail: ItemDetail }) {
 
   return (
     <section className="read-section item-value">
-      <h2 className="lbl">Valor</h2>
+      <h2>Valor</h2>
       {v?.valueCents != null ? (
         <p className="item-price">
           <b>{euros(v.valueCents)}</b>
